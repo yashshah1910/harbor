@@ -1,0 +1,151 @@
+// The desk loop. Every slot (15 min, with up to ±3 min jitter) it makes one decision on live
+// CoinGecko data and then:
+//   --exec paper  (default) books a paper fill at the CPMM price on live reserves
+//   --exec local  runs the atomic slice through the real Squads v4 program in LiteSVM
+//   --exec devnet runs it on Solana devnet (funded payer needed)
+// In local/devnet mode every decision (BUY, SKIP, WAIT, PAUSE) gets an onchain memo with its evidence
+// hash, and every hour a memo commits the Merkle root of that hour's decisions, refusals included.
+//   npm run desk -- --exec local --ticks 8 --interval 900
+import { Connection, Keypair } from "@solana/web3.js";
+import * as multisig from "@sqds/multisig";
+import { mandateHash } from "../core/mandate.js";
+import { merkleRoot } from "../core/hash.js";
+import { cpmmBuy } from "../core/impact.js";
+import { freshMemory, paperFill, bookFill, runTick, type FillRecord } from "../desk/tick.js";
+import { DeskStore } from "../desk/store.js";
+import { devnetChain, explorerTx, loadOrCreateKeypair, localChain, squadsProgramBytes, type Chain } from "../chain/chain.js";
+import { ensureProgramConfig, executeSlice, memoTx, readSpendingLimit, setupTreasury, type Treasury } from "../chain/squads.js";
+import { arg, bold, dim, gecko, green, loadMandate, printDecision, red, usd } from "./common.js";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { sleep } from "../data/gecko.js";
+
+const m = loadMandate();
+const mHash = mandateHash(m);
+const exec = (arg("exec", "paper") as "paper" | "local" | "devnet")!;
+const ticks = Number(arg("ticks", "0")); // 0 = run forever
+const interval = Number(arg("interval", String(m.slotMinutes * 60)));
+const jitter = Number(arg("jitter", "180"));
+const g = gecko();
+const store = new DeskStore(arg("state", `state/desk-${exec}`)!);
+let mem = store.loadMemory() ?? freshMemory(m);
+if (mem.mandateHash !== mHash) throw new Error(`${store.dir} belongs to mandate ${mem.mandateHash.slice(0, 8)}, not ${mHash.slice(0, 8)}: refusing to run`);
+
+let chain: Chain | null = null;
+let treasury: Treasury | null = null;
+let signer: Keypair | null = null;
+if (exec !== "paper") {
+  const PUBLIC_DEVNET = "https://api.devnet.solana.com";
+  if (exec === "local") {
+    const so = await squadsProgramBytes("data/cache/squads_v4.so", PUBLIC_DEVNET);
+    chain = await localChain(so.bytes);
+    const conn = new Connection(PUBLIC_DEVNET, "confirmed");
+    const [pc] = multisig.getProgramConfigPda({});
+    const info = await conn.getAccountInfo(pc);
+    await ensureProgramConfig(chain, info ? { data: Buffer.from(info.data), lamports: info.lamports } : null);
+    const payer = Keypair.generate();
+    await chain.fund(payer.publicKey, 10e9);
+    const keys = { members: [Keypair.generate(), Keypair.generate()] as [Keypair, Keypair], createKey: Keypair.generate(), executor: Keypair.generate(), venue: Keypair.generate(), usdcMint: Keypair.generate(), tokenMint: Keypair.generate(), limitCreateKey: Keypair.generate() };
+    treasury = (await setupTreasury(chain, payer, keys, { hardCapUsd: m.hardCapUsd, vaultFundingUsd: 1000, venueInventoryTokens: 1e9, tokenDecimals: m.token.decimals, mandateHash: mHash })).treasury;
+  } else {
+    const payer = loadOrCreateKeypair(".keys/devnet/payer.json");
+    chain = devnetChain(payer);
+    const k = (n: string) => loadOrCreateKeypair(`.keys/devnet/desk-${n}.json`);
+    const keys = { members: [k("member1"), k("member2")] as [Keypair, Keypair], createKey: k("create"), executor: k("executor"), venue: k("venue"), usdcMint: k("usdc"), tokenMint: k("token"), limitCreateKey: k("limit") };
+    const [msPda] = multisig.getMultisigPda({ createKey: keys.createKey.publicKey });
+    if (!(await chain.accountData(msPda))) {
+      if ((await chain.lamports(payer.publicKey)) < 3e8) throw new Error(`fund the devnet payer ${payer.publicKey.toBase58()} (~0.5 SOL) at https://faucet.solana.com`);
+      treasury = (await setupTreasury(chain, payer, keys, { hardCapUsd: m.hardCapUsd, vaultFundingUsd: 1000, venueInventoryTokens: 1e9, tokenDecimals: m.token.decimals, mandateHash: mHash })).treasury;
+    } else {
+      const { deriveTreasury } = await import("../chain/squads.js");
+      treasury = deriveTreasury(keys, m.token.decimals);
+    }
+  }
+  signer = treasury!.keys.executor;
+  console.log(dim(`treasury ${treasury!.multisigPda.toBase58()} on ${chain.name} · spending limit ${treasury!.spendingLimitPda.toBase58()}`));
+}
+
+let hourLeaves: { hour: number; leaves: string[] } = { hour: -1, leaves: [] };
+const roots: { hour: string; root: string; decisions: number; signature: string | null }[] = [];
+
+async function commitHour() {
+  if (!hourLeaves.leaves.length) return;
+  const root = merkleRoot(hourLeaves.leaves);
+  const hourIso = new Date(hourLeaves.hour * 3600 * 1000).toISOString().slice(0, 13);
+  let sig: string | null = null;
+  if (chain && signer) {
+    const r = await memoTx(chain, signer, `harbor:v1|m=${mHash.slice(0, 8)}|root|h=${hourIso}|n=${hourLeaves.leaves.length}|r=${root}`);
+    sig = r.ok ? r.signature : null;
+  }
+  roots.push({ hour: hourIso, root, decisions: hourLeaves.leaves.length, signature: sig });
+  mkdirSync(store.dir, { recursive: true });
+  writeFileSync(`${store.dir}/roots.json`, JSON.stringify(roots, null, 1));
+  console.log(dim(`  hourly commit ${hourIso}: root ${root.slice(0, 16)}… over ${hourLeaves.leaves.length} decisions ${sig ? explorerTx(chain!, sig) : ""}`));
+}
+
+for (let n = 0; ticks === 0 || n < ticks; n++) {
+  const t = Math.floor(Date.now() / 1000);
+  const hour = Math.floor(t / 3600);
+  if (hour !== hourLeaves.hour) {
+    await commitHour();
+    hourLeaves = { hour, leaves: [] };
+  }
+  console.log(`\n${dim(new Date(t * 1000).toISOString())}`);
+  try {
+    const res = await runTick(m, mem, t, {
+      gecko: g,
+      jupiterKey: process.env.JUPITER_API_KEY || undefined,
+      readCap: async (ledger) => {
+        if (!chain || !treasury) return { exists: true, remainingUsd: Math.max(0, m.hardCapUsd - ledger.spent) };
+        const l = await readSpendingLimit(chain, treasury);
+        return { exists: l.exists, remainingUsd: l.remaining };
+      },
+      log: (s) => console.error(dim(s)),
+    });
+    mem = res.memory;
+    const r = res.record;
+    if (store.hasSlice(r.sliceId)) {
+      console.log(dim(`slot ${r.sliceId} already decided; skipping (idempotent)`));
+    } else {
+      if (r.action === "BUY" && r.decision.sizing && r.market.price) {
+        const size = r.decision.sizing.size;
+        let fill: FillRecord = paperFill(res.raw, size, m.poolFeeBps, r.market.price);
+        if (chain && treasury) {
+          // The stand-in venue sells at the CPMM price on live CoinGecko reserves.
+          const qUsd = Number.isFinite(res.raw.pool.quotePriceUsd) ? res.raw.pool.quotePriceUsd : 1;
+          const tokens = cpmmBuy(size / qUsd, res.raw.pool.x, res.raw.pool.y, m.poolFeeBps).tokensOut;
+          const memo = `harbor:v1|m=${mHash.slice(0, 8)}|s=${r.sliceId}|a=BUY|usd=${size.toFixed(2)}|e=${r.evidenceHash}`;
+          const ex = await executeSlice(chain, treasury, size, tokens, memo);
+          if (!ex.result.ok) {
+            console.log(red(`  slice transaction failed: ${ex.result.error}`));
+            r.action = "SKIP";
+            r.reason = `execution failed: ${ex.result.error}`;
+          } else {
+            fill = { ...fill, mode: exec as "devnet", spentUsd: ex.usdcSpent, tokensOut: ex.tokensReceived, burned: ex.tokensBurned, fillPrice: ex.fillPrice, isBps: (ex.fillPrice / r.market.price - 1) * 1e4, signature: ex.result.signature };
+            r.memo = { signature: ex.result.signature, cluster: chain.name, text: memo };
+          }
+        }
+        if (r.action === "BUY") {
+          r.fill = fill;
+          mem = bookFill(mem, fill);
+        }
+      } else if (chain && signer) {
+        const text = `harbor:v1|m=${mHash.slice(0, 8)}|s=${r.sliceId}|a=${r.action}|e=${r.evidenceHash}`;
+        const mr = await memoTx(chain, signer, text);
+        if (mr.ok) r.memo = { signature: mr.signature, cluster: chain.name, text };
+      }
+      printDecision(r.decision);
+      if (r.fill) console.log(green(`  ${r.fill.mode} fill ${usd(r.fill.spentUsd)} → ${r.fill.tokensOut.toFixed(2)} ${m.token.symbol} burned @ $${r.fill.fillPrice.toPrecision(5)} (IS ${r.fill.isBps.toFixed(1)} bps)`));
+      if (r.memo) console.log(dim(`  memo ${explorerTx(chain!, r.memo.signature)}`));
+      store.append(r, res.raw);
+      store.saveMemory(mem);
+      hourLeaves.leaves.push(r.evidenceHash);
+    }
+  } catch (e) {
+    console.log(red(`tick failed (no decision recorded, nothing sent): ${(e as Error).message}`));
+  }
+  if (ticks !== 0 && n === ticks - 1) break;
+  const wait = interval * 1000 + (jitter ? Math.round((Math.random() * 2 - 1) * jitter * 1000) : 0);
+  await sleep(Math.max(5000, wait));
+}
+await commitHour();
+console.log(bold(`\ndesk stopped · spent ${usd(mem.totals.spentUsd)} · burned ${mem.totals.tokensBurned.toFixed(2)} ${m.token.symbol} · buys ${mem.totals.buys}, skips ${mem.totals.skips}, waits ${mem.totals.waits}`));

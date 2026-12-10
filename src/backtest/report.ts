@@ -1,0 +1,142 @@
+// Runs every pre-registered strategy on every pool and builds results.json + RESULTS.md rows.
+import type { Mandate } from "../core/mandate.js";
+import type { RuleId } from "../core/guards.js";
+import { median } from "../core/stats.js";
+import { bootstrapDiff, metrics, runStrategy, skipEfficacy, windowVwap, type BtConfig, type Metrics, type PoolSeries, type RunResult } from "./engine.js";
+
+export interface PoolResult {
+  address: string;
+  name: string;
+  dex: string;
+  band: string;
+  dead: boolean;
+  dailyBudget: number;
+  reserveUsdToday: number;
+  preWindowMedianDailyVolume: number;
+  windowVwap: number;
+  oneshot: Metrics & { hourSpreadBps: [number, number] };
+  twap: Metrics;
+  c0: Metrics;
+  c1: Metrics;
+  c2: Metrics;
+  c2VsTwap: { diffBps: number; lo: number; hi: number };
+  c2VsOneshot: { diffBps: number; lo: number; hi: number };
+  skipEfficacy: ReturnType<typeof skipEfficacy>;
+  skipsByRule: Record<string, number>;
+  winner: "harbor" | "twap" | "oneshot";
+  reason: string;
+}
+
+const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/** One-shot averaged over the 24 hours: pooled fills of all 24 runs, each scaled to 1/24 of the budget. */
+function oneshotAll(pool: PoolSeries, cfg: BtConfig): { pooled: RunResult; perHour: RunResult[] } {
+  const perHour = Array.from({ length: 24 }, (_, h) => runStrategy(pool, cfg, "oneshot", h));
+  const fills = perHour.flatMap((r) => r.fills.map((f) => ({ ...f, usd: f.usd / 24, tokens: f.tokens / 24, feeUsd: f.feeUsd / 24, fixedUsd: f.fixedUsd / 24 })));
+  return { pooled: { strategy: "oneshot", fills, skips: [], forcedUsd: 0, forfeitedUsd: 0 }, perHour };
+}
+
+export function reasonFor(r: Omit<PoolResult, "winner" | "reason">): { winner: PoolResult["winner"]; reason: string } {
+  const prices = { harbor: r.c2.avgPrice, twap: r.twap.avgPrice, oneshot: r.oneshot.avgPrice };
+  const winner = (Object.entries(prices).sort((a, b) => a[1] - b[1])[0][0]) as PoolResult["winner"];
+  const d = r.c2VsTwap.diffBps;
+  const ciCrossesZero = r.c2VsTwap.lo <= 0 && r.c2VsTwap.hi >= 0;
+  const forcedShare = r.c2.forcedUsd / r.c2.usd;
+  const parts: string[] = [];
+  if (winner === "harbor") {
+    if (r.oneshot.costBps - r.c2.costBps > 25) parts.push(`one-shot paid ${(r.oneshot.costBps - r.c2.costBps).toFixed(0)} bps more in modeled impact`);
+    if (r.twap.spikeShare - r.c2.spikeShare > 0.005) parts.push(`TWAP spent ${(r.twap.spikeShare * 100).toFixed(1)}% in reverted spikes vs Harbor ${(r.c2.spikeShare * 100).toFixed(1)}%`);
+    if (r.c1.avgPrice < r.c0.avgPrice) parts.push("the premium rule bought more below VWAP");
+    if (!parts.length) parts.push("lower average price from timing (premium multiplier)");
+  } else {
+    if (r.c2.costBps < 40 && Math.abs(d) < 30) parts.push("deep pool: impact ≈ 0, so pacing adds little");
+    if (r.skipEfficacy.usdWeightedBps < 0) parts.push(`Harbor's skipped dollars were spent later at a higher price (${r.skipEfficacy.usdWeightedBps.toFixed(0)} bps $-weighted)`);
+    if (forcedShare > 0.05) parts.push(`${(forcedShare * 100).toFixed(0)}% of the budget went to forced completion after the window`);
+    if (r.c1.avgPrice > r.c0.avgPrice) parts.push("the premium rule deferred buying into a rising market");
+    if (!parts.length) parts.push("price drifted up while Harbor waited");
+  }
+  if (ciCrossesZero) parts.push("difference vs TWAP not significant (CI crosses 0)");
+  return { winner, reason: parts.join("; ") };
+}
+
+export function runPool(pool: PoolSeries, cfg: BtConfig, seed: number): PoolResult {
+  const v = windowVwap(pool, cfg);
+  const os = oneshotAll(pool, cfg);
+  const tw = runStrategy(pool, cfg, "twap");
+  const c0 = runStrategy(pool, cfg, "c0");
+  const c1 = runStrategy(pool, cfg, "c1");
+  const c2 = runStrategy(pool, cfg, "c2");
+  const hourPrices = os.perHour.map((r) => metrics(r, v).vsVwapBps);
+  const skipsByRule: Record<string, number> = {};
+  for (const s of c2.skips) for (const r of s.rules) skipsByRule[r] = (skipsByRule[r] ?? 0) + 1;
+  const base = {
+    address: pool.address,
+    name: pool.name,
+    dex: pool.dex,
+    band: pool.band,
+    dead: pool.dead,
+    dailyBudget: cfg.dailyBudget,
+    reserveUsdToday: pool.yNowUsd * 2,
+    preWindowMedianDailyVolume: 0,
+    windowVwap: v,
+    oneshot: { ...metrics(os.pooled, v), hourSpreadBps: [Math.min(...hourPrices), Math.max(...hourPrices)] as [number, number] },
+    twap: metrics(tw, v),
+    c0: metrics(c0, v),
+    c1: metrics(c1, v),
+    c2: metrics(c2, v),
+    c2VsTwap: bootstrapDiff(c2, tw, seed),
+    c2VsOneshot: bootstrapDiff(c2, os.pooled, seed),
+    skipEfficacy: skipEfficacy(c2),
+    skipsByRule,
+  };
+  return { ...base, ...reasonFor(base) };
+}
+
+export interface Summary {
+  pools: number;
+  harborAheadOfTwap: number;
+  harborAheadOfOneshot: number;
+  medianC2VsTwapBps: number;
+  medianC2VsOneshotBps: number;
+  significantlyBetterThanTwap: number;
+  significantlyWorseThanTwap: number;
+  maxParticipationHarbor: number;
+  slicesOver5pctHarbor: number;
+  slicesOver5pctTwap: number;
+  slicesOver5pctOneshot: number;
+  spikeShare: { oneshot: number; twap: number; c2: number };
+}
+
+export function summarize(rs: PoolResult[]): Summary {
+  return {
+    pools: rs.length,
+    harborAheadOfTwap: rs.filter((r) => r.c2VsTwap.diffBps < 0).length,
+    harborAheadOfOneshot: rs.filter((r) => r.c2VsOneshot.diffBps < 0).length,
+    medianC2VsTwapBps: median(rs.map((r) => r.c2VsTwap.diffBps)),
+    medianC2VsOneshotBps: median(rs.map((r) => r.c2VsOneshot.diffBps)),
+    significantlyBetterThanTwap: rs.filter((r) => r.c2VsTwap.hi < 0).length,
+    significantlyWorseThanTwap: rs.filter((r) => r.c2VsTwap.lo > 0).length,
+    maxParticipationHarbor: Math.max(...rs.map((r) => r.c2.maxParticipation)),
+    slicesOver5pctHarbor: rs.reduce((a, r) => a + r.c2.slicesOver5pct, 0),
+    slicesOver5pctTwap: rs.reduce((a, r) => a + r.twap.slicesOver5pct, 0),
+    slicesOver5pctOneshot: rs.reduce((a, r) => a + r.oneshot.slicesOver5pct, 0),
+    spikeShare: { oneshot: avg(rs.map((r) => r.oneshot.spikeShare)), twap: avg(rs.map((r) => r.twap.spikeShare)), c2: avg(rs.map((r) => r.c2.spikeShare)) },
+  };
+}
+
+export function btConfig(m: Mandate, plan: any, over: Partial<BtConfig>): BtConfig {
+  return {
+    mandate: m,
+    windowStart: Date.parse(plan.windowStart) / 1000,
+    windowEnd: Date.parse(plan.windowEnd) / 1000,
+    dailyBudget: 1000,
+    candleSec: plan.candleSeconds,
+    lagSec: plan.lagSeconds,
+    tauSec: plan.tauSeconds,
+    depthMult: 1,
+    fixedCostUsd: plan.fixedCostUsd,
+    ataRentUsd: plan.ataRentUsd,
+    c2Rules: ["R3", "R6"] as RuleId[],
+    ...over,
+  };
+}

@@ -1,0 +1,197 @@
+// Step 3: run the pre-registered backtest on the fetched data and write
+// results/results.json, results/RESULTS.md and web/data/backtest.json.
+//   npm run backtest:run            # needs data/backtest/pools (npm run backtest:fetch)
+//   npm run backtest:run -- --cached # print the committed results without any data or key
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { demoMandate, mandateHash } from "../core/mandate.js";
+import { adtv, median } from "../core/stats.js";
+import { btConfig, runPool, summarize, type PoolResult } from "../backtest/report.js";
+import type { PoolSeries } from "../backtest/engine.js";
+import { bold, dim, flag, green } from "./common.js";
+import { execSync } from "node:child_process";
+
+const plan = JSON.parse(readFileSync("prereg/plan.json", "utf8"));
+const OUT = "results/results.json";
+
+function printSummary(res: any) {
+  const s = res.headline.summary;
+  console.log(bold(`\nHarbor backtest · ${res.window} · ${s.pools} pools · budget = 0.5% of pre-window median daily volume`));
+  console.log(`Harbor (c2) cheaper than TWAP in ${s.harborAheadOfTwap}/${s.pools} pools (median ${s.medianC2VsTwapBps.toFixed(1)} bps; significant: ${s.significantlyBetterThanTwap} better, ${s.significantlyWorseThanTwap} worse)`);
+  console.log(`Harbor (c2) cheaper than one-shot in ${s.harborAheadOfOneshot}/${s.pools} pools (median ${s.medianC2VsOneshotBps.toFixed(1)} bps)`);
+  console.log(`Slices over 5% of slot volume: Harbor ${s.slicesOver5pctHarbor}, TWAP ${s.slicesOver5pctTwap}, one-shot ${s.slicesOver5pctOneshot}`);
+  console.log(dim(`results: ${OUT} · details: results/RESULTS.md · Data by CoinGecko API`));
+}
+
+if (flag("cached")) {
+  if (!existsSync(OUT)) throw new Error(`${OUT} not found`);
+  printSummary(JSON.parse(readFileSync(OUT, "utf8")));
+  process.exit(0);
+}
+
+const dir = "data/backtest/pools";
+if (!existsSync(dir)) throw new Error("no fetched data: run `npm run backtest:fetch` first, or `npm run backtest:run -- --cached`");
+const uni = JSON.parse(readFileSync("prereg/universe.json", "utf8"));
+const m = demoMandate();
+const W0 = Date.parse(plan.windowStart) / 1000;
+const W1 = Date.parse(plan.windowEnd) / 1000;
+const SPLIT = Date.parse(plan.splitAt) / 1000;
+
+interface Loaded {
+  series: PoolSeries;
+  preMedian: number;
+  dropped?: string;
+}
+const loaded: Loaded[] = [];
+const dropped: { address: string; name: string; reason: string }[] = [];
+for (const sel of uni.selected) {
+  const path = `${dir}/${sel.address}.json`;
+  if (!existsSync(path)) {
+    dropped.push({ address: sel.address, name: sel.name, reason: "fetch failed" });
+    continue;
+  }
+  const j = JSON.parse(readFileSync(path, "utf8"));
+  const candles = j.candles.filter((c: any) => c.c > 0);
+  if (!candles.length || candles[0].t > W0 - 7 * 86400) {
+    dropped.push({ address: sel.address, name: sel.name, reason: "no candles before the window start (no warm-up)" });
+    continue;
+  }
+  const snap = j.snapshot;
+  const yNowUsd = snap.y * (Number.isFinite(snap.quotePriceUsd) ? snap.quotePriceUsd : 1);
+  const priceNow = candles[candles.length - 1].c;
+  const preMedian = adtv(candles, 300, W0, 28);
+  loaded.push({ series: { address: sel.address, name: sel.name, dex: sel.dex, band: sel.band, dead: sel.dead, candles, yNowUsd, priceNow }, preMedian });
+}
+// Turnover model for collapsed pools: k = median(y_now / ADTV_now) over the healthy pools.
+const healthy = loaded.filter((l) => !l.series.dead);
+const ks = healthy.map((l) => l.series.yNowUsd / adtv(l.series.candles, 300, W1 + 86400, 28)).filter((x) => Number.isFinite(x) && x > 0);
+const turnoverK = median(ks);
+for (const l of loaded) if (l.series.dead) l.series.turnoverK = turnoverK;
+
+const seed = plan.bootstrapSeed;
+const runSet = (over: any, budget: (l: Loaded) => number, window: [number, number] = [W0, W1]) =>
+  loaded.map((l) => {
+    const r = runPool(l.series, btConfig(m, plan, { ...over, windowStart: window[0], windowEnd: window[1], dailyBudget: budget(l) }), seed);
+    r.preWindowMedianDailyVolume = l.preMedian;
+    return r;
+  });
+const scaled = (l: Loaded) => Math.max(10, plan.budgetShareOfPreWindowMedianVolume * l.preMedian);
+
+console.log(`Running ${loaded.length} pools (dropped ${dropped.length}); turnover k = ${turnoverK.toFixed(2)}`);
+const headline = runSet({}, scaled);
+console.log(green("headline done"));
+const october = runSet({}, scaled, [W0, SPLIT]);
+const november = runSet({}, scaled, [SPLIT, W1]);
+const fixed: Record<string, ReturnType<typeof summarize>> = {};
+for (const b of plan.fixedBudgets) fixed[`$${b}/day`] = summarize(runSet({}, () => b));
+console.log(green("splits and fixed budgets done"));
+const sens: { param: string; value: string; medianC2VsTwapBps: number; harborAheadOfTwap: number; medianC2VsOneshotBps: number }[] = [];
+const sensRow = (param: string, value: string, rs: PoolResult[]) => {
+  const s = summarize(rs);
+  sens.push({ param, value, medianC2VsTwapBps: s.medianC2VsTwapBps, harborAheadOfTwap: s.harborAheadOfTwap, medianC2VsOneshotBps: s.medianC2VsOneshotBps });
+};
+for (const d of plan.sensitivity.depthMult) sensRow("depth ×", String(d), runSet({ depthMult: d }, scaled));
+for (const t of plan.sensitivity.tauSeconds) sensRow("τ", String(t), runSet({ tauSec: t === "permanent" ? Infinity : t }, scaled));
+for (const p of plan.sensitivity.premiumMax) sensRow("π_max", String(p), loaded.map((l) => runPool(l.series, btConfig({ ...m, premiumMax: p }, plan, { dailyBudget: scaled(l) }), seed)));
+console.log(green("sensitivity done"));
+
+const commit = (() => {
+  try {
+    return execSync("git rev-parse --short HEAD").toString().trim();
+  } catch {
+    return "unknown";
+  }
+})();
+const res = {
+  generatedAt: new Date().toISOString(),
+  codeCommit: commit,
+  mandateHash: mandateHash(m),
+  window: `${plan.windowStart.slice(0, 10)} → ${plan.windowEnd.slice(0, 10)}`,
+  dataTier: uni.tier,
+  guardsInC2: ["PX", "R3", "R6"],
+  guardsNotRun: { R1: "needs liquidity_events (Analyst key)", R2: "needs trades/range (Analyst key)", R4: "needs a historical route quote; not reconstructible", R0: "historical data is never stale", R5: "token authorities unchanged in window" },
+  turnoverK,
+  dropped,
+  headline: { summary: summarize(headline), pools: headline },
+  october: { summary: summarize(october), pools: october },
+  november: { summary: summarize(november), pools: november },
+  fixedBudgets: fixed,
+  sensitivity: sens,
+  assumptions: {
+    fill: "open of the 5-min candle containing the decision time + CPMM premium on reconstructed depth + own transient impact (τ = 30 min)",
+    depth: "constant-L from today's reserves: y_t = y_now · sqrt(P_t/P_now); collapsed pools floored at k × ADTV_28d(t)",
+    feeBps: plan.feeBps,
+    fixedCostUsd: plan.fixedCostUsd,
+    lagSeconds: plan.lagSeconds,
+    caveats: ["SOL-quoted depth ignores SOL/USD moves", "no arbitrage refill between slices", "no feedback from other traders", "price path is single and historical"],
+  },
+};
+mkdirSync("results", { recursive: true });
+writeFileSync(OUT, JSON.stringify(res, null, 1));
+mkdirSync("web/data", { recursive: true });
+writeFileSync("web/data/backtest.json", JSON.stringify(res));
+writeFileSync("results/RESULTS.md", renderMarkdown(res));
+printSummary(res);
+
+function renderMarkdown(r: typeof res): string {
+  const f = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : "n/a");
+  const ci = (c: { diffBps: number; lo: number; hi: number }) => `${f(c.diffBps)} [${f(c.lo)}, ${f(c.hi)}]`;
+  const rows = r.headline.pools
+    .map(
+      (p: PoolResult) =>
+        `| ${p.name}${p.dead ? " (collapsed)" : ""} | ${p.band} | $${f(p.dailyBudget, 0)} | ${f(p.oneshot.vsVwapBps)} | ${f(p.twap.vsVwapBps)} | ${f(p.c2.vsVwapBps)} | ${ci(p.c2VsTwap)} | ${ci(p.c2VsOneshot)} | ${f(p.c2.spikeShare * 100)}% / ${f(p.twap.spikeShare * 100)}% | ${p.winner} | ${p.reason} |`,
+    )
+    .join("\n");
+  const sum = (s: any) =>
+    `Harbor cheaper than TWAP in **${s.harborAheadOfTwap} of ${s.pools}** pools (median ${f(s.medianC2VsTwapBps)} bps; significantly better ${s.significantlyBetterThanTwap}, significantly worse ${s.significantlyWorseThanTwap}); cheaper than one-shot in **${s.harborAheadOfOneshot} of ${s.pools}** (median ${f(s.medianC2VsOneshotBps)} bps).`;
+  const ab = r.headline.pools.map((p: PoolResult) => `| ${p.name} | ${f(p.c0.vsVwapBps)} | ${f(p.c1.vsVwapBps)} | ${f(p.c2.vsVwapBps)} | ${p.skipEfficacy.skips} | ${p.skipEfficacy.saved}/${p.skipEfficacy.cost} | ${f(p.skipEfficacy.usdWeightedBps)} |`).join("\n");
+  return `# Harbor backtest results
+
+Generated ${r.generatedAt} from commit \`${r.codeCommit}\` · data tier: ${r.dataTier} · window ${r.window} · mandate \`${r.mandateHash.slice(0, 8)}\`.
+Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed before the universe was selected).
+Data by CoinGecko API (onchain pool OHLCV, reserves).
+
+## Headline
+
+${sum(r.headline.summary)}
+
+- October (labelled in-sample; nothing was tuned): ${sum(r.october.summary)}
+- November (out-of-sample): ${sum(r.november.summary)}
+- Fixed $1k/day: ${sum(r.fixedBudgets["$1000/day"])}
+- Fixed $10k/day: ${sum(r.fixedBudgets["$10000/day"])}
+
+Average share of spend in reverted spikes: one-shot ${f(r.headline.summary.spikeShare.oneshot * 100, 2)}%, TWAP ${f(r.headline.summary.spikeShare.twap * 100, 2)}%, Harbor ${f(r.headline.summary.spikeShare.c2 * 100, 2)}%.
+Slices above 5% of their slot's volume: Harbor ${r.headline.summary.slicesOver5pctHarbor}, TWAP ${r.headline.summary.slicesOver5pctTwap}, one-shot ${r.headline.summary.slicesOver5pctOneshot}.
+
+Guards that ran in c2: ${r.guardsInC2.join(", ")}. Not run: ${Object.entries(r.guardsNotRun).map(([k, v]) => `${k} (${v})`).join("; ")}.
+
+## Every pool
+
+Price columns are the average price paid vs the window VWAP, in bps (lower is better). Differences are Harbor (c2) minus the other strategy, in bps of average price, with a day-block bootstrap 95% CI; negative means Harbor paid less.
+
+| Pool | Band | B_d | One-shot | TWAP | Harbor | Harbor − TWAP | Harbor − one-shot | Spike spend Harbor / TWAP | Cheapest | Why |
+|---|---|---|---|---|---|---|---|---|---|---|
+${rows}
+
+${r.dropped.length ? `Dropped (pre-registered rule: no warm-up data): ${r.dropped.map((d: any) => `${d.name} (${d.reason})`).join("; ")}.` : "No pool was dropped."}
+
+## Ablation and skip efficacy
+
+| Pool | c0 sizing only | c1 + premium | c2 + guards | Skips | Saved / cost | $-weighted saving (bps) |
+|---|---|---|---|---|---|---|
+${ab}
+
+## Sensitivity (median Harbor − TWAP, bps; pools where Harbor is cheaper)
+
+| Parameter | Value | Median vs TWAP | Ahead of TWAP | Median vs one-shot |
+|---|---|---|---|---|
+${r.sensitivity.map((s: any) => `| ${s.param} | ${s.value} | ${f(s.medianC2VsTwapBps)} | ${s.harborAheadOfTwap} | ${f(s.medianC2VsOneshotBps)} |`).join("\n")}
+
+## Assumptions and limits
+
+- Fill: ${r.assumptions.fill}.
+- Depth: ${r.assumptions.depth} (k = ${f(r.turnoverK, 2)}).
+- Fee ${r.assumptions.feeBps} bps; fixed cost $${r.assumptions.fixedCostUsd}/slice; decision data lag ${r.assumptions.lagSeconds} s.
+- ${r.assumptions.caveats.join("; ")}.
+- By construction (and tested), Harbor never planned a slice above 5% of the smaller of expected and trailing slot volume, above its impact cap, or at a premium of π_max or more over the 7-day VWAP.
+`;
+}
