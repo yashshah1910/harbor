@@ -3,6 +3,7 @@ import { bootstrapDiff, metrics, runStrategy, skipEfficacy, windowVwap, Series, 
 import { demoMandate } from "../src/core/mandate.js";
 import { rng } from "../src/backtest/engine.js";
 import type { Candle } from "../src/core/stats.js";
+import { activeWarmupDays, bandOrders, selectUniverse } from "../src/backtest/universe.js";
 
 const DAY = 86400;
 const W0 = 1_790_812_800; // 2026-10-01
@@ -76,5 +77,21 @@ describe("backtest engine", () => {
   it("depth: constant-L scales with sqrt(price); a collapsed pool's turnover floor applies", () => {
     expect(depthAt(thin, 4, 1)).toBeCloseTo(100_000);
     expect(depthAt({ ...thin, yNowUsd: 10, turnoverK: 2 }, 1, 1, 50_000)).toBe(100_000);
+  });
+});
+
+describe("amendment 4: the draw skips pools that were not trading at the window start", () => {
+  it("counts days with volume inside the 28-day warm-up only", () => {
+    const W0 = 1_790_000_000 - (1_790_000_000 % 86400);
+    const c = (day: number, v = 10) => ({ t: W0 + day * 86400 + 600, v });
+    expect(activeWarmupDays([c(-1), c(-1), c(-2), c(-28), c(-29), c(0), c(-3, 0)], W0, 28)).toBe(3);
+  });
+  it("keeps forced pools first and orders the rest by hash", () => {
+    const plan = { seed: "s", createdBefore: "2026-09-03", dexes: ["pumpswap"], listingSorts: [], listingPages: 0, quoteMints: ["Q"], excludedBaseMints: [], bands: [{ name: "b", min: 0, max: null, count: 2, forced: ["F"] }] };
+    const cand = (address: string) => ({ address, name: address, dex: "pumpswap", baseMint: "B" + address, quoteMint: "Q", createdAt: "2026-01-01", reserveUsd: 1, volume24h: 0, source: "x" });
+    const [o] = bandOrders([cand("A"), cand("F"), cand("C"), cand("D")], plan);
+    expect(o.order[0].address).toBe("F");
+    expect(o.order.length).toBe(4);
+    expect(selectUniverse([cand("A"), cand("F"), cand("C"), cand("D")], plan).map((x) => x.address)).toEqual(o.order.slice(0, 2).map((x) => x.address));
   });
 });

@@ -3,7 +3,7 @@
 // Works keyless (public API, 180 days of history), faster with a CoinGecko key.
 //   npm run backtest:fetch
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { fetchCandidates, selectUniverse, type Plan, type Selected } from "../backtest/universe.js";
+import { activeWarmupDays, bandOrders, fetchCandidates, selectUniverse, type Plan, type Selected } from "../backtest/universe.js";
 import { fetchCandleRange, fetchPool } from "../data/market.js";
 import { canonicalJson, sha256Hex } from "../core/hash.js";
 import { GeckoClient } from "../data/gecko.js";
@@ -15,6 +15,26 @@ const plan: Plan & Record<string, any> = JSON.parse(readFileSync("prereg/plan.js
 const g = GeckoClient.fromEnv(process.env, { log: (s) => console.error(dim(s)), cacheDir: "data/backtest/http-cache" });
 const log = (s: string) => console.log(dim(s));
 const UNIVERSE = "prereg/universe.json";
+const start = Date.parse(plan.windowStart) / 1000 - plan.warmupDays * 86400;
+const end = Date.parse(plan.windowEnd) / 1000 + 86400;
+mkdirSync("data/backtest/pools", { recursive: true });
+
+/** Fetches (or reads from data/backtest/pools) a pool's snapshot and 5-minute candles over warm-up + window + 1 day. */
+async function poolData(p: Selected, label: string): Promise<{ candles: { t: number; v: number }[] } | null> {
+  const path = `data/backtest/pools/${p.address}.json`;
+  if (existsSync(path)) return JSON.parse(readFileSync(path, "utf8"));
+  try {
+    const snap = await fetchPool(g, p.address);
+    const { candles, provs } = await fetchCandleRange(g, p.address, "minute", 5, start, end);
+    const data = { meta: p, snapshot: snap, candles, provenance: provs.map((x) => ({ endpoint: x.endpoint, params: x.params, fetchedAt: x.fetchedAt, sha256: x.sha256 })) };
+    writeFileSync(path, JSON.stringify(data));
+    console.log(`${label} ${p.name} (${p.band}): ${candles.length} candles, ${provs.length} calls`);
+    return data;
+  } catch (e) {
+    console.log(`${label} ${p.name}: FAILED ${(e as Error).message.slice(0, 200)}`);
+    return null;
+  }
+}
 
 if (!existsSync(UNIVERSE)) {
   console.log(`Selecting the universe (tier: ${g.tier})…`);
@@ -27,7 +47,31 @@ if (!existsSync(UNIVERSE)) {
       : undefined;
   if (prior && sha256Hex(canonicalJson(prior.candidates)) !== v1.candidatesSha256) throw new Error("prereg/candidates-v1.json does not match the hash in prereg/universe-v1.json");
   const { candidates, provs } = await fetchCandidates(g, plan, log, prior);
-  const selected = selectUniverse(candidates, plan);
+  let selected: Selected[];
+  const draws: { address: string; name: string; band: string; rank: string; activeWarmupDays: number | null; outcome: string }[] = [];
+  if (plan.amendment4) {
+    // Amendment 4: walk each band's hash order; a pool that traded on fewer than minActiveWarmupDays of the
+    // 28 days before the window was not a market a desk would have been running at the window start, and the
+    // next pool in the order replaces it. Every draw and its outcome is recorded below.
+    const a4 = plan.amendment4;
+    selected = [];
+    for (const { band, order } of bandOrders(candidates, plan)) {
+      let n = 0;
+      for (const [k, p] of order.entries()) {
+        if (n >= band.count || k >= a4.maxDrawsPerBand) break;
+        const d = await poolData(p, `[${band.name} draw ${k + 1}]`);
+        const days = d ? activeWarmupDays(d.candles, Date.parse(plan.windowStart) / 1000, plan.warmupDays) : null;
+        const forced = (band.forced ?? []).includes(p.address);
+        const ok = d !== null && (forced || (days ?? 0) >= a4.minActiveWarmupDays);
+        draws.push({ address: p.address, name: p.name, band: band.name, rank: p.rank, activeWarmupDays: days, outcome: d === null ? "fetch failed" : ok ? "selected" : `skipped: traded on ${days} of ${plan.warmupDays} warm-up days` });
+        if (ok) {
+          selected.push(p);
+          n++;
+        }
+      }
+      log(`${band.name}: ${n}/${band.count} after ${draws.filter((x) => x.band === band.name).length} draws (${order.length} eligible)`);
+    }
+  } else selected = selectUniverse(candidates, plan);
   writeFileSync(
     UNIVERSE,
     JSON.stringify(
@@ -39,6 +83,7 @@ if (!existsSync(UNIVERSE)) {
         candidatesSha256: sha256Hex(canonicalJson(candidates)),
         listingProvenance: provs.map((p) => ({ endpoint: p.endpoint, params: p.params, fetchedAt: p.fetchedAt, sha256: p.sha256 })),
         selected,
+        draws,
       },
       null,
       1,
@@ -51,22 +96,5 @@ if (!existsSync(UNIVERSE)) {
 }
 
 const uni: { selected: Selected[] } = JSON.parse(readFileSync(UNIVERSE, "utf8"));
-const start = Date.parse(plan.windowStart) / 1000 - plan.warmupDays * 86400;
-const end = Date.parse(plan.windowEnd) / 1000 + 86400;
-mkdirSync("data/backtest/pools", { recursive: true });
-for (const [i, p] of uni.selected.entries()) {
-  const path = `data/backtest/pools/${p.address}.json`;
-  if (existsSync(path)) {
-    log(`[${i + 1}/${uni.selected.length}] ${p.name}: cached`);
-    continue;
-  }
-  try {
-    const snap = await fetchPool(g, p.address);
-    const { candles, provs } = await fetchCandleRange(g, p.address, "minute", 5, start, end);
-    writeFileSync(path, JSON.stringify({ meta: p, snapshot: snap, candles, provenance: provs.map((x) => ({ endpoint: x.endpoint, params: x.params, fetchedAt: x.fetchedAt, sha256: x.sha256 })) }));
-    console.log(`[${i + 1}/${uni.selected.length}] ${p.name} (${p.band}): ${candles.length} candles, ${provs.length} calls`);
-  } catch (e) {
-    console.log(`[${i + 1}/${uni.selected.length}] ${p.name}: FAILED ${(e as Error).message.slice(0, 200)}`);
-  }
-}
+for (const [i, p] of uni.selected.entries()) await poolData(p, `[${i + 1}/${uni.selected.length}]`);
 console.log(green(`done · ${g.calls} CoinGecko calls`));

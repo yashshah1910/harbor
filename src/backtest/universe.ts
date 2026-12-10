@@ -14,6 +14,8 @@ export interface Plan {
   quoteMints: string[];
   excludedBaseMints: string[];
   bands: { name: string; min: number; max: number | null; count: number; forced?: string[]; dead?: boolean }[];
+  /** Amendment 4: live established pools from megafilter, and a draw that skips pools not trading at the window start. */
+  amendment4?: { liveMegafilterPages: number; minActiveWarmupDays: number; maxDrawsPerBand: number };
 }
 
 export interface Candidate {
@@ -41,29 +43,36 @@ export function eligible(c: Candidate, p: Plan): boolean {
   return p.dexes.includes(c.dex);
 }
 
-export function selectUniverse(cands: Candidate[], p: Plan): Selected[] {
+/** Each band's draw order: forced pools first, then eligible pools in sha256(seed:address) order. */
+export function bandOrders(cands: Candidate[], p: Plan): { band: Plan["bands"][number]; order: Selected[] }[] {
   const uniq = new Map<string, Candidate>();
   for (const c of cands) if (!uniq.has(c.address)) uniq.set(c.address, c);
   const pool = [...uniq.values()].filter((c) => eligible(c, p));
   const rank = (a: string) => sha256Hex(`${p.seed}:${a}`);
-  const taken = new Set<string>();
-  const out: Selected[] = [];
-  for (const b of p.bands) {
+  const forcedAll = new Set(p.bands.flatMap((b) => b.forced ?? []));
+  return p.bands.map((b) => {
     const inBand = (c: Candidate) => c.reserveUsd >= b.min && (b.max === null || c.reserveUsd < b.max);
-    const picks: Selected[] = [];
+    const order: Selected[] = [];
     for (const f of b.forced ?? []) {
       const c = uniq.get(f);
-      if (c && !taken.has(f)) picks.push({ ...c, band: b.name, dead: !!b.dead, rank: rank(f) });
+      if (c) order.push({ ...c, band: b.name, dead: !!b.dead, rank: rank(f) });
     }
-    const rest = pool.filter((c) => inBand(c) && !taken.has(c.address) && !picks.some((x) => x.address === c.address)).sort((x, y) => (rank(x.address) < rank(y.address) ? -1 : 1));
-    for (const c of rest) {
-      if (picks.length >= b.count) break;
-      picks.push({ ...c, band: b.name, dead: !!b.dead, rank: rank(c.address) });
-    }
-    for (const x of picks) taken.add(x.address);
-    out.push(...picks);
-  }
-  return out;
+    const rest = pool.filter((c) => inBand(c) && !forcedAll.has(c.address)).sort((x, y) => (rank(x.address) < rank(y.address) ? -1 : 1));
+    for (const c of rest) order.push({ ...c, band: b.name, dead: !!b.dead, rank: rank(c.address) });
+    return { band: b, order };
+  });
+}
+
+/** The original rule: the first `count` of each band's order. */
+export function selectUniverse(cands: Candidate[], p: Plan): Selected[] {
+  return bandOrders(cands, p).flatMap(({ band, order }) => order.slice(0, band.count));
+}
+
+/** Amendment 4: days in the 28-day warm-up with any volume. A pool must trade on at least `minActiveWarmupDays` to be drawn. */
+export function activeWarmupDays(candles: { t: number; v: number }[], windowStart: number, warmupDays: number): number {
+  const days = new Set<number>();
+  for (const c of candles) if (c.t >= windowStart - warmupDays * 86400 && c.t < windowStart && c.v > 0) days.add(Math.floor(c.t / 86400));
+  return days.size;
 }
 
 const strip = (id: string | undefined) => (id ?? "").replace(/^solana_/, "");
@@ -150,6 +159,27 @@ export async function fetchCandidates(
     }
   }
 
+  if (c.hasAnalyst && p.amendment4) {
+    // Amendment 4: established pools that are still live, so the $50k-$5M bands are not empty.
+    const hours = Math.floor((Date.now() - Date.parse(p.createdBefore)) / 3.6e6);
+    for (const dex of p.dexes)
+      for (let page = 1; page <= p.amendment4.liveMegafilterPages; page++) {
+        const f = await c.get(`/pools/megafilter`, {
+          networks: "solana",
+          dexes: dex,
+          reserve_in_usd_min: 50000,
+          pool_created_hour_min: hours,
+          sort: "h24_volume_usd_desc",
+          include: "base_token,quote_token,dex",
+          page,
+        });
+        provs.push(f.prov);
+        const rows = f.data.data ?? [];
+        for (const d of rows) out.push(candidateFromApi(d, `megafilter-live/${dex}/p${page}`));
+        log(`megafilter live ${dex} page ${page}: ${rows.length}`);
+        if (!rows.length) break;
+      }
+  }
   if (c.hasAnalyst) {
     const hours = Math.floor((Date.now() - Date.parse(p.createdBefore)) / 3.6e6);
     for (const dex of p.dexes)

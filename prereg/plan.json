@@ -37,5 +37,6 @@
     "tauSeconds": [0, 300, 1800, "permanent"],
     "premiumMax": [0.02, 0.04, 0.08]
   },
-  "parameters": "mandate defaults from src/core/mandate.ts at this commit (demoMandate guards and caps); no tuning"
+  "parameters": "mandate defaults from src/core/mandate.ts at this commit (demoMandate guards and caps); no tuning",
+  "amendment4": { "liveMegafilterPages": 5, "minActiveWarmupDays": 14, "maxDrawsPerBand": 40 }
 }

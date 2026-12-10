@@ -146,3 +146,22 @@ Nothing below was chosen by looking at results; there were none.
 5. **Small budgets fire minimum slices:** the live sizing rule changed so that once the amount owed reaches
    `s_min`, the desk buys `s_min` (before, a small budget could never clear the catch-up cap). The backtest
    uses the same `decide()` and so the same rule.
+
+## Amendment 4 (11 Dec 2026, before any backtest result was computed)
+
+Written after the first selection run with an Analyst key and before any strategy was simulated. That run
+produced 7 pools: the $250k–$1M and $1M–5M bands were empty, and the collapsed draws were pools that had
+already stopped trading before the warm-up (one had no candle at all), so they would test nothing.
+
+1. **Live established pools from megafilter.** With an Analyst key, `/pools/megafilter` is also queried for
+   pools on the two dexes created before the cutoff with `reserve_in_usd_min = 50000`, sorted by 24h volume,
+   5 pages per dex. These rows join the candidates under the same eligibility rule, bands, seed and order.
+2. **A pool must be a live market at the window start.** Each band is walked in its hash order. A drawn pool
+   that traded on fewer than 14 of the 28 warm-up days is skipped and the next pool in the order replaces it,
+   up to 40 draws per band. This is the question a treasury actually faces: its pool is alive today; does
+   Harbor protect it if the pool dies over the next two months? Forced pools (PUMP) are always kept.
+3. **Every draw is published.** `prereg/universe.json` lists each draw with its active warm-up days and
+   whether it was selected or skipped, so the replacement can be audited. The selection uses only data from
+   before the window start; it does not look at any outcome inside the window.
+
+The first selection's output was not committed and no simulation was run on it.
