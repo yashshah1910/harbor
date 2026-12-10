@@ -3,7 +3,7 @@
 //   npm run web -- --export     # writes web/data/snapshot.json (a static copy for the README / judges)
 import { createServer } from "node:http";
 import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
 import { demoMandate, mandateHash } from "../core/mandate.js";
 import { DeskStore } from "../desk/store.js";
 import { arg, flag, loadMandate } from "./common.js";
@@ -55,7 +55,7 @@ if (flag("export")) {
   process.exit(0);
 }
 
-const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const types: Record<string, string> = { ".md": "text/plain; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname === "/api/state") {
@@ -63,9 +63,13 @@ createServer((req, res) => {
     res.end(JSON.stringify(state()));
     return;
   }
-  const rel = normalize(url.pathname === "/" ? "/index.html" : url.pathname).replace(/^(\.\.[/\\])+/, "");
-  const file = join("web", rel);
-  if (!file.startsWith("web") || !existsSync(file)) {
+  // web/ is the site; prereg/ and results/ are served read-only so the dashboard can link to them.
+  const roots: Record<string, string> = { prereg: resolve("prereg"), results: resolve("results") };
+  const parts = url.pathname.split("/").filter(Boolean);
+  const base = parts[0] && roots[parts[0]] ? roots[parts[0]] : resolve("web");
+  const rest = base === resolve("web") ? (parts.length ? parts : ["index.html"]) : parts.slice(1);
+  const file = resolve(base, ...rest);
+  if (!file.startsWith(base + sep) || !existsSync(file)) {
     res.writeHead(404);
     res.end("not found");
     return;

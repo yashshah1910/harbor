@@ -159,7 +159,7 @@ function renderBacktest() {
   const line = (x) => `Harbor cheaper than TWAP in <b>${x.harborAheadOfTwap} of ${x.pools}</b> pools (median ${bps(x.medianC2VsTwapBps)} bps) and cheaper than one-shot in <b>${x.harborAheadOfOneshot} of ${x.pools}</b> (median ${bps(x.medianC2VsOneshotBps)} bps).`;
   const ci = (c) => `<span class="${c.hi < 0 ? "good" : c.lo > 0 ? "bad" : ""}">${bps(c.diffBps)}</span> <span class="muted">[${bps(c.lo, 0)}, ${bps(c.hi, 0)}]</span>`;
   el.innerHTML = `
-  <p class="note">Pre-registered (<a href="https://github.com" onclick="return false">prereg/PREREGISTRATION.md</a>, committed before the universe was picked). Window ${esc(b.window)}, ${s.pools} PumpSwap / Meteora DAMM v2 pools including collapsed ones, the same USDC for every strategy. Data tier: ${esc(b.dataTier)}. Guards run: ${esc(b.guardsInC2.join(", "))}.</p>
+  <p class="note">Pre-registered (<a href="prereg/PREREGISTRATION.md" target="_blank" rel="noopener">prereg/PREREGISTRATION.md</a>, committed before the universe was picked). Window ${esc(b.window)}, ${s.pools} PumpSwap / Meteora DAMM v2 pools including collapsed ones, the same USDC for every strategy. Data tier: ${esc(b.dataTier)}. Guards run: ${esc(b.guardsInC2.join(", "))}.</p>
   <div class="grid2">
     <div class="card"><b>Whole window.</b> ${line(s)}<br><span class="reason">Significant vs TWAP: ${s.significantlyBetterThanTwap} better, ${s.significantlyWorseThanTwap} worse.</span></div>
     <div class="card"><b>October</b> (labelled in-sample; nothing tuned). ${line(b.october.summary)}<br><b>November</b> (out-of-sample). ${line(b.november.summary)}</div>
