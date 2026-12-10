@@ -1,6 +1,6 @@
 {
- "generatedAt": "2026-12-10T20:42:45.266Z",
- "codeCommit": "bb6e303",
+ "generatedAt": "2026-12-10T20:52:13.257Z",
+ "codeCommit": "6cc1175",
  "mandateHash": "bd84a306758f15af80f65b07987e87d9d0b8b47e47324aec7dda897087180fc7",
  "window": "2026-10-01 → 2026-12-01",
  "dataTier": "pro",
@@ -27,7 +27,10 @@
   "Amendment 3: B_d floor of $10/day; drop rule as written (no warm-up data only); empty days count as zero volume; depth inputs from one moment; small budgets fire minimum slices.",
   "Amendment 4: with the Analyst key, live established pools from megafilter were added, and a drawn pool must have traded on at least 14 of the 28 warm-up days (17 draws skipped, all listed in prereg/universe.json).",
   "Skip efficacy compares mid prices (the later fills' fee and impact would have been paid at the skip too); fixed before any run, after review.",
-  "Price series are extended flat after a pool's last trade so every strategy spends its whole budget; fixed before any run, after review."
+  "Price series are extended flat after a pool's last trade so every strategy spends its whole budget; fixed before any run, after review.",
+  "Survivorship: amendment 4's live pools come from megafilter sorted by today's 24h volume with reserves of at least $50k today, so the live bands are pools that survived the window. The collapsed band is the only counterweight, and its five pools were too thin for Harbor to buy at all.",
+  "Timing: the plan was committed on 10 Dec 2026, after the window (Oct-Nov 2026) had closed and its market moves were public, but before this repo fetched any window data.",
+  "After the first run (reported in the git history), an independent review found the headline misleading; these were added without changing any preregistered number: the tested/untested split, CIs marked not estimable when one side spends on too few days, modeled impact including Harbor's own displacement, the additive ablation, the same-dollars matched TWAP, and a detrend limited to the window."
  ],
  "headline": {
   "summary": {
@@ -36,8 +39,9 @@
    "harborAheadOfOneshot": 16,
    "medianC2VsTwapBps": -526.2517624914836,
    "medianC2VsOneshotBps": -537.6837232187265,
-   "significantlyBetterThanTwap": 5,
-   "significantlyWorseThanTwap": 2,
+   "significantlyBetterThanTwap": 1,
+   "significantlyWorseThanTwap": 0,
+   "notEstimable": 6,
    "maxParticipationHarbor": null,
    "slicesOver5pctHarbor": 16694,
    "slicesOver5pctTwap": 77395,
@@ -65,7 +69,7 @@
      "tokensPer1k": 370914.8173235387,
      "avgPrice": 0.00269603680763103,
      "vsVwapBps": -1358.6626064435213,
-     "costBps": 44.66793887563344,
+     "costBps": 44.667938875633425,
      "isMeanBps": 45.02487966997558,
      "isP95Bps": 95.56671275749773,
      "spikeShare": 0.008879781420765342,
@@ -88,7 +92,7 @@
      "tokensPer1k": 371362.4749280925,
      "avgPrice": 0.0026927868794326395,
      "vsVwapBps": -1369.079276567473,
-     "costBps": 35.18397851776947,
+     "costBps": 35.64791562828094,
      "isMeanBps": 35.05895358529681,
      "isP95Bps": 89.56057250824712,
      "spikeShare": 0.00802595628415382,
@@ -107,7 +111,7 @@
      "tokensPer1k": 382294.6404863696,
      "avgPrice": 0.00261578346672023,
      "vsVwapBps": -1615.8906212122426,
-     "costBps": 33.509682561925246,
+     "costBps": 38.41344818698177,
      "isMeanBps": 40.171251395433586,
      "isP95Bps": 92.54867907396935,
      "spikeShare": 0.006367911449297518,
@@ -126,7 +130,7 @@
      "tokensPer1k": 381503.9320171748,
      "avgPrice": 0.0026212049629805163,
      "vsVwapBps": -1598.5136409609224,
-     "costBps": 33.51865931373965,
+     "costBps": 38.73500182701219,
      "isMeanBps": 40.689444587719684,
      "isP95Bps": 92.97703888695219,
      "spikeShare": 0.003937902681328477,
@@ -145,7 +149,7 @@
      "tokensPer1k": 381573.7133144257,
      "avgPrice": 0.0026207256032230305,
      "vsVwapBps": -1600.05008489433,
-     "costBps": 33.52672639549241,
+     "costBps": 38.78040910105345,
      "isMeanBps": 40.77804867152824,
      "isP95Bps": 92.86139259941262,
      "spikeShare": 0.0040002874617874745,
@@ -161,12 +165,22 @@
     "c2VsTwap": {
      "diffBps": -267.6085387977223,
      "lo": -956.0783967557662,
-     "hi": 899.7842934114431
+     "hi": 899.7842934114431,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -279.34041625436004,
      "lo": -968.7292274893655,
-     "hi": 886.9318956228867
+     "hi": 886.9318956228867,
+     "estimable": true
+    },
+    "inWindowShare": 0.593792848493986,
+    "tested": true,
+    "matched": {
+     "diffBps": -49.516772985974676,
+     "lo": -81.15681281147036,
+     "hi": -21.646673231151546,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 209,
@@ -198,7 +212,7 @@
      "tokensPer1k": 88421.15178106118,
      "avgPrice": 0.011309511127790904,
      "vsVwapBps": -743.3144082850018,
-     "costBps": 44.15713587291827,
+     "costBps": 44.1571358729183,
      "isMeanBps": 44.35787995358274,
      "isP95Bps": 52.56093230442849,
      "spikeShare": 0.0006830601092896407,
@@ -221,7 +235,7 @@
      "tokensPer1k": 88425.39651619257,
      "avgPrice": 0.011308968230828104,
      "vsVwapBps": -743.7587622837339,
-     "costBps": 43.533890050294865,
+     "costBps": 43.96979823860895,
      "isMeanBps": 44.16900700824731,
      "isP95Bps": 43.78382514870882,
      "spikeShare": 0.0005122950819671777,
@@ -240,7 +254,7 @@
      "tokensPer1k": 108250.83125882361,
      "avgPrice": 0.009237804350980346,
      "vsVwapBps": -2438.979062085692,
-     "costBps": 39.12445482754493,
+     "costBps": 63.470599132959606,
      "isMeanBps": 61.99288204539438,
      "isP95Bps": 67.35481865038918,
      "spikeShare": 0,
@@ -259,7 +273,7 @@
      "tokensPer1k": 108998.16973389202,
      "avgPrice": 0.009174465979028809,
      "vsVwapBps": -2490.8206835688484,
-     "costBps": 39.38429399310762,
+     "costBps": 64.74617464484406,
      "isMeanBps": 63.19240052092878,
      "isP95Bps": 69.19863024242856,
      "spikeShare": 0,
@@ -278,7 +292,7 @@
      "tokensPer1k": 108998.16973389202,
      "avgPrice": 0.009174465979028809,
      "vsVwapBps": -2490.8206835688484,
-     "costBps": 39.38429399310762,
+     "costBps": 64.74617464484406,
      "isMeanBps": 63.19240052092878,
      "isP95Bps": 69.19863024242856,
      "spikeShare": 0,
@@ -294,12 +308,22 @@
     "c2VsTwap": {
      "diffBps": -1887.4420798000513,
      "lo": -2262.804198285846,
-     "hi": 1290.3037734976497
+     "hi": 1290.3037734976497,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -1887.8315115814037,
      "lo": -2263.244945543902,
-     "hi": 1288.7089755093784
+     "hi": 1288.7089755093784,
+     "estimable": true
+    },
+    "inWindowShare": 0.06922859805308423,
+    "tested": true,
+    "matched": {
+     "diffBps": -106.74150744423572,
+     "lo": -174.22723897476345,
+     "hi": -57.85593344817319,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 59,
@@ -313,7 +337,7 @@
      "R3": 1
     },
     "winner": "harbor",
-    "reason": "the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "93% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "H6gcHGx6HrDtwjBLfcRrNvp1yqNnXsYCwaNVhcSSnLdc",
@@ -331,7 +355,7 @@
      "tokensPer1k": 257461.9146387144,
      "avgPrice": 0.0038840696162896885,
      "vsVwapBps": -2680.601534325597,
-     "costBps": 35.22478378154832,
+     "costBps": 35.22478378154826,
      "isMeanBps": 34.657686316549174,
      "isP95Bps": 108.18515925855809,
      "spikeShare": 0.09631147540983426,
@@ -354,7 +378,7 @@
      "tokensPer1k": 257118.2815822467,
      "avgPrice": 0.0038892605918421294,
      "vsVwapBps": -2670.8193156098105,
-     "costBps": 48.265348685904925,
+     "costBps": 48.407853912934954,
      "isMeanBps": 48.23124369780936,
      "isP95Bps": 122.80786351198225,
      "spikeShare": 0.0992144808743273,
@@ -373,7 +397,7 @@
      "tokensPer1k": 259266.00084773134,
      "avgPrice": 0.003857042561424422,
      "vsVwapBps": -2731.533109568963,
-     "costBps": 35.12683523048118,
+     "costBps": 35.8438513061526,
      "isMeanBps": 34.25395440346429,
      "isP95Bps": 123.35226636837726,
      "spikeShare": 0.09578283386700528,
@@ -392,7 +416,7 @@
      "tokensPer1k": 272902.38533475576,
      "avgPrice": 0.0036643138856164627,
      "vsVwapBps": -3094.723812455434,
-     "costBps": 34.4980025103646,
+     "costBps": 36.201208252558736,
      "isMeanBps": 33.592592568921866,
      "isP95Bps": 120.38958357997399,
      "spikeShare": 0.031203209717386694,
@@ -411,7 +435,7 @@
      "tokensPer1k": 274044.07676288515,
      "avgPrice": 0.003649048035675091,
      "vsVwapBps": -3123.4917928668738,
-     "costBps": 34.45799221828059,
+     "costBps": 36.28573681364805,
      "isMeanBps": 33.3123299273598,
      "isP95Bps": 118.27312507507237,
      "spikeShare": 0.027786514583084433,
@@ -427,12 +451,22 @@
     "c2VsTwap": {
      "diffBps": -617.6303965624386,
      "lo": -1313.024608428227,
-     "hi": 631.6248535757007
+     "hi": 631.6248535757007,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -605.0910612644278,
      "lo": -1302.869821122533,
-     "hi": 645.4627756385167
+     "hi": 645.4627756385167,
+     "estimable": true
+    },
+    "inWindowShare": 0.5736265636804387,
+    "tested": true,
+    "matched": {
+     "diffBps": -107.47937286154973,
+     "lo": -189.27448390208767,
+     "hi": -36.77912500403391,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 888,
@@ -464,7 +498,7 @@
      "tokensPer1k": 205396.29054903504,
      "avgPrice": 0.004868637098201471,
      "vsVwapBps": -2164.81030669578,
-     "costBps": 145.85853014136242,
+     "costBps": 145.85853014136237,
      "isMeanBps": 150.53861946525146,
      "isP95Bps": 247.37440761089414,
      "spikeShare": 0.09767759562841286,
@@ -487,7 +521,7 @@
      "tokensPer1k": 207949.48063156664,
      "avgPrice": 0.004808860291273074,
      "vsVwapBps": -2261.010251792741,
-     "costBps": 31.609098802374163,
+     "costBps": 35.32931698880956,
      "isMeanBps": 35.97090244403098,
      "isP95Bps": 122.76881329281508,
      "spikeShare": 0.091700819672141,
@@ -506,7 +540,7 @@
      "tokensPer1k": 210904.14025374444,
      "avgPrice": 0.0047414906070448555,
      "vsVwapBps": -2369.4295578242163,
-     "costBps": 35.12664854188735,
+     "costBps": 48.56461544289605,
      "isMeanBps": 49.72553717419596,
      "isP95Bps": 128.80648751816716,
      "spikeShare": 0.10361153619478572,
@@ -525,7 +559,7 @@
      "tokensPer1k": 220297.23639217037,
      "avgPrice": 0.0045393215837706315,
      "vsVwapBps": -2694.7839877218025,
-     "costBps": 38.286079964897354,
+     "costBps": 61.370328224041394,
      "isMeanBps": 64.56417856205724,
      "isP95Bps": 135.48805571736767,
      "spikeShare": 0.06661636450396737,
@@ -544,7 +578,7 @@
      "tokensPer1k": 221762.53124985515,
      "avgPrice": 0.00450932803825783,
      "vsVwapBps": -2743.053167356154,
-     "costBps": 38.91641950936603,
+     "costBps": 63.855635027578,
      "isMeanBps": 66.49265381659161,
      "isP95Bps": 135.014832625997,
      "spikeShare": 0.06563512961609128,
@@ -560,12 +594,22 @@
     "c2VsTwap": {
      "diffBps": -622.8757644703642,
      "lo": -1982.7405451492884,
-     "hi": 1381.1119443235964
+     "hi": 1381.1119443235964,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -738.0074807307269,
      "lo": -2078.007328660413,
-     "hi": 1240.8275164921045
+     "hi": 1240.8275164921045,
+     "estimable": true
+    },
+    "inWindowShare": 0.7220637271447526,
+    "tested": true,
+    "matched": {
+     "diffBps": -76.94914772255368,
+     "lo": -137.21788513754717,
+     "hi": -25.669604737409422,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 1107,
@@ -579,7 +623,7 @@
      "PX": 1019
     },
     "winner": "harbor",
-    "reason": "one-shot paid 107 bps more in modeled impact; TWAP spent 9.2% in reverted spikes vs Harbor 6.6%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "one-shot paid 82 bps more in modeled impact; TWAP spent 9.2% in reverted spikes vs Harbor 6.6%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "Fsh341BW29hKREf9tuWqKBXxRSXNV3752E7pgH4LPXqU",
@@ -597,7 +641,7 @@
      "tokensPer1k": 99652.3097999862,
      "avgPrice": 0.010034890330260449,
      "vsVwapBps": -464.664364774422,
-     "costBps": 36.7364139696007,
+     "costBps": 36.73641396960072,
      "isMeanBps": 35.07126110317683,
      "isP95Bps": 92.65855802319534,
      "spikeShare": 0.01639344262295127,
@@ -620,7 +664,7 @@
      "tokensPer1k": 99664.11405603273,
      "avgPrice": 0.01003370179398559,
      "vsVwapBps": -465.79373359883715,
-     "costBps": 38.66623602094142,
+     "costBps": 38.87058122606559,
      "isMeanBps": 38.40489585214979,
      "isP95Bps": 95.89213742846158,
      "spikeShare": 0.015539617486337368,
@@ -639,7 +683,7 @@
      "tokensPer1k": 99521.5221946136,
      "avgPrice": 0.010048077822247408,
      "vsVwapBps": -452.13336960217674,
-     "costBps": 36.14453955540927,
+     "costBps": 36.36299586017234,
      "isMeanBps": 35.39350607498625,
      "isP95Bps": 94.84682481853301,
      "spikeShare": 0.014828511446317342,
@@ -658,7 +702,7 @@
      "tokensPer1k": 101586.36038314419,
      "avgPrice": 0.009843841202976359,
      "vsVwapBps": -646.2027265816561,
-     "costBps": 35.43965810008866,
+     "costBps": 35.72563088656386,
      "isMeanBps": 35.99171838425864,
      "isP95Bps": 96.05530596050072,
      "spikeShare": 0.0011833879013926725,
@@ -677,7 +721,7 @@
      "tokensPer1k": 101623.3052024712,
      "avgPrice": 0.009840262506790449,
      "vsVwapBps": -649.6032689041009,
-     "costBps": 35.43827905820556,
+     "costBps": 35.72450862923611,
      "isMeanBps": 36.0855102925808,
      "isP95Bps": 95.91664286610735,
      "spikeShare": 0.0011833879013926657,
@@ -693,12 +737,22 @@
     "c2VsTwap": {
      "diffBps": -192.78955181837642,
      "lo": -516.6977960394759,
-     "hi": 5.9821190222297815
+     "hi": 5.9821190222297815,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -193.9511216015144,
      "lo": -519.6185862279557,
-     "hi": 3.886513312418849
+     "hi": 3.886513312418849,
+     "estimable": true
+    },
+    "inWindowShare": 0.9810810707854085,
+    "tested": true,
+    "matched": {
+     "diffBps": -15.306749390623375,
+     "lo": -51.451850881217844,
+     "hi": 15.961621830911099,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 553,
@@ -730,7 +784,7 @@
      "tokensPer1k": 1401.2266481575698,
      "avgPrice": 0.7136604212565252,
      "vsVwapBps": 196.05512123541,
-     "costBps": 49.16294879951894,
+     "costBps": 49.16294879951911,
      "isMeanBps": 49.01526385864045,
      "isP95Bps": 53.44940947274779,
      "spikeShare": 0.005464480874316829,
@@ -753,7 +807,7 @@
      "tokensPer1k": 1403.725921891128,
      "avgPrice": 0.7123897795181979,
      "vsVwapBps": 177.90148286981778,
-     "costBps": 32.77387434353251,
+     "costBps": 33.385506876775736,
      "isMeanBps": 33.27086152136233,
      "isP95Bps": 36.2185047036978,
      "spikeShare": 0.006318306010928622,
@@ -772,7 +826,7 @@
      "tokensPer1k": 1513.3799197429144,
      "avgPrice": 0.6607726103369174,
      "vsVwapBps": -559.5521946759275,
-     "costBps": 36.14226912496192,
+     "costBps": 52.55950510861249,
      "isMeanBps": 53.56476685032368,
      "isP95Bps": 64.54444232840916,
      "spikeShare": 0.010073882428015789,
@@ -791,7 +845,7 @@
      "tokensPer1k": 1538.1506280987733,
      "avgPrice": 0.6501313861803295,
      "vsVwapBps": -711.5831954521245,
-     "costBps": 38.31900759868599,
+     "costBps": 61.914081428065266,
      "isMeanBps": 62.730179599487066,
      "isP95Bps": 71.34864525046413,
      "spikeShare": 0,
@@ -810,7 +864,7 @@
      "tokensPer1k": 1538.1506280987733,
      "avgPrice": 0.6501313861803295,
      "vsVwapBps": -711.5831954521245,
-     "costBps": 38.31900759868599,
+     "costBps": 61.914081428065266,
      "isMeanBps": 62.730179599487066,
      "isP95Bps": 71.34864525046413,
      "spikeShare": 0,
@@ -826,12 +880,22 @@
     "c2VsTwap": {
      "diffBps": -873.9372058361728,
      "lo": -1132.1412412178688,
-     "hi": 305.95076324976714
+     "hi": 305.95076324976714,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -890.1857688048698,
      "lo": -1146.489867398327,
-     "hi": 289.42849590432917
+     "hi": 289.42849590432917,
+     "estimable": true
+    },
+    "inWindowShare": 0.2220557433799714,
+    "tested": true,
+    "matched": {
+     "diffBps": -61.93603709298223,
+     "lo": -102.80388288516629,
+     "hi": -27.526935592633308,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 487,
@@ -845,7 +909,7 @@
      "R3": 1
     },
     "winner": "harbor",
-    "reason": "TWAP spent 0.6% in reverted spikes vs Harbor 0.0%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "78% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; TWAP spent 0.6% in reverted spikes vs Harbor 0.0%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "8yzZgcvzk353JqUbTHeHUUA5kJhZb1EimJwCcXLCM4LH",
@@ -863,7 +927,7 @@
      "tokensPer1k": 196220.67414293284,
      "avgPrice": 0.005096302947525147,
      "vsVwapBps": -4231.292409902955,
-     "costBps": 32.77260530904981,
+     "costBps": 32.77260530904979,
      "isMeanBps": 33.096652574300286,
      "isP95Bps": 92.8124142775788,
      "spikeShare": 0.027322404371584112,
@@ -886,7 +950,7 @@
      "tokensPer1k": 195831.49962040377,
      "avgPrice": 0.005106430793505549,
      "vsVwapBps": -4219.828299040619,
-     "costBps": 51.79067418145804,
+     "costBps": 51.84956157368464,
      "isMeanBps": 53.702537968736266,
      "isP95Bps": 114.3538284747625,
      "spikeShare": 0.02646857923497061,
@@ -905,7 +969,7 @@
      "tokensPer1k": 174991.24753897963,
      "avgPrice": 0.005714571523225744,
      "vsVwapBps": -3531.449668588974,
-     "costBps": 35.862724793782434,
+     "costBps": 36.003788480231925,
      "isMeanBps": 37.98087016234857,
      "isP95Bps": 104.28036968742838,
      "spikeShare": 0.02359816786209972,
@@ -924,7 +988,7 @@
      "tokensPer1k": 152341.41476098995,
      "avgPrice": 0.006564203185121463,
      "vsVwapBps": -2569.717866686432,
-     "costBps": 34.19352626234243,
+     "costBps": 34.82230657241348,
      "isMeanBps": 36.16137250632653,
      "isP95Bps": 103.45064387459857,
      "spikeShare": 0.004372521228382831,
@@ -943,7 +1007,7 @@
      "tokensPer1k": 151592.8084469968,
      "avgPrice": 0.006596618996933762,
      "vsVwapBps": -2533.0251226391842,
-     "costBps": 34.15593681089864,
+     "costBps": 34.80184203400078,
      "isMeanBps": 36.03759827603125,
      "isP95Bps": 103.45064387459857,
      "spikeShare": 0.004372521228382815,
@@ -959,12 +1023,22 @@
     "c2VsTwap": {
      "diffBps": 2918.2579059409154,
      "lo": -736.207505428742,
-     "hi": 5972.847783036528
+     "hi": 5972.847783036528,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": 2943.9302664245306,
      "lo": -717.4533728793131,
-     "hi": 6009.712193327179
+     "hi": 6009.712193327179,
+     "estimable": true
+    },
+    "inWindowShare": 0.5106059492269034,
+    "tested": true,
+    "matched": {
+     "diffBps": -72.3324989161045,
+     "lo": -116.25051149983467,
+     "hi": -29.30426847507328,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 1625,
@@ -996,7 +1070,7 @@
      "tokensPer1k": 62671.07448222655,
      "avgPrice": 0.01595632448081928,
      "vsVwapBps": -654.5818065564401,
-     "costBps": 69.87563969288566,
+     "costBps": 69.8756396928856,
      "isMeanBps": 69.48256535397621,
      "isP95Bps": 135.44819541224885,
      "spikeShare": 0.08879781420764948,
@@ -1019,7 +1093,7 @@
      "tokensPer1k": 62887.38159057516,
      "avgPrice": 0.015901441190705714,
      "vsVwapBps": -686.7262580283273,
-     "costBps": 31.141675173734324,
+     "costBps": 32.42054630448512,
      "isMeanBps": 32.450807815977626,
      "isP95Bps": 107.5677974920386,
      "spikeShare": 0.09187158469946685,
@@ -1038,7 +1112,7 @@
      "tokensPer1k": 62560.905295648525,
      "avgPrice": 0.015984423423449978,
      "vsVwapBps": -638.1246099136229,
-     "costBps": 31.427906459998056,
+     "costBps": 33.2106705222351,
      "isMeanBps": 34.29860304913302,
      "isP95Bps": 109.60433243264677,
      "spikeShare": 0.10269319412110785,
@@ -1057,7 +1131,7 @@
      "tokensPer1k": 62548.50873704319,
      "avgPrice": 0.01598759139412973,
      "vsVwapBps": -636.2691694039713,
-     "costBps": 34.01324055442962,
+     "costBps": 44.43856108227233,
      "isMeanBps": 44.83033779296977,
      "isP95Bps": 106.68073460425198,
      "spikeShare": 0.027324459516997128,
@@ -1076,7 +1150,7 @@
      "tokensPer1k": 62556.89953201399,
      "avgPrice": 0.015985446968775078,
      "vsVwapBps": -637.5251323137221,
-     "costBps": 34.05157449104706,
+     "costBps": 44.5820853893853,
      "isMeanBps": 44.41529629025611,
      "isP95Bps": 105.08201702164487,
      "spikeShare": 0.026669001679813936,
@@ -1092,12 +1166,22 @@
     "c2VsTwap": {
      "diffBps": 52.82903421123031,
      "lo": -333.963231420501,
-     "hi": 429.4211562519945
+     "hi": 429.4211562519945,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": 18.2513761179659,
      "lo": -363.84844664370866,
-     "hi": 392.4634472947308
+     "hi": 392.4634472947308,
+     "estimable": true
+    },
+    "inWindowShare": 0.6530371234690443,
+    "tested": true,
+    "matched": {
+     "diffBps": -145.4205578390555,
+     "lo": -210.8179097352969,
+     "hi": -88.68165576621512,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 2354,
@@ -1152,7 +1236,7 @@
      "tokensPer1k": 90313.29994459536,
      "avgPrice": 0.011072566284406301,
      "vsVwapBps": -617.9679473389998,
-     "costBps": 108.78456700216891,
+     "costBps": 168.17466121568808,
      "isMeanBps": 154.3675178958014,
      "isP95Bps": 178.68300982893493,
      "spikeShare": 0.0029030054644808676,
@@ -1171,7 +1255,7 @@
      "tokensPer1k": 71009.1311611101,
      "avgPrice": 0.014082695896266291,
      "vsVwapBps": 1932.5819230110142,
-     "costBps": 1345.6630176064937,
+     "costBps": 6096.1129329604355,
      "isMeanBps": 6120.099387253568,
      "isP95Bps": 6304.722033827042,
      "spikeShare": 0,
@@ -1190,7 +1274,7 @@
      "tokensPer1k": 71009.1311611101,
      "avgPrice": 0.014082695896266291,
      "vsVwapBps": 1932.5819230110142,
-     "costBps": 1345.6630176064937,
+     "costBps": 6096.1129329604355,
      "isMeanBps": 6120.099387253568,
      "isP95Bps": 6304.722033827042,
      "spikeShare": 0,
@@ -1209,7 +1293,7 @@
      "tokensPer1k": 71009.1311611101,
      "avgPrice": 0.014082695896266291,
      "vsVwapBps": 1932.5819230110142,
-     "costBps": 1345.6630176064937,
+     "costBps": 6096.1129329604355,
      "isMeanBps": 6120.099387253568,
      "isP95Bps": 6304.722033827042,
      "spikeShare": 0,
@@ -1224,14 +1308,19 @@
     },
     "c2VsTwap": {
      "diffBps": 2718.547385080368,
-     "lo": 2189.276099051196,
-     "hi": 3370.9301129273304
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": 856.7793313996863,
-     "lo": 439.4240155168472,
-     "hi": 1372.6990368804913
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 7,
      "saved": 0,
@@ -1243,7 +1332,7 @@
      "R3": 7
     },
     "winner": "twap",
-    "reason": "100% of the budget went to forced completion after the window"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "3KFCgJ5R3zshW8hTDbzjSrrKSRYmKvsMfhc4Vo4iddxD",
@@ -1261,7 +1350,7 @@
      "tokensPer1k": 313552.12602937623,
      "avgPrice": 0.003189262380910508,
      "vsVwapBps": -3616.9036336808513,
-     "costBps": 179.4713637568101,
+     "costBps": 179.47136375681012,
      "isMeanBps": 178.4458475191868,
      "isP95Bps": 333.0247006424036,
      "spikeShare": 0.07855191256830579,
@@ -1284,7 +1373,7 @@
      "tokensPer1k": 318983.89127389004,
      "avgPrice": 0.0031349545458437184,
      "vsVwapBps": -3725.5971506371197,
-     "costBps": 31.79362733704428,
+     "costBps": 36.59356434891719,
      "isMeanBps": 34.00436117180549,
      "isP95Bps": 156.24846386538272,
      "spikeShare": 0.07581967213114858,
@@ -1303,7 +1392,7 @@
      "tokensPer1k": 317227.2977093922,
      "avgPrice": 0.003152313836863078,
      "vsVwapBps": -3690.8536851603412,
-     "costBps": 32.29206672981663,
+     "costBps": 37.79107684800738,
      "isMeanBps": 33.726844808539745,
      "isP95Bps": 157.38217083385297,
      "spikeShare": 0.09424621295410095,
@@ -1322,7 +1411,7 @@
      "tokensPer1k": 316770.5768311762,
      "avgPrice": 0.0031568588535069433,
      "vsVwapBps": -3681.7571368807257,
-     "costBps": 33.26603104601033,
+     "costBps": 41.654911698409975,
      "isMeanBps": 40.98936471137466,
      "isP95Bps": 159.68230275175134,
      "spikeShare": 0.07777091532020156,
@@ -1341,7 +1430,7 @@
      "tokensPer1k": 316772.0767904217,
      "avgPrice": 0.0031568439053471435,
      "vsVwapBps": -3681.78705462756,
-     "costBps": 33.30636514421243,
+     "costBps": 41.662418834941555,
      "isMeanBps": 40.96527334476507,
      "isP95Bps": 157.62983908538698,
      "spikeShare": 0.07725497475174865,
@@ -1357,12 +1446,22 @@
     "c2VsTwap": {
      "diffBps": 69.82353071883108,
      "lo": -1037.6781662711364,
-     "hi": 1160.3917471533287
+     "hi": 1160.3917471533287,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -101.64881935526004,
      "lo": -1185.303322649256,
-     "hi": 979.3230186453239
+     "hi": 979.3230186453239,
+     "estimable": true
+    },
+    "inWindowShare": 0.9122257372250333,
+    "tested": true,
+    "matched": {
+     "diffBps": -44.678222546862266,
+     "lo": -95.79836289477339,
+     "hi": -3.8901822073345027,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 786,
@@ -1417,7 +1516,7 @@
      "tokensPer1k": 31678.000859450054,
      "avgPrice": 0.03156764861636412,
      "vsVwapBps": -3201.051915689036,
-     "costBps": 33.11445223093173,
+     "costBps": 42.64064201369489,
      "isMeanBps": 42.75777538615296,
      "isP95Bps": 138.81344559899534,
      "spikeShare": 0.07616120218579588,
@@ -1436,7 +1535,7 @@
      "tokensPer1k": 31500.371618956528,
      "avgPrice": 0.031745657228951944,
      "vsVwapBps": -3162.71293991504,
-     "costBps": 34.05029811123343,
+     "costBps": 45.58631973578668,
      "isMeanBps": 45.14347490105649,
      "isP95Bps": 141.8942143162427,
      "spikeShare": 0.08600972408601666,
@@ -1455,7 +1554,7 @@
      "tokensPer1k": 33971.253604519894,
      "avgPrice": 0.02943665287250246,
      "vsVwapBps": -3660.0195634375123,
-     "costBps": 37.67705175387979,
+     "costBps": 59.75788964582289,
      "isMeanBps": 58.734739462935735,
      "isP95Bps": 147.82226776420603,
      "spikeShare": 0.06754205459402186,
@@ -1474,7 +1573,7 @@
      "tokensPer1k": 33976.22344140202,
      "avgPrice": 0.02943234705660198,
      "vsVwapBps": -3660.9469375072035,
-     "costBps": 37.87122252122,
+     "costBps": 60.38429633587834,
      "isMeanBps": 59.16750199460272,
      "isP95Bps": 147.51257090741765,
      "spikeShare": 0.06511972875939173,
@@ -1490,12 +1589,22 @@
     "c2VsTwap": {
      "diffBps": -676.420846453838,
      "lo": -1909.6231794070695,
-     "hi": 430.3893041192408
+     "hi": 430.3893041192408,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -972.3733450537852,
      "lo": -2154.050367203072,
-     "hi": 99.8806703461197
+     "hi": 99.8806703461197,
+     "estimable": true
+    },
+    "inWindowShare": 0.8728890445609498,
+    "tested": true,
+    "matched": {
+     "diffBps": -25.500537011751145,
+     "lo": -65.96297092163361,
+     "hi": 11.323498105020313,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 685,
@@ -1509,7 +1618,7 @@
      "PX": 598
     },
     "winner": "harbor",
-    "reason": "one-shot paid 289 bps more in modeled impact; TWAP spent 7.6% in reverted spikes vs Harbor 6.5%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "one-shot paid 266 bps more in modeled impact; TWAP spent 7.6% in reverted spikes vs Harbor 6.5%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "BnztueWcXv93mgW7yJe8WYpnCxpz34nujPhfjQT6SLu1",
@@ -1527,7 +1636,7 @@
      "tokensPer1k": 3474.0041448638713,
      "avgPrice": 0.2878522760194303,
      "vsVwapBps": -1467.1505151174902,
-     "costBps": 49.26675876107034,
+     "costBps": 49.26675876107039,
      "isMeanBps": 50.41014127913009,
      "isP95Bps": 61.335880023882794,
      "spikeShare": 0.024590163934427086,
@@ -1550,7 +1659,7 @@
      "tokensPer1k": 3480.9822247436005,
      "avgPrice": 0.28727523883683637,
      "vsVwapBps": -1484.2557174606618,
-     "costBps": 30.470096360761477,
+     "costBps": 31.088172644709896,
      "isMeanBps": 31.315534917134077,
      "isP95Bps": 46.26204513382692,
      "spikeShare": 0.024590163934423828,
@@ -1569,7 +1678,7 @@
      "tokensPer1k": 4329.950198761759,
      "avgPrice": 0.23094953846951202,
      "vsVwapBps": -3153.9271545297497,
-     "costBps": 33.60988828030256,
+     "costBps": 43.68990345999939,
      "isMeanBps": 44.88314781320203,
      "isP95Bps": 65.57642578580936,
      "spikeShare": 0.027764741068092545,
@@ -1588,7 +1697,7 @@
      "tokensPer1k": 4451.545425278666,
      "avgPrice": 0.2246410862891285,
      "vsVwapBps": -3340.9295770298177,
-     "costBps": 34.18713107664909,
+     "costBps": 46.05363219354166,
      "isMeanBps": 46.73443655987188,
      "isP95Bps": 61.82007156618097,
      "spikeShare": 0.0023293383998559108,
@@ -1607,7 +1716,7 @@
      "tokensPer1k": 4453.943718450947,
      "avgPrice": 0.22452012490804296,
      "vsVwapBps": -3344.515253935206,
-     "costBps": 34.19908654767719,
+     "costBps": 46.101984333290524,
      "isMeanBps": 46.8362070324946,
      "isP95Bps": 61.87055263581654,
      "spikeShare": 0.0023293383998559,
@@ -1623,12 +1732,22 @@
     "c2VsTwap": {
      "diffBps": -2184.49436097812,
      "lo": -3266.4420726992294,
-     "hi": 749.1817121699019
+     "hi": 749.1817121699019,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -2200.1615546413223,
      "lo": -3281.062732110097,
-     "hi": 724.7397639674214
+     "hi": 724.7397639674214,
+     "estimable": true
+    },
+    "inWindowShare": 0.5050837069820274,
+    "tested": true,
+    "matched": {
+     "diffBps": -55.23148041729598,
+     "lo": -101.51275479011179,
+     "hi": -20.07504310469921,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 267,
@@ -1660,7 +1779,7 @@
      "tokensPer1k": 35602.24761961784,
      "avgPrice": 0.028088114286609588,
      "vsVwapBps": -580.8005057777832,
-     "costBps": 83.32473875089806,
+     "costBps": 83.32473875089799,
      "isMeanBps": 85.03370027881039,
      "isP95Bps": 162.400876763642,
      "spikeShare": 0.06830601092896299,
@@ -1683,7 +1802,7 @@
      "tokensPer1k": 35788.753730357246,
      "avgPrice": 0.02794173855659483,
      "vsVwapBps": -629.8868270613267,
-     "costBps": 30.72281612588676,
+     "costBps": 32.43439357327973,
      "isMeanBps": 32.578247643413704,
      "isP95Bps": 101.5850946840624,
      "spikeShare": 0.06625683060108849,
@@ -1702,7 +1821,7 @@
      "tokensPer1k": 35840.84005068405,
      "avgPrice": 0.027901131742053414,
      "vsVwapBps": -643.5041059960256,
-     "costBps": 30.96420251934374,
+     "costBps": 33.06495092600631,
      "isMeanBps": 33.30395929055406,
      "isP95Bps": 101.81235654831866,
      "spikeShare": 0.06994934448547044,
@@ -1721,7 +1840,7 @@
      "tokensPer1k": 37023.122826640436,
      "avgPrice": 0.027010147271543446,
      "vsVwapBps": -942.2910017040165,
-     "costBps": 31.264103321018364,
+     "costBps": 34.22152851219003,
      "isMeanBps": 34.177249941320035,
      "isP95Bps": 101.17169230890343,
      "spikeShare": 0.02059121550519219,
@@ -1740,7 +1859,7 @@
      "tokensPer1k": 37028.17771262699,
      "avgPrice": 0.027006459992736553,
      "vsVwapBps": -943.5275110089336,
-     "costBps": 31.26912728066693,
+     "costBps": 34.220258523149745,
      "isMeanBps": 33.105966992680955,
      "isP95Bps": 100.01123582003224,
      "spikeShare": 0.019746735616684833,
@@ -1756,12 +1875,22 @@
     "c2VsTwap": {
      "diffBps": -334.7245419113609,
      "lo": -679.5995065731031,
-     "hi": -95.0045953312162
+     "hi": -95.0045953312162,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -385.0932400931117,
      "lo": -729.8734157744768,
-     "hi": -145.71218578913414
+     "hi": -145.71218578913414,
+     "estimable": true
+    },
+    "inWindowShare": 0.9335750429362469,
+    "tested": true,
+    "matched": {
+     "diffBps": -69.17936996956198,
+     "lo": -105.47885669015767,
+     "hi": -37.75032423471547,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 820,
@@ -1775,7 +1904,7 @@
      "PX": 783
     },
     "winner": "harbor",
-    "reason": "one-shot paid 52 bps more in modeled impact; TWAP spent 6.6% in reverted spikes vs Harbor 2.0%; the premium rule bought more below VWAP"
+    "reason": "one-shot paid 49 bps more in modeled impact; TWAP spent 6.6% in reverted spikes vs Harbor 2.0%; the premium rule bought more below VWAP"
    },
    {
     "address": "4w2cysotX6czaUGmmWg13hDpY4QEMG2CzeKYEQyK9Ama",
@@ -1793,7 +1922,7 @@
      "tokensPer1k": 34033.156915058855,
      "avgPrice": 0.02938311019738295,
      "vsVwapBps": -487.4568235693122,
-     "costBps": 86.63927263565115,
+     "costBps": 86.63927263565104,
      "isMeanBps": 86.16671068775202,
      "isP95Bps": 151.51844354332144,
      "spikeShare": 0.04030054644808597,
@@ -1816,7 +1945,7 @@
      "tokensPer1k": 34230.527143536456,
      "avgPrice": 0.029213689751454035,
      "vsVwapBps": -542.3053163273217,
-     "costBps": 30.69644708966967,
+     "costBps": 32.514752089792864,
      "isMeanBps": 32.18458846566855,
      "isP95Bps": 98.66245436748412,
      "spikeShare": 0.03790983606557309,
@@ -1835,7 +1964,7 @@
      "tokensPer1k": 34270.00657669254,
      "avgPrice": 0.029180035252170406,
      "vsVwapBps": -553.2006870136141,
-     "costBps": 30.890675697258914,
+     "costBps": 33.026870159792594,
      "isMeanBps": 33.117131967169804,
      "isP95Bps": 98.9348133676482,
      "spikeShare": 0.04200130618960799,
@@ -1854,7 +1983,7 @@
      "tokensPer1k": 34171.43439247923,
      "avgPrice": 0.029264209061709432,
      "vsVwapBps": -525.950100122512,
-     "costBps": 31.1313612628449,
+     "costBps": 33.932170324518495,
      "isMeanBps": 34.47133736423416,
      "isP95Bps": 98.9063691724601,
      "spikeShare": 0.025245042291584665,
@@ -1873,7 +2002,7 @@
      "tokensPer1k": 34172.0521515308,
      "avgPrice": 0.02926368002617025,
      "vsVwapBps": -526.1213710796886,
-     "costBps": 31.132527031157895,
+     "costBps": 33.926926255568006,
      "isMeanBps": 34.480176443772386,
      "isP95Bps": 98.5206528698379,
      "spikeShare": 0.025362491880123527,
@@ -1889,12 +2018,22 @@
     "c2VsTwap": {
      "diffBps": 17.111934556066632,
      "lo": -263.34877475268195,
-     "hi": 282.53181040048594
+     "hi": 282.53181040048594,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -40.6458575723545,
      "lo": -319.4998303514851,
-     "hi": 222.6481094432553
+     "hi": 222.6481094432553,
+     "estimable": true
+    },
+    "inWindowShare": 0.9328065711366602,
+    "tested": true,
+    "matched": {
+     "diffBps": -61.23959271282953,
+     "lo": -92.79655627841166,
+     "hi": -34.66736447485297,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 639,
@@ -1926,7 +2065,7 @@
      "tokensPer1k": 264204.274720785,
      "avgPrice": 0.003784950115045697,
      "vsVwapBps": -1522.940724066757,
-     "costBps": 63.5421003708522,
+     "costBps": 63.54210037085221,
      "isMeanBps": 63.71964252886592,
      "isP95Bps": 131.80118327103196,
      "spikeShare": 0.016393442622950206,
@@ -1949,7 +2088,7 @@
      "tokensPer1k": 265185.802848047,
      "avgPrice": 0.003770940937486785,
      "vsVwapBps": -1554.3167329874286,
-     "costBps": 30.365242106881475,
+     "costBps": 31.442101575867,
      "isMeanBps": 31.313332869004142,
      "isP95Bps": 105.60005466060396,
      "spikeShare": 0.01895491803278567,
@@ -1968,7 +2107,7 @@
      "tokensPer1k": 265296.9856802977,
      "avgPrice": 0.00376936058069304,
      "vsVwapBps": -1557.856219060031,
-     "costBps": 30.444406162363602,
+     "costBps": 31.65825386143781,
      "isMeanBps": 31.648918295422078,
      "isP95Bps": 105.41095674800438,
      "spikeShare": 0.020100343949347777,
@@ -1987,7 +2126,7 @@
      "tokensPer1k": 277075.3869132472,
      "avgPrice": 0.003609126061829165,
      "vsVwapBps": -1916.7295128083983,
-     "costBps": 30.84375629422814,
+     "costBps": 33.12733342383846,
      "isMeanBps": 33.51930648306341,
      "isP95Bps": 103.99074188578217,
      "spikeShare": 0.001813888131025551,
@@ -2006,7 +2145,7 @@
      "tokensPer1k": 277242.32663970324,
      "avgPrice": 0.0036069528492291628,
      "vsVwapBps": -1921.5968033854103,
-     "costBps": 30.84792750267762,
+     "costBps": 33.142416510717055,
      "isMeanBps": 33.099486422065524,
      "isP95Bps": 103.71165896298385,
      "spikeShare": 0.001813888131025563,
@@ -2022,12 +2161,22 @@
     "c2VsTwap": {
      "diffBps": -434.8731284205287,
      "lo": -939.7009963695969,
-     "hi": 2.2898067027776747
+     "hi": 2.2898067027776747,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -470.2763851730252,
      "lo": -973.2267021972796,
-     "hi": -35.41481280012082
+     "hi": -35.41481280012082,
+     "estimable": true
+    },
+    "inWindowShare": 0.9004085161329182,
+    "tested": true,
+    "matched": {
+     "diffBps": -31.62799422434137,
+     "lo": -63.70745829503366,
+     "hi": 1.7405754450772193,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 1058,
@@ -2041,7 +2190,7 @@
      "R3": 7
     },
     "winner": "harbor",
-    "reason": "one-shot paid 33 bps more in modeled impact; TWAP spent 1.9% in reverted spikes vs Harbor 0.2%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "one-shot paid 30 bps more in modeled impact; TWAP spent 1.9% in reverted spikes vs Harbor 0.2%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "FmdCqzoDnF6TJhBWCfS1Ps17RqZm14U4r3YasL7UGHPW",
@@ -2059,7 +2208,7 @@
      "tokensPer1k": 223592032.9826895,
      "avgPrice": 0.000004472431269845022,
      "vsVwapBps": -444.99029517993006,
-     "costBps": 76.2877970404531,
+     "costBps": 76.28779704045361,
      "isMeanBps": 76.36803424218483,
      "isP95Bps": 85.10072856593442,
      "spikeShare": 0,
@@ -2082,7 +2231,7 @@
      "tokensPer1k": 223327092.03171173,
      "avgPrice": 0.000004477737075705993,
      "vsVwapBps": -433.65484396007736,
-     "costBps": 90.02269093012153,
+     "costBps": 91.4262635588092,
      "isMeanBps": 77.24187832627668,
      "isP95Bps": 90.52576822891956,
      "spikeShare": 0,
@@ -2101,7 +2250,7 @@
      "tokensPer1k": 337817632.9173052,
      "avgPrice": 0.000002960177038019775,
      "vsVwapBps": -3675.8065983103215,
-     "costBps": 67.43024676338466,
+     "costBps": 171.57089024035244,
      "isMeanBps": 172.14568217202094,
      "isP95Bps": 172.968014343291,
      "spikeShare": 0,
@@ -2120,7 +2269,7 @@
      "tokensPer1k": 337817632.9173052,
      "avgPrice": 0.000002960177038019775,
      "vsVwapBps": -3675.8065983103215,
-     "costBps": 67.43024676338466,
+     "costBps": 171.57089024035244,
      "isMeanBps": 172.14568217202094,
      "isP95Bps": 172.968014343291,
      "spikeShare": 0,
@@ -2139,7 +2288,7 @@
      "tokensPer1k": 337817632.9173052,
      "avgPrice": 0.000002960177038019775,
      "vsVwapBps": -3675.8065983103215,
-     "costBps": 67.43024676338466,
+     "costBps": 171.57089024035244,
      "isMeanBps": 172.14568217202094,
      "isP95Bps": 172.968014343291,
      "spikeShare": 0,
@@ -2154,14 +2303,19 @@
     },
     "c2VsTwap": {
      "diffBps": -3389.1227019999947,
-     "lo": -3741.766126677615,
-     "hi": -2990.186906409571
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -3381.279980804872,
-     "lo": -3734.6156678834673,
-     "hi": -2981.5700626473017
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 1,
      "saved": 0,
@@ -2173,7 +2327,7 @@
      "R3": 1
     },
     "winner": "harbor",
-    "reason": "lower average price from timing (premium multiplier)"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "GsubXWu4DMas9AcTNMsNSUQPBVRwxB27QcqxEgWVEjKe",
@@ -2214,7 +2368,7 @@
      "tokensPer1k": 72628.50217837567,
      "avgPrice": 0.013768699202194739,
      "vsVwapBps": 570.2271294555184,
-     "costBps": 191.9750873534785,
+     "costBps": 512.4828460562436,
      "isMeanBps": 501.29628107077485,
      "isP95Bps": 628.8237123456253,
      "spikeShare": 0.0006830601092896158,
@@ -2233,7 +2387,7 @@
      "tokensPer1k": 14997.45212528735,
      "avgPrice": 0.06667799247806168,
      "vsVwapBps": 41188.67909590855,
-     "costBps": 7146.506172189508,
+     "costBps": 56680.90791058088,
      "isMeanBps": 56858.29730661967,
      "isP95Bps": 58206.065513096226,
      "spikeShare": 0,
@@ -2252,7 +2406,7 @@
      "tokensPer1k": 14997.45212528735,
      "avgPrice": 0.06667799247806168,
      "vsVwapBps": 41188.67909590855,
-     "costBps": 7146.506172189508,
+     "costBps": 56680.90791058088,
      "isMeanBps": 56858.29730661967,
      "isP95Bps": 58206.065513096226,
      "spikeShare": 0,
@@ -2271,7 +2425,7 @@
      "tokensPer1k": 14997.45212528735,
      "avgPrice": 0.06667799247806168,
      "vsVwapBps": 41188.67909590855,
-     "costBps": 7146.506172189508,
+     "costBps": 56680.90791058088,
      "isMeanBps": 56858.29730661967,
      "isP95Bps": 58206.065513096226,
      "spikeShare": 0,
@@ -2286,14 +2440,19 @@
     },
     "c2VsTwap": {
      "diffBps": 38427.22721942585,
-     "lo": 35527.856288524024,
-     "hi": 41848.78665685333
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": 15324.580033936352,
-     "lo": 14186.647293729435,
-     "hi": 16657.239012763184
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 99,
      "saved": 7,
@@ -2306,7 +2465,7 @@
      "R3": 30
     },
     "winner": "twap",
-    "reason": "100% of the budget went to forced completion after the window"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "6mb1JRJgrFa4NFZjfpS81py5G4QzvW2hX5TiFrHJtH7o",
@@ -2324,7 +2483,7 @@
      "tokensPer1k": 11249.134970807672,
      "avgPrice": 0.08889572421302376,
      "vsVwapBps": -172.52483967896026,
-     "costBps": 136.50419032351004,
+     "costBps": 136.50419032351016,
      "isMeanBps": 137.13950083845185,
      "isP95Bps": 150.7202046110745,
      "spikeShare": 0,
@@ -2347,7 +2506,7 @@
      "tokensPer1k": 11299.859845680969,
      "avgPrice": 0.08849667284875395,
      "vsVwapBps": -216.6402052353067,
-     "costBps": 90.64997778530547,
+     "costBps": 93.98707105858469,
      "isMeanBps": 80.01401410458769,
      "isP95Bps": 93.25147239290344,
      "spikeShare": 0,
@@ -2366,7 +2525,7 @@
      "tokensPer1k": 13424.653579046686,
      "avgPrice": 0.0744898178647089,
      "vsVwapBps": -1765.1063508067366,
-     "costBps": 106.01650651430525,
+     "costBps": 327.8436303569374,
      "isMeanBps": 328.91121485315506,
      "isP95Bps": 332.9360638076428,
      "spikeShare": 0,
@@ -2385,7 +2544,7 @@
      "tokensPer1k": 13424.653579046686,
      "avgPrice": 0.0744898178647089,
      "vsVwapBps": -1765.1063508067366,
-     "costBps": 106.01650651430525,
+     "costBps": 327.8436303569374,
      "isMeanBps": 328.91121485315506,
      "isP95Bps": 332.9360638076428,
      "spikeShare": 0,
@@ -2404,7 +2563,7 @@
      "tokensPer1k": 13424.653579046686,
      "avgPrice": 0.0744898178647089,
      "vsVwapBps": -1765.1063508067366,
-     "costBps": 106.01650651430525,
+     "costBps": 327.8436303569374,
      "isMeanBps": 328.91121485315506,
      "isP95Bps": 332.9360638076428,
      "spikeShare": 0,
@@ -2419,14 +2578,19 @@
     },
     "c2VsTwap": {
      "diffBps": -1582.7549819849585,
-     "lo": -1923.6692364487617,
-     "hi": -1192.2284356768353
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -1620.5398488901224,
-     "lo": -1958.277525555835,
-     "hi": -1234.2011232609707
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 18,
      "saved": 0,
@@ -2439,7 +2603,7 @@
      "R3": 4
     },
     "winner": "harbor",
-    "reason": "one-shot paid 30 bps more in modeled impact"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "D631NgdEifGuxfHMAhQiJiKfLcjZPNK8eRCkghzJE3LZ",
@@ -2457,7 +2621,7 @@
      "tokensPer1k": 250247494.466411,
      "avgPrice": 0.000003996044004885024,
      "vsVwapBps": -1717.2803270310599,
-     "costBps": 73.21504472698176,
+     "costBps": 73.21504472698201,
      "isMeanBps": 73.46884783446022,
      "isP95Bps": 79.63958495134982,
      "spikeShare": 0,
@@ -2480,7 +2644,7 @@
      "tokensPer1k": 249865223.84314206,
      "avgPrice": 0.00000400215758167199,
      "vsVwapBps": -1704.6085339617878,
-     "costBps": 89.99066987113339,
+     "costBps": 91.29560245454041,
      "isMeanBps": 76.80128473524286,
      "isP95Bps": 90.29213963777761,
      "spikeShare": 0,
@@ -2499,7 +2663,7 @@
      "tokensPer1k": 336382453.06629986,
      "avgPrice": 0.0000029728066695646085,
      "vsVwapBps": -3838.1748910083593,
-     "costBps": 63.159571845453016,
+     "costBps": 154.3576141254289,
      "isMeanBps": 154.8781213688502,
      "isP95Bps": 155.3482613858015,
      "spikeShare": 0,
@@ -2518,7 +2682,7 @@
      "tokensPer1k": 336382453.06629986,
      "avgPrice": 0.0000029728066695646085,
      "vsVwapBps": -3838.1748910083593,
-     "costBps": 63.159571845453016,
+     "costBps": 154.3576141254289,
      "isMeanBps": 154.8781213688502,
      "isP95Bps": 155.3482613858015,
      "spikeShare": 0,
@@ -2537,7 +2701,7 @@
      "tokensPer1k": 336382453.06629986,
      "avgPrice": 0.0000029728066695646085,
      "vsVwapBps": -3838.1748910083593,
-     "costBps": 63.159571845453016,
+     "costBps": 154.3576141254289,
      "isMeanBps": 154.8781213688502,
      "isP95Bps": 155.3482613858015,
      "spikeShare": 0,
@@ -2552,14 +2716,19 @@
     },
     "c2VsTwap": {
      "diffBps": -2571.9899606686436,
-     "lo": -2952.40524035416,
-     "hi": -2131.5214338977985
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -2560.625794084228,
-     "lo": -2940.6831465541727,
-     "hi": -2119.9015943646104
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 0,
      "saved": 0,
@@ -2569,7 +2738,7 @@
     },
     "skipsByRule": {},
     "winner": "harbor",
-    "reason": "lower average price from timing (premium multiplier)"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "8o6xnJsYoRvD751e969vapxhwQTfT7s4UtkcuPTnUxwQ",
@@ -2587,7 +2756,7 @@
      "tokensPer1k": 280708335.5428814,
      "avgPrice": 0.000003562416477822185,
      "vsVwapBps": -98.28827229680482,
-     "costBps": 76.68346964565902,
+     "costBps": 76.68346964565913,
      "isMeanBps": 76.09635697583828,
      "isP95Bps": 84.78133570445135,
      "spikeShare": 0,
@@ -2610,7 +2779,7 @@
      "tokensPer1k": 280404756.2847048,
      "avgPrice": 0.0000035662733159371415,
      "vsVwapBps": -87.56821768430734,
-     "costBps": 90.02681301045999,
+     "costBps": 91.44312240327095,
      "isMeanBps": 77.06521343289145,
      "isP95Bps": 90.5121044689472,
      "spikeShare": 0,
@@ -2629,7 +2798,7 @@
      "tokensPer1k": 385800127.06628186,
      "avgPrice": 0.0000025920157352052826,
      "vsVwapBps": -2795.5103611682675,
-     "costBps": 66.24861609079238,
+     "costBps": 166.8065903650407,
      "isMeanBps": 167.3663574336075,
      "isP95Bps": 168.09119842966513,
      "spikeShare": 0,
@@ -2648,7 +2817,7 @@
      "tokensPer1k": 385800127.06628186,
      "avgPrice": 0.0000025920157352052826,
      "vsVwapBps": -2795.5103611682675,
-     "costBps": 66.24861609079238,
+     "costBps": 166.8065903650407,
      "isMeanBps": 167.3663574336075,
      "isP95Bps": 168.09119842966513,
      "spikeShare": 0,
@@ -2667,7 +2836,7 @@
      "tokensPer1k": 385800127.06628186,
      "avgPrice": 0.0000025920157352052826,
      "vsVwapBps": -2795.5103611682675,
-     "costBps": 66.24861609079238,
+     "costBps": 166.8065903650407,
      "isMeanBps": 167.3663574336075,
      "isP95Bps": 168.09119842966513,
      "spikeShare": 0,
@@ -2682,14 +2851,19 @@
     },
     "c2VsTwap": {
      "diffBps": -2731.864594836715,
-     "lo": -3197.996004237028,
-     "hi": -2170.793046322318
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -2723.9957726957255,
-     "lo": -3190.949297507739,
-     "hi": -2162.7662636723776
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 1,
      "saved": 0,
@@ -2701,66 +2875,137 @@
      "R3": 1
     },
     "winner": "harbor",
-    "reason": "lower average price from timing (premium multiplier)"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    }
   ]
  },
  "drivers": {
   "medianWindowReturn": -0.4814265742364306,
   "poolsDownOverWindow": 18,
-  "medianForcedShare": {
-   "c0": 0.3168311092926628,
-   "c1": 0.44565947792890925,
-   "c2": 0.4578837435463261
+  "untested": [
+   {
+    "name": "CRUSH / SOL",
+    "dailyBudget": 10,
+    "preWindowMedianDailyVolume": 110.98958446424967
+   },
+   {
+    "name": "DOGEFATHER / SOL",
+    "dailyBudget": 10,
+    "preWindowMedianDailyVolume": 0.7651649511207304
+   },
+   {
+    "name": "GTA6 / SOL",
+    "dailyBudget": 10,
+    "preWindowMedianDailyVolume": 0.07544029244008146
+   },
+   {
+    "name": "FISTFLOOR / USDC",
+    "dailyBudget": 10,
+    "preWindowMedianDailyVolume": 12.576310994271637
+   },
+   {
+    "name": "TODE / SOL",
+    "dailyBudget": 10,
+    "preWindowMedianDailyVolume": 0.9518563172509253
+   },
+   {
+    "name": "ONBOARD / SOL",
+    "dailyBudget": 10,
+    "preWindowMedianDailyVolume": 0.3004930932026388
+   }
+  ],
+  "testedSummary": {
+   "pools": 14,
+   "harborAheadOfTwap": 10,
+   "harborAheadOfOneshot": 12,
+   "medianC2VsTwapBps": -384.7988351659448,
+   "medianC2VsOneshotBps": -427.6848126330684,
+   "significantlyBetterThanTwap": 1,
+   "significantlyWorseThanTwap": 0,
+   "notEstimable": 0,
+   "maxParticipationHarbor": null,
+   "slicesOver5pctHarbor": 16694,
+   "slicesOver5pctTwap": 42618,
+   "slicesOver5pctOneshot": 14613,
+   "spikeShare": {
+    "oneshot": 0.046399297423887084,
+    "twap": 0.04566744730679345,
+    "c2": 0.022948142857813058
+   }
   },
-  "poolsMostlyForced": 8,
-  "capsAndDeferral": -37.16553644692573,
-  "premiumRule": 0,
-  "guards": -0.10059435200537337,
+  "medianInWindowShare": 0.6875504253068985,
+  "steps": {
+   "mean": {
+    "capsAndDeferral": -265.901350780857,
+    "premiumRule": -100.79607069053982,
+    "guards": -4.096814623226156,
+    "total": -370.794236094623
+   },
+   "median": {
+    "capsAndDeferral": -12.256324810495641,
+    "premiumRule": -169.5167116381325,
+    "guards": -1.2462361073339707,
+    "total": -340.4603771727943
+   }
+  },
+  "matched": {
+   "pools": 14,
+   "harborAhead": 14,
+   "medianBps": -61.587814902905876,
+   "significantlyBetter": 11,
+   "significantlyWorse": 0
+  },
   "medianIsBps": {
-   "oneshot": 74.78260240514925,
-   "twap": 40.581335619151375,
-   "c2": 53.001854513548665
+   "oneshot": 57.064891903998,
+   "twap": 34.53165737855115,
+   "c2": 40.87166100814666
   },
   "medianCostBps": {
-   "oneshot": 74.75142088371743,
-   "twap": 36.92510726935544,
-   "c2": 36.65475078971278
+   "oneshot": 56.4044295659613,
+   "twap": 35.48861630854525,
+   "c2": 40.221413967997506
   }
  },
  "exploratoryDetrended": {
-  "note": "not preregistered: each pool's log-price trend over the window removed",
+  "note": "not preregistered: each pool's in-window log-price trend removed (warm-up untouched); tested pools only",
   "summary": {
-   "pools": 20,
-   "harborAheadOfTwap": 5,
-   "harborAheadOfOneshot": 6,
-   "medianC2VsTwapBps": 363.7906758569753,
-   "medianC2VsOneshotBps": 201.62372485105328,
+   "pools": 14,
+   "harborAheadOfTwap": 4,
+   "harborAheadOfOneshot": 5,
+   "medianC2VsTwapBps": 152.05011175274174,
+   "medianC2VsOneshotBps": 100.90693907123804,
    "significantlyBetterThanTwap": 3,
-   "significantlyWorseThanTwap": 5,
+   "significantlyWorseThanTwap": 0,
+   "notEstimable": 0,
    "maxParticipationHarbor": null,
-   "slicesOver5pctHarbor": 14218,
-   "slicesOver5pctTwap": 77395,
-   "slicesOver5pctOneshot": 23342,
+   "slicesOver5pctHarbor": 14252,
+   "slicesOver5pctTwap": 42618,
+   "slicesOver5pctOneshot": 14613,
    "spikeShare": {
-    "oneshot": 0.03859289617486298,
-    "twap": 0.03831967213114906,
-    "c2": 0.017911197710919705
+    "oneshot": 0.05469359875097522,
+    "twap": 0.05431547619047837,
+    "c2": 0.0263477500948128
    }
   },
   "drivers": {
-   "capsAndDeferral": 119.29684216952063,
-   "premiumRule": 0,
-   "guards": 0,
-   "medianCostBps": {
-    "twap": 36.97454540616653,
-    "c2": 39.22611162884002
+   "steps": {
+    "mean": {
+     "capsAndDeferral": 61.36801426525752,
+     "premiumRule": 57.157772961712894,
+     "guards": 4.550171282301812,
+     "total": 123.07595850927224
+    },
+    "median": {
+     "capsAndDeferral": 56.90327955520098,
+     "premiumRule": 19.647327475374468,
+     "guards": 3.570407687655276,
+     "total": 150.8616639509186
+    }
    },
-   "medianForcedShareC2": 0.49446239121318236,
-   "medianC2InWindowVsVwapBps": -574.7357443253743,
-   "medianC2ForcedVsVwapBps": 470.5784652038625,
-   "poolsAheadWhenUnder10pctForced": 0,
-   "poolsUnder10pctForced": 0
+   "matchedMedianBps": -90.26547427032294,
+   "matchedHarborAhead": 14,
+   "medianC2InWindowVsVwapBps": -588.817970265676,
+   "medianC2ForcedVsVwapBps": 190.3089947177261
   }
  },
  "october": {
@@ -2770,8 +3015,9 @@
    "harborAheadOfOneshot": 18,
    "medianC2VsTwapBps": -432.4144636424959,
    "medianC2VsOneshotBps": -470.089914365433,
-   "significantlyBetterThanTwap": 10,
-   "significantlyWorseThanTwap": 2,
+   "significantlyBetterThanTwap": 6,
+   "significantlyWorseThanTwap": 0,
+   "notEstimable": 6,
    "maxParticipationHarbor": null,
    "slicesOver5pctHarbor": 8091,
    "slicesOver5pctTwap": 37180,
@@ -2799,7 +3045,7 @@
      "tokensPer1k": 302357.89579071786,
      "avgPrice": 0.003307338799222782,
      "vsVwapBps": -720.5844552033313,
-     "costBps": 43.45777923223288,
+     "costBps": 43.45777923223292,
      "isMeanBps": 43.64073307448939,
      "isP95Bps": 83.72217309736251,
      "spikeShare": 0.0053763440860214815,
@@ -2822,7 +3068,7 @@
      "tokensPer1k": 302721.108100828,
      "avgPrice": 0.003303370571922351,
      "vsVwapBps": -731.7181286284913,
-     "costBps": 35.33057135259616,
+     "costBps": 35.75031537241428,
      "isMeanBps": 34.954753500754876,
      "isP95Bps": 83.84701696635189,
      "spikeShare": 0.0036962365591397127,
@@ -2841,7 +3087,7 @@
      "tokensPer1k": 318162.39975631307,
      "avgPrice": 0.0031430489610523435,
      "vsVwapBps": -1181.5332030392522,
-     "costBps": 32.95430679813067,
+     "costBps": 34.35900978333658,
      "isMeanBps": 32.85447247955512,
      "isP95Bps": 87.4462102282636,
      "spikeShare": 0.008079874531629174,
@@ -2860,7 +3106,7 @@
      "tokensPer1k": 317110.0523523631,
      "avgPrice": 0.003153479344416462,
      "vsVwapBps": -1152.2686288898065,
-     "costBps": 32.844191276743494,
+     "costBps": 34.13951506130856,
      "isMeanBps": 32.7395326901159,
      "isP95Bps": 88.35325785307546,
      "spikeShare": 0.007748776243904385,
@@ -2879,7 +3125,7 @@
      "tokensPer1k": 317204.5562548506,
      "avgPrice": 0.003152539836775149,
      "vsVwapBps": -1154.90460976159,
-     "costBps": 32.842940503640364,
+     "costBps": 34.14463008377948,
      "isMeanBps": 32.94014818265196,
      "isP95Bps": 88.35325785307546,
      "spikeShare": 0.007871533392549496,
@@ -2895,12 +3141,22 @@
     "c2VsTwap": {
      "diffBps": -456.5964727940475,
      "lo": -1386.5163576553884,
-     "hi": 531.6782068809633
+     "hi": 531.6782068809633,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -468.046885562482,
      "lo": -1396.097058120993,
-     "hi": 520.050701400352
+     "hi": 520.050701400352,
+     "estimable": true
+    },
+    "inWindowShare": 0.7480705792114727,
+    "tested": true,
+    "matched": {
+     "diffBps": -38.673549721323084,
+     "lo": -70.31576152183638,
+     "hi": -6.213586751369071,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 8,
@@ -2932,7 +3188,7 @@
      "tokensPer1k": 75703.14722012401,
      "avgPrice": 0.013209490446840657,
      "vsVwapBps": 25.49465547428298,
-     "costBps": 43.62232777580218,
+     "costBps": 43.6223277758021,
      "isMeanBps": 43.64204585365123,
      "isP95Bps": 64.32245082859555,
      "spikeShare": 0,
@@ -2955,7 +3211,7 @@
      "tokensPer1k": 75695.48829743893,
      "avgPrice": 0.01321082699236427,
      "vsVwapBps": 26.509042066840127,
-     "costBps": 43.95187724948632,
+     "costBps": 44.35671874968536,
      "isMeanBps": 44.928988457695475,
      "isP95Bps": 43.669286285052955,
      "spikeShare": 0,
@@ -2974,7 +3230,7 @@
      "tokensPer1k": 78602.33768660564,
      "avgPrice": 0.012722267930339261,
      "vsVwapBps": -344.28847543972904,
-     "costBps": 34.92895039412079,
+     "costBps": 43.91290246611,
      "isMeanBps": 43.27114821266119,
      "isP95Bps": 56.37132730991201,
      "spikeShare": 0,
@@ -2993,7 +3249,7 @@
      "tokensPer1k": 78919.77398554429,
      "avgPrice": 0.012671095588580495,
      "vsVwapBps": -383.1263125898599,
-     "costBps": 35.036900547390076,
+     "costBps": 44.79015570070548,
      "isMeanBps": 44.020665780633,
      "isP95Bps": 49.54794175891841,
      "spikeShare": 0,
@@ -3012,7 +3268,7 @@
      "tokensPer1k": 78919.77398554429,
      "avgPrice": 0.012671095588580495,
      "vsVwapBps": -383.1263125898599,
-     "costBps": 35.036900547390076,
+     "costBps": 44.79015570070548,
      "isMeanBps": 44.020665780633,
      "isP95Bps": 49.54794175891841,
      "spikeShare": 0,
@@ -3028,12 +3284,22 @@
     "c2VsTwap": {
      "diffBps": -408.5523215891884,
      "lo": -711.7243801161733,
-     "hi": -182.2791837671689
+     "hi": -182.2791837671689,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -407.5818521743779,
      "lo": -710.8976624031549,
-     "hi": -182.81686983017687
+     "hi": -182.81686983017687,
+     "estimable": true
+    },
+    "inWindowShare": 0.1186261364731756,
+    "tested": true,
+    "matched": {
+     "diffBps": -75.8464839335049,
+     "lo": -135.2106517107432,
+     "hi": -30.16343402716504,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 57,
@@ -3046,7 +3312,7 @@
      "PX": 57
     },
     "winner": "harbor",
-    "reason": "the premium rule bought more below VWAP"
+    "reason": "88% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; the premium rule bought more below VWAP"
    },
    {
     "address": "H6gcHGx6HrDtwjBLfcRrNvp1yqNnXsYCwaNVhcSSnLdc",
@@ -3064,7 +3330,7 @@
      "tokensPer1k": 211706.7342558879,
      "avgPrice": 0.004723515307695927,
      "vsVwapBps": -1752.883443864971,
-     "costBps": 35.40430425850531,
+     "costBps": 35.40430425850527,
      "isMeanBps": 35.339358531061976,
      "isP95Bps": 118.40331320683629,
      "spikeShare": 0.11155913978494472,
@@ -3087,7 +3353,7 @@
      "tokensPer1k": 211394.3068006074,
      "avgPrice": 0.00473049636546374,
      "vsVwapBps": -1740.6947256443573,
-     "costBps": 48.84342998942399,
+     "costBps": 48.972939585099475,
      "isMeanBps": 48.782676506944014,
      "isP95Bps": 129.03800358436524,
      "spikeShare": 0.11727150537635038,
@@ -3106,7 +3372,7 @@
      "tokensPer1k": 211285.64988030592,
      "avgPrice": 0.004732929096540648,
      "vsVwapBps": -1736.447249890799,
-     "costBps": 36.90201868156729,
+     "costBps": 37.12393754543615,
      "isMeanBps": 36.99911471706663,
      "isP95Bps": 135.15825585965092,
      "spikeShare": 0.11984745083707694,
@@ -3125,7 +3391,7 @@
      "tokensPer1k": 225575.9673233841,
      "avgPrice": 0.0044330963615747555,
      "vsVwapBps": -2259.94624407838,
-     "costBps": 35.756541121271184,
+     "costBps": 36.25152670896373,
      "isMeanBps": 35.296472927657305,
      "isP95Bps": 132.43319340579873,
      "spikeShare": 0.05528989662462699,
@@ -3144,7 +3410,7 @@
      "tokensPer1k": 227217.10052343312,
      "avgPrice": 0.004401077197518718,
      "vsVwapBps": -2315.850747567533,
-     "costBps": 35.670274767990804,
+     "costBps": 36.207587109319434,
      "isMeanBps": 33.64920372049392,
      "isP95Bps": 125.97805627453607,
      "spikeShare": 0.05053999919224708,
@@ -3160,12 +3426,22 @@
     "c2VsTwap": {
      "diffBps": -696.3733665462779,
      "lo": -1436.52677402353,
-     "hi": 340.6124589895021
+     "hi": 340.6124589895021,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -682.6231930524896,
      "lo": -1423.9373935598642,
-     "hi": 348.1705479463448
+     "hi": 348.1705479463448,
+     "estimable": true
+    },
+    "inWindowShare": 0.70470441534262,
+    "tested": true,
+    "matched": {
+     "diffBps": -71.18930737593065,
+     "lo": -176.49671666620458,
+     "hi": 22.80180615084948,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 536,
@@ -3197,7 +3473,7 @@
      "tokensPer1k": 147052.671709311,
      "avgPrice": 0.006800284472061602,
      "vsVwapBps": -102.31265178404003,
-     "costBps": 129.23102895619465,
+     "costBps": 129.2310289561947,
      "isMeanBps": 132.23717579208537,
      "isP95Bps": 223.81155260917663,
      "spikeShare": 0.12096774193548278,
@@ -3220,7 +3496,7 @@
      "tokensPer1k": 148544.6005524472,
      "avgPrice": 0.006731984846846899,
      "vsVwapBps": -201.72148374581812,
-     "costBps": 31.44851246752648,
+     "costBps": 34.632904123583636,
      "isMeanBps": 35.55344937112275,
      "isP95Bps": 125.57058615708439,
      "spikeShare": 0.11055107526882112,
@@ -3239,7 +3515,7 @@
      "tokensPer1k": 147531.3464067946,
      "avgPrice": 0.006778220522997577,
      "vsVwapBps": -134.4263185578176,
-     "costBps": 32.15479396003777,
+     "costBps": 36.63754018900875,
      "isMeanBps": 37.48551549401156,
      "isP95Bps": 126.52023155931059,
      "spikeShare": 0.13819581475442883,
@@ -3258,7 +3534,7 @@
      "tokensPer1k": 153667.97992439903,
      "avgPrice": 0.006507536576533226,
      "vsVwapBps": -528.4017593342172,
-     "costBps": 32.559627237805486,
+     "costBps": 38.31624895702766,
      "isMeanBps": 41.324653986362065,
      "isP95Bps": 129.50024215348188,
      "spikeShare": 0.0800961709502381,
@@ -3277,7 +3553,7 @@
      "tokensPer1k": 154108.25677792486,
      "avgPrice": 0.006488944985219276,
      "vsVwapBps": -555.461474098693,
-     "costBps": 32.62137639678745,
+     "costBps": 38.46752708833539,
      "isMeanBps": 40.30701939832689,
      "isP95Bps": 127.33531680386712,
      "spikeShare": 0.08153360767403307,
@@ -3293,12 +3569,22 @@
     "c2VsTwap": {
      "diffBps": -361.0225916382437,
      "lo": -716.6311793228164,
-     "hi": -66.08198558824773
+     "hi": -66.08198558824773,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -457.8330334875946,
      "lo": -812.6782264407473,
-     "hi": -166.10386305330294
+     "hi": -166.10386305330294,
+     "estimable": true
+    },
+    "inWindowShare": 0.8869705952377877,
+    "tested": true,
+    "matched": {
+     "diffBps": -58.65023381943946,
+     "lo": -137.86823749935894,
+     "hi": 10.552710023079559,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 462,
@@ -3312,7 +3598,7 @@
      "PX": 402
     },
     "winner": "harbor",
-    "reason": "one-shot paid 97 bps more in modeled impact; TWAP spent 11.1% in reverted spikes vs Harbor 8.2%; the premium rule bought more below VWAP"
+    "reason": "one-shot paid 91 bps more in modeled impact; TWAP spent 11.1% in reverted spikes vs Harbor 8.2%; the premium rule bought more below VWAP"
    },
    {
     "address": "Fsh341BW29hKREf9tuWqKBXxRSXNV3752E7pgH4LPXqU",
@@ -3330,7 +3616,7 @@
      "tokensPer1k": 83560.79105168754,
      "avgPrice": 0.011967335246759905,
      "vsVwapBps": 126.73969164378906,
-     "costBps": 36.532630390397465,
+     "costBps": 36.53263039039746,
      "isMeanBps": 36.95136254237133,
      "isP95Bps": 93.80140616660037,
      "spikeShare": 0,
@@ -3353,7 +3639,7 @@
      "tokensPer1k": 83554.10294579336,
      "avgPrice": 0.011968293174648299,
      "vsVwapBps": 127.5502886705393,
-     "costBps": 38.93609772430051,
+     "costBps": 39.125006950160646,
      "isMeanBps": 39.103992492875015,
      "isP95Bps": 93.10432382474198,
      "spikeShare": 0.0006720430107527073,
@@ -3372,7 +3658,7 @@
      "tokensPer1k": 83487.91665410627,
      "avgPrice": 0.011977781217646612,
      "vsVwapBps": 135.57905527946667,
-     "costBps": 36.54461941307748,
+     "costBps": 36.729111953636554,
      "isMeanBps": 36.50218609477013,
      "isP95Bps": 92.43368445159162,
      "spikeShare": 0.0009314408001844354,
@@ -3391,7 +3677,7 @@
      "tokensPer1k": 83965.48180736307,
      "avgPrice": 0.011909655949980011,
      "vsVwapBps": 77.93156418323565,
-     "costBps": 35.9074290802789,
+     "costBps": 36.15132541109922,
      "isMeanBps": 36.43704708514285,
      "isP95Bps": 92.40204840579969,
      "spikeShare": 0.0004657203999029226,
@@ -3410,7 +3696,7 @@
      "tokensPer1k": 83965.48180736307,
      "avgPrice": 0.011909655949980011,
      "vsVwapBps": 77.93156418323565,
-     "costBps": 35.9074290802789,
+     "costBps": 36.15132541109922,
      "isMeanBps": 36.43704708514285,
      "isP95Bps": 92.40204840579969,
      "spikeShare": 0.0004657203999029226,
@@ -3426,12 +3712,22 @@
     "c2VsTwap": {
      "diffBps": -48.99380706412937,
      "lo": -148.74108655190122,
-     "hi": 12.92018294216879
+     "hi": 12.92018294216879,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -48.197276662260705,
      "lo": -148.22027031846986,
-     "hi": 13.396203729254541
+     "hi": 13.396203729254541,
+     "estimable": true
+    },
+    "inWindowShare": 0.9802577658114017,
+    "tested": true,
+    "matched": {
+     "diffBps": -8.018259988314957,
+     "lo": -23.167322315635897,
+     "hi": 5.33790957666147,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 257,
@@ -3463,7 +3759,7 @@
      "tokensPer1k": 1392.4775438203503,
      "avgPrice": 0.7181444357489865,
      "vsVwapBps": -213.9862316093266,
-     "costBps": 49.195680890558286,
+     "costBps": 49.19568089055836,
      "isMeanBps": 49.130307240086076,
      "isP95Bps": 53.81682939570531,
      "spikeShare": 0.010752688172043104,
@@ -3486,7 +3782,7 @@
      "tokensPer1k": 1394.6933335089805,
      "avgPrice": 0.7170034988867758,
      "vsVwapBps": -229.53355508167684,
-     "costBps": 32.85565048710422,
+     "costBps": 33.465394918768155,
      "isMeanBps": 33.46046236007341,
      "isP95Bps": 36.76492218595895,
      "spikeShare": 0.012432795698924195,
@@ -3505,7 +3801,7 @@
      "tokensPer1k": 1382.4467403156998,
      "avgPrice": 0.723355172273499,
      "vsVwapBps": -142.9805441264831,
-     "costBps": 32.80571623965214,
+     "costBps": 38.27990174738757,
      "isMeanBps": 39.94038528684182,
      "isP95Bps": 59.154341688449904,
      "spikeShare": 0.019822800906740674,
@@ -3524,7 +3820,7 @@
      "tokensPer1k": 1396.5099620224692,
      "avgPrice": 0.7160707959088016,
      "vsVwapBps": -242.24331614075223,
-     "costBps": 33.52106578177289,
+     "costBps": 41.81098023249565,
      "isMeanBps": 42.8575175788929,
      "isP95Bps": 46.904300062937665,
      "spikeShare": 0,
@@ -3543,7 +3839,7 @@
      "tokensPer1k": 1396.5099620224692,
      "avgPrice": 0.7160707959088016,
      "vsVwapBps": -242.24331614075223,
-     "costBps": 33.52106578177289,
+     "costBps": 41.81098023249565,
      "isMeanBps": 42.8575175788929,
      "isP95Bps": 46.904300062937665,
      "spikeShare": 0,
@@ -3559,12 +3855,22 @@
     "c2VsTwap": {
      "diffBps": -13.008346254842484,
      "lo": -174.49981799501634,
-     "hi": 154.88343421092176
+     "hi": 154.88343421092176,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -28.87496911437637,
      "lo": -190.33210688783498,
-     "hi": 139.27014936095273
+     "hi": 139.27014936095273,
+     "estimable": true
+    },
+    "inWindowShare": 0.33931480960057236,
+    "tested": true,
+    "matched": {
+     "diffBps": -55.383161527263745,
+     "lo": -106.9110449677424,
+     "hi": -11.537666248035983,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 283,
@@ -3577,7 +3883,7 @@
      "PX": 283
     },
     "winner": "harbor",
-    "reason": "TWAP spent 1.2% in reverted spikes vs Harbor 0.0%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "66% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; TWAP spent 1.2% in reverted spikes vs Harbor 0.0%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "8yzZgcvzk353JqUbTHeHUUA5kJhZb1EimJwCcXLCM4LH",
@@ -3595,7 +3901,7 @@
      "tokensPer1k": 216407.40302648157,
      "avgPrice": 0.004620914007630464,
      "vsVwapBps": -101.86218200615383,
-     "costBps": 33.57596383616652,
+     "costBps": 33.57596383616655,
      "isMeanBps": 32.976877702294615,
      "isP95Bps": 76.39389554075171,
      "spikeShare": 0.001344086021505395,
@@ -3618,7 +3924,7 @@
      "tokensPer1k": 216038.4127356002,
      "avgPrice": 0.0046288064577842255,
      "vsVwapBps": -84.95631463563468,
-     "costBps": 52.487611522573005,
+     "costBps": 52.54992000199468,
      "isMeanBps": 53.966220545892995,
      "isP95Bps": 88.53668177882801,
      "spikeShare": 0.0030241935483871843,
@@ -3637,7 +3943,7 @@
      "tokensPer1k": 228643.28851202407,
      "avgPrice": 0.0043736249881107326,
      "vsVwapBps": -631.5627546723013,
-     "costBps": 36.29518642088006,
+     "costBps": 36.50849932897709,
      "isMeanBps": 37.69787353002831,
      "isP95Bps": 94.64859107520817,
      "spikeShare": 0.0048811413340124265,
@@ -3656,7 +3962,7 @@
      "tokensPer1k": 236566.08405405516,
      "avgPrice": 0.0042271486379742455,
      "vsVwapBps": -945.319534896637,
-     "costBps": 35.69285843841634,
+     "costBps": 36.04467216510969,
      "isMeanBps": 37.70266535112865,
      "isP95Bps": 94.61532821715579,
      "spikeShare": 0,
@@ -3675,7 +3981,7 @@
      "tokensPer1k": 237238.00911296255,
      "avgPrice": 0.004215176158909018,
      "vsVwapBps": -970.9649478203542,
-     "costBps": 35.64073513475993,
+     "costBps": 36.00623372950641,
      "isMeanBps": 37.85541625985625,
      "isP95Bps": 97.51528737657056,
      "spikeShare": 0,
@@ -3691,12 +3997,22 @@
     "c2VsTwap": {
      "diffBps": -893.6003322837771,
      "lo": -1404.358856611947,
-     "hi": -130.48983202583298
+     "hi": -130.48983202583298,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -878.0467415137283,
      "lo": -1388.663449094608,
-     "hi": -113.68240396441132
+     "hi": -113.68240396441132,
+     "estimable": true
+    },
+    "inWindowShare": 0.6135532827929105,
+    "tested": true,
+    "matched": {
+     "diffBps": -56.24978599524155,
+     "lo": -95.1974738190653,
+     "hi": -19.760669199510026,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 200,
@@ -3728,7 +4044,7 @@
      "tokensPer1k": 62867.80607546029,
      "avgPrice": 0.01590639251510859,
      "vsVwapBps": -916.168955167791,
-     "costBps": 69.88715405991637,
+     "costBps": 69.88715405991626,
      "isMeanBps": 70.61282412938633,
      "isP95Bps": 160.5779235644622,
      "spikeShare": 0.10349462365591319,
@@ -3751,7 +4067,7 @@
      "tokensPer1k": 63070.22005092822,
      "avgPrice": 0.015855343444061486,
      "vsVwapBps": -945.3220856432943,
-     "costBps": 31.164719873410448,
+     "costBps": 32.44257521616961,
      "isMeanBps": 32.099036170435596,
      "isP95Bps": 112.81745384110975,
      "spikeShare": 0.10517473118279531,
@@ -3770,7 +4086,7 @@
      "tokensPer1k": 62782.91512343563,
      "avgPrice": 0.015927900098839463,
      "vsVwapBps": -903.8863928829577,
-     "costBps": 31.454699078218287,
+     "costBps": 33.12085153447035,
      "isMeanBps": 33.49830935659923,
      "isP95Bps": 112.96727977333276,
      "spikeShare": 0.1214776645218141,
@@ -3789,7 +4105,7 @@
      "tokensPer1k": 59486.44844001352,
      "avgPrice": 0.01681055141505726,
      "vsVwapBps": -399.8214126930422,
-     "costBps": 32.955525797270816,
+     "costBps": 40.32126108725271,
      "isMeanBps": 43.08300291597544,
      "isP95Bps": 105.57577565011744,
      "spikeShare": 0.01529452924767223,
@@ -3808,7 +4124,7 @@
      "tokensPer1k": 59472.207905576375,
      "avgPrice": 0.016814576677356478,
      "vsVwapBps": -397.52266377165665,
-     "costBps": 32.99393111944208,
+     "costBps": 40.46467649971592,
      "isMeanBps": 42.566925982061235,
      "isP95Bps": 104.75475935330492,
      "spikeShare": 0.016014679660866137,
@@ -3824,12 +4140,22 @@
     "c2VsTwap": {
      "diffBps": 604.9905110409437,
      "lo": -184.1481801264,
-     "hi": 1334.835578616458
+     "hi": 1334.835578616458,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": 570.9554579301401,
      "lo": -218.6026760764437,
-     "hi": 1295.5681550257525
+     "hi": 1295.5681550257525,
+     "estimable": true
+    },
+    "inWindowShare": 0.5886432708460371,
+    "tested": true,
+    "matched": {
+     "diffBps": -181.17969008124345,
+     "lo": -289.45540239420086,
+     "hi": -99.84440194989563,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 1500,
@@ -3884,7 +4210,7 @@
      "tokensPer1k": 76354.30717812241,
      "avgPrice": 0.013096838108519008,
      "vsVwapBps": 73.33270164154193,
-     "costBps": 109.20137286374685,
+     "costBps": 163.9600029251308,
      "isMeanBps": 135.86765919789278,
      "isP95Bps": 165.8025542519348,
      "spikeShare": 0,
@@ -3903,7 +4229,7 @@
      "tokensPer1k": 69891.65014849679,
      "avgPrice": 0.014307860779868961,
      "vsVwapBps": 1004.7815121604553,
-     "costBps": 620.0112366386651,
+     "costBps": 2530.0012898780014,
      "isMeanBps": 2538.4319322726114,
      "isP95Bps": 2604.5474589113637,
      "spikeShare": 0,
@@ -3922,7 +4248,7 @@
      "tokensPer1k": 69891.65014849679,
      "avgPrice": 0.014307860779868961,
      "vsVwapBps": 1004.7815121604553,
-     "costBps": 620.0112366386651,
+     "costBps": 2530.0012898780014,
      "isMeanBps": 2538.4319322726114,
      "isP95Bps": 2604.5474589113637,
      "spikeShare": 0,
@@ -3941,7 +4267,7 @@
      "tokensPer1k": 69891.65014849679,
      "avgPrice": 0.014307860779868961,
      "vsVwapBps": 1004.7815121604553,
-     "costBps": 620.0112366386651,
+     "costBps": 2530.0012898780014,
      "isMeanBps": 2538.4319322726114,
      "isP95Bps": 2604.5474589113637,
      "spikeShare": 0,
@@ -3956,14 +4282,19 @@
     },
     "c2VsTwap": {
      "diffBps": 924.6679704792582,
-     "lo": 680.171558119953,
-     "hi": 1171.8321938416532
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -546.8875331995171,
-     "lo": -743.8242777630633,
-     "hi": -347.64589377460743
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 2,
      "saved": 0,
@@ -3975,7 +4306,7 @@
      "R3": 2
     },
     "winner": "twap",
-    "reason": "100% of the budget went to forced completion after the window"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "3KFCgJ5R3zshW8hTDbzjSrrKSRYmKvsMfhc4Vo4iddxD",
@@ -3993,7 +4324,7 @@
      "tokensPer1k": 169680.4373234695,
      "avgPrice": 0.005893431298115143,
      "vsVwapBps": -351.2804307079076,
-     "costBps": 143.3130854634467,
+     "costBps": 143.31308546344675,
      "isMeanBps": 140.5641058288725,
      "isP95Bps": 245.81163155523055,
      "spikeShare": 0.06720430107526873,
@@ -4016,7 +4347,7 @@
      "tokensPer1k": 171651.6705177591,
      "avgPrice": 0.005825751634013604,
      "vsVwapBps": -462.08550612610753,
-     "costBps": 31.4242124464737,
+     "costBps": 35.06022752355033,
      "isMeanBps": 33.221058442079844,
      "isP95Bps": 139.18273090975487,
      "spikeShare": 0.06182795698924401,
@@ -4035,7 +4366,7 @@
      "tokensPer1k": 171961.24603930733,
      "avgPrice": 0.005815263747108564,
      "vsVwapBps": -479.25626361904006,
-     "costBps": 31.668379057037594,
+     "costBps": 35.57003680060622,
      "isMeanBps": 31.501423619049305,
      "isP95Bps": 144.37187081027812,
      "spikeShare": 0.06673717372969884,
@@ -4054,7 +4385,7 @@
      "tokensPer1k": 174022.46628526103,
      "avgPrice": 0.005746384483258503,
      "vsVwapBps": -592.0253224932925,
-     "costBps": 32.06077437566094,
+     "costBps": 37.00658202119054,
      "isMeanBps": 36.45463711612508,
      "isP95Bps": 137.5972958422622,
      "spikeShare": 0.02950424407372071,
@@ -4073,7 +4404,7 @@
      "tokensPer1k": 174093.79993612063,
      "avgPrice": 0.005744029944586912,
      "vsVwapBps": -595.8801707485873,
-     "costBps": 32.06137581838066,
+     "costBps": 36.95512337856706,
      "isMeanBps": 36.07397056648097,
      "isP95Bps": 135.95388514842764,
      "spikeShare": 0.029723436773778866,
@@ -4089,12 +4420,22 @@
     "c2VsTwap": {
      "diffBps": -140.27664507566874,
      "lo": -422.2983362514854,
-     "hi": 33.955417708884106
+     "hi": 33.955417708884106,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -253.50487003379828,
      "lo": -529.6573874937161,
-     "hi": -82.85811858509851
+     "hi": -82.85811858509851,
+     "estimable": true
+    },
+    "inWindowShare": 0.9835138353516769,
+    "tested": true,
+    "matched": {
+     "diffBps": -5.185707694632669,
+     "lo": -48.97784101010827,
+     "hi": 40.30619463803564,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 232,
@@ -4108,7 +4449,7 @@
      "PX": 192
     },
     "winner": "harbor",
-    "reason": "one-shot paid 111 bps more in modeled impact; TWAP spent 6.2% in reverted spikes vs Harbor 3.0%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "one-shot paid 106 bps more in modeled impact; TWAP spent 6.2% in reverted spikes vs Harbor 3.0%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "HMzvsEEmtzHhvZNw9uwbaG85HCTmFnkbhzUx16cy7ca3",
@@ -4126,7 +4467,7 @@
      "tokensPer1k": 17506.14123600054,
      "avgPrice": 0.057122811162036546,
      "vsVwapBps": -331.7723301361797,
-     "costBps": 260.04771025381984,
+     "costBps": 260.04771025381996,
      "isMeanBps": 260.6572370047677,
      "isP95Bps": 361.8643287460532,
      "spikeShare": 0.09677419354838779,
@@ -4149,7 +4490,7 @@
      "tokensPer1k": 17907.252299560685,
      "avgPrice": 0.055843296518725695,
      "vsVwapBps": -548.3344815219526,
-     "costBps": 32.422028366085414,
+     "costBps": 39.8074121760712,
      "isMeanBps": 40.43555133454606,
      "isP95Bps": 135.36111089713864,
      "spikeShare": 0.09543010752687506,
@@ -4168,7 +4509,7 @@
      "tokensPer1k": 17914.2832594116,
      "avgPrice": 0.055821379260296754,
      "vsVwapBps": -552.0440511331049,
-     "costBps": 32.80519814940955,
+     "costBps": 40.79391148064454,
      "isMeanBps": 41.57618250186999,
      "isP95Bps": 134.71939951707813,
      "spikeShare": 0.0937159202437642,
@@ -4187,7 +4528,7 @@
      "tokensPer1k": 19115.85571662358,
      "avgPrice": 0.05231259404884383,
      "vsVwapBps": -1145.9177344983873,
-     "costBps": 34.79951263294985,
+     "costBps": 48.31502784866328,
      "isMeanBps": 49.37604636953496,
      "isP95Bps": 135.9131780189404,
      "spikeShare": 0.06892731708950105,
@@ -4206,7 +4547,7 @@
      "tokensPer1k": 19119.897652350464,
      "avgPrice": 0.05230153519556456,
      "vsVwapBps": -1147.7894825635915,
-     "costBps": 34.81038547118772,
+     "costBps": 48.28291710030084,
      "isMeanBps": 49.29358650738044,
      "isP95Bps": 135.28113535307364,
      "spikeShare": 0.06476229192766815,
@@ -4222,12 +4563,22 @@
     "c2VsTwap": {
      "diffBps": -634.2321359861592,
      "lo": -1326.5993994817104,
-     "hi": -70.69658123070477
+     "hi": -70.69658123070477,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -844.0193800680452,
      "lo": -1512.9144616458145,
-     "hi": -290.3423975453834
+     "hi": -290.3423975453834,
+     "estimable": true
+    },
+    "inWindowShare": 0.8671130378339128,
+    "tested": true,
+    "matched": {
+     "diffBps": -23.16588795720609,
+     "lo": -78.24956538431182,
+     "hi": 20.532858885209393,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 543,
@@ -4241,7 +4592,7 @@
      "PX": 504
     },
     "winner": "harbor",
-    "reason": "one-shot paid 225 bps more in modeled impact; TWAP spent 9.5% in reverted spikes vs Harbor 6.5%; the premium rule bought more below VWAP"
+    "reason": "one-shot paid 212 bps more in modeled impact; TWAP spent 9.5% in reverted spikes vs Harbor 6.5%; the premium rule bought more below VWAP"
    },
    {
     "address": "BnztueWcXv93mgW7yJe8WYpnCxpz34nujPhfjQT6SLu1",
@@ -4259,7 +4610,7 @@
      "tokensPer1k": 2962.060781470287,
      "avgPrice": 0.3376027954104395,
      "vsVwapBps": -1290.0347718289872,
-     "costBps": 47.87152031279377,
+     "costBps": 47.871520312793656,
      "isMeanBps": 49.09125635235304,
      "isP95Bps": 63.394000571215244,
      "spikeShare": 0.025537634408602093,
@@ -4282,7 +4633,7 @@
      "tokensPer1k": 2966.9902620231096,
      "avgPrice": 0.33704188813822644,
      "vsVwapBps": -1304.505868939616,
-     "costBps": 30.46407005083001,
+     "costBps": 31.03682333281779,
      "isMeanBps": 31.761148586582333,
      "isP95Bps": 50.37288447238719,
      "spikeShare": 0.025537634408603144,
@@ -4301,7 +4652,7 @@
      "tokensPer1k": 3061.085004911978,
      "avgPrice": 0.32668155193186316,
      "vsVwapBps": -1571.7968076887412,
-     "costBps": 30.999527498185437,
+     "costBps": 33.11705980636134,
      "isMeanBps": 34.30171804431328,
      "isP95Bps": 67.33080679410807,
      "spikeShare": 0.03386743225333032,
@@ -4320,7 +4671,7 @@
      "tokensPer1k": 3107.4536951265286,
      "avgPrice": 0.3218068869596727,
      "vsVwapBps": -1697.5604654071076,
-     "costBps": 31.113670573914455,
+     "costBps": 33.603551297476336,
      "isMeanBps": 33.93774521779022,
      "isP95Bps": 51.44749707289176,
      "spikeShare": 0.002000914129555781,
@@ -4339,7 +4690,7 @@
      "tokensPer1k": 3108.8393276294255,
      "avgPrice": 0.3216634552685382,
      "vsVwapBps": -1701.2609236360765,
-     "costBps": 31.119111901907324,
+     "costBps": 33.62619038115003,
      "isMeanBps": 34.06300407762422,
      "isP95Bps": 50.894370504297456,
      "spikeShare": 0.002000914129555778,
@@ -4355,12 +4706,22 @@
     "c2VsTwap": {
      "diffBps": -456.2766056958034,
      "lo": -1102.0560841663928,
-     "hi": 329.1712299094729
+     "hi": 329.1712299094729,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -472.13294316838403,
      "lo": -1120.393473469573,
-     "hi": 311.1164479831219
+     "hi": 311.1164479831219,
+     "estimable": true
+    },
+    "inWindowShare": 0.6743139285956108,
+    "tested": true,
+    "matched": {
+     "diffBps": -63.40689446170722,
+     "lo": -121.641546550324,
+     "hi": -17.045139965056187,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 208,
@@ -4392,7 +4753,7 @@
      "tokensPer1k": 30911.122015871966,
      "avgPrice": 0.032350815330693235,
      "vsVwapBps": -240.2751777939649,
-     "costBps": 79.82215485843847,
+     "costBps": 79.82215485843845,
      "isMeanBps": 83.89277030214143,
      "isP95Bps": 155.00240244139763,
      "spikeShare": 0.057795698924730195,
@@ -4415,7 +4776,7 @@
      "tokensPer1k": 31060.54677977703,
      "avgPrice": 0.03219518339745012,
      "vsVwapBps": -287.2268489179897,
-     "costBps": 30.691624577078528,
+     "costBps": 32.28988628580863,
      "isMeanBps": 32.4754307071013,
      "isP95Bps": 97.63810232368941,
      "spikeShare": 0.05645161290322393,
@@ -4434,7 +4795,7 @@
      "tokensPer1k": 31111.314529013616,
      "avgPrice": 0.0321426469803269,
      "vsVwapBps": -303.07624773610155,
-     "costBps": 30.889496885641076,
+     "costBps": 32.76552883390106,
      "isMeanBps": 33.58494919856793,
      "isP95Bps": 97.80386427109322,
      "spikeShare": 0.045890096962543585,
@@ -4453,7 +4814,7 @@
      "tokensPer1k": 31750.214263086793,
      "avgPrice": 0.03149585044415316,
      "vsVwapBps": -498.2044429449139,
-     "costBps": 31.05589709745346,
+     "costBps": 33.40042072641793,
      "isMeanBps": 33.656997613793074,
      "isP95Bps": 97.08799751310337,
      "spikeShare": 0.011134485884807982,
@@ -4472,7 +4833,7 @@
      "tokensPer1k": 31752.575595481198,
      "avgPrice": 0.03149350820354595,
      "vsVwapBps": -498.9110595652402,
-     "costBps": 31.06060985691812,
+     "costBps": 33.40113686491634,
      "isMeanBps": 32.911985584535024,
      "isP95Bps": 96.19402256267674,
      "spikeShare": 0.011134485884807989,
@@ -4488,12 +4849,22 @@
     "c2VsTwap": {
      "diffBps": -217.94415184435144,
      "lo": -458.36637464374274,
-     "hi": -39.41487579154468
+     "hi": -39.41487579154468,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -265.00325212309275,
      "lo": -505.1551705349111,
-     "hi": -88.54243314165844
+     "hi": -88.54243314165844,
+     "estimable": true
+    },
+    "inWindowShare": 0.927390653217257,
+    "tested": true,
+    "matched": {
+     "diffBps": -42.492446106240365,
+     "lo": -82.10120981866909,
+     "hi": -6.824230802844333,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 349,
@@ -4507,7 +4878,7 @@
      "PX": 339
     },
     "winner": "harbor",
-    "reason": "one-shot paid 49 bps more in modeled impact; TWAP spent 5.6% in reverted spikes vs Harbor 1.1%; the premium rule bought more below VWAP"
+    "reason": "one-shot paid 46 bps more in modeled impact; TWAP spent 5.6% in reverted spikes vs Harbor 1.1%; the premium rule bought more below VWAP"
    },
    {
     "address": "4w2cysotX6czaUGmmWg13hDpY4QEMG2CzeKYEQyK9Ama",
@@ -4548,7 +4919,7 @@
      "tokensPer1k": 27793.067811707126,
      "avgPrice": 0.03598019501750632,
      "vsVwapBps": -295.2846678172516,
-     "costBps": 30.643820419672974,
+     "costBps": 32.288671927172544,
      "isMeanBps": 31.92424244374285,
      "isP95Bps": 94.85706777484725,
      "spikeShare": 0.013440860215053948,
@@ -4567,7 +4938,7 @@
      "tokensPer1k": 27801.531335134852,
      "avgPrice": 0.035969241691957664,
      "vsVwapBps": -298.23904053087216,
-     "costBps": 30.79837331581262,
+     "costBps": 32.69312183658724,
      "isMeanBps": 32.7135339358675,
      "isP95Bps": 94.44165006900818,
      "spikeShare": 0.014996097504666114,
@@ -4586,7 +4957,7 @@
      "tokensPer1k": 27913.858419807122,
      "avgPrice": 0.03582449924910487,
      "vsVwapBps": -337.279523876991,
-     "costBps": 30.953938806923855,
+     "costBps": 33.23166877802124,
      "isMeanBps": 33.87707643805307,
      "isP95Bps": 95.76877178449239,
      "spikeShare": 0.008622996031252928,
@@ -4605,7 +4976,7 @@
      "tokensPer1k": 27915.469911739518,
      "avgPrice": 0.03582243118821589,
      "vsVwapBps": -337.83732914201113,
-     "costBps": 30.952804203872372,
+     "costBps": 33.21748704067874,
      "isMeanBps": 33.940111534552855,
      "isP95Bps": 95.64234280486028,
      "spikeShare": 0.0082588686463216,
@@ -4621,12 +4992,22 @@
     "c2VsTwap": {
      "diffBps": -43.84740805723597,
      "lo": -98.28056097009097,
-     "hi": 9.507336063112604
+     "hi": 9.507336063112604,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -95.97442974436655,
      "lo": -151.56167280316103,
-     "hi": -42.17337919918074
+     "hi": -42.17337919918074,
+     "estimable": true
+    },
+    "inWindowShare": 0.9963572673195217,
+    "tested": true,
+    "matched": {
+     "diffBps": -29.021430051430208,
+     "lo": -57.463628234976085,
+     "hi": -3.1159784794665413,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 92,
@@ -4640,7 +5021,7 @@
      "PX": 87
     },
     "winner": "harbor",
-    "reason": "one-shot paid 50 bps more in modeled impact; TWAP spent 1.3% in reverted spikes vs Harbor 0.8%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "one-shot paid 48 bps more in modeled impact; TWAP spent 1.3% in reverted spikes vs Harbor 0.8%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
@@ -4658,7 +5039,7 @@
      "tokensPer1k": 203039.80593078595,
      "avgPrice": 0.004925142611399506,
      "vsVwapBps": -343.4445614375936,
-     "costBps": 59.64132943307445,
+     "costBps": 59.64132943307444,
      "isMeanBps": 58.64190298407732,
      "isP95Bps": 127.84243302299991,
      "spikeShare": 0.02822580645161276,
@@ -4681,7 +5062,7 @@
      "tokensPer1k": 203652.784776497,
      "avgPrice": 0.004910318319965381,
      "vsVwapBps": -372.5100329103792,
-     "costBps": 30.325069580781676,
+     "costBps": 31.2761776458292,
      "isMeanBps": 31.3269178215622,
      "isP95Bps": 107.08399043884098,
      "spikeShare": 0.02990591397849296,
@@ -4700,7 +5081,7 @@
      "tokensPer1k": 203804.01920135587,
      "avgPrice": 0.004906674578443972,
      "vsVwapBps": -379.6541898986128,
-     "costBps": 30.382369514030543,
+     "costBps": 31.440945665686456,
      "isMeanBps": 31.588315288887763,
      "isP95Bps": 107.14731017335444,
      "spikeShare": 0.031486632110905896,
@@ -4719,7 +5100,7 @@
      "tokensPer1k": 214327.46087414623,
      "avgPrice": 0.0046657576958241635,
      "vsVwapBps": -852.0115238201065,
-     "costBps": 30.738742257994094,
+     "costBps": 32.78049902000497,
      "isMeanBps": 32.35486566679388,
      "isP95Bps": 100.47425859294634,
      "spikeShare": 0.0012597514937837497,
@@ -4738,7 +5119,7 @@
      "tokensPer1k": 214440.78634736367,
      "avgPrice": 0.004663291983923907,
      "vsVwapBps": -856.8459591936617,
-     "costBps": 30.742977659689664,
+     "costBps": 32.79427449711655,
      "isMeanBps": 31.493235521341358,
      "isP95Bps": 100.14914384389284,
      "spikeShare": 0.001259751493783742,
@@ -4754,12 +5135,22 @@
     "c2VsTwap": {
      "diffBps": -503.0760124793432,
      "lo": -891.0104433265209,
-     "hi": -171.40182142236227
+     "hi": -171.40182142236227,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -531.6610058549886,
      "lo": -918.3806225551516,
-     "hi": -199.58760270660682
+     "hi": -199.58760270660682,
+     "estimable": true
+    },
+    "inWindowShare": 0.8575413718761588,
+    "tested": true,
+    "matched": {
+     "diffBps": -69.31799986042542,
+     "lo": -131.99815918652268,
+     "hi": -15.75116134341803,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 742,
@@ -4773,7 +5164,7 @@
      "R3": 7
     },
     "winner": "harbor",
-    "reason": "one-shot paid 29 bps more in modeled impact; TWAP spent 3.0% in reverted spikes vs Harbor 0.1%; the premium rule bought more below VWAP"
+    "reason": "one-shot paid 27 bps more in modeled impact; TWAP spent 3.0% in reverted spikes vs Harbor 0.1%; the premium rule bought more below VWAP"
    },
    {
     "address": "FmdCqzoDnF6TJhBWCfS1Ps17RqZm14U4r3YasL7UGHPW",
@@ -4791,7 +5182,7 @@
      "tokensPer1k": 185543937.42688078,
      "avgPrice": 0.000005389559011563394,
      "vsVwapBps": -588.9517254996923,
-     "costBps": 74.47109901374318,
+     "costBps": 74.47109901374397,
      "isMeanBps": 74.75948418206325,
      "isP95Bps": 73.62840498967404,
      "spikeShare": 0,
@@ -4814,7 +5205,7 @@
      "tokensPer1k": 185231077.1215825,
      "avgPrice": 0.00000539866212268267,
      "vsVwapBps": -573.0562101137693,
-     "costBps": 91.88767440371416,
+     "costBps": 93.17128265541903,
      "isMeanBps": 64.64739455983838,
      "isP95Bps": 90.03498387414766,
      "spikeShare": 0,
@@ -4833,7 +5224,7 @@
      "tokensPer1k": 211414457.6033258,
      "avgPrice": 0.000004730045481923886,
      "vsVwapBps": -1740.5698174079332,
-     "costBps": 49.551452831284266,
+     "costBps": 91.12369930073328,
      "isMeanBps": 91.56552041319497,
      "isP95Bps": 88.66007008647037,
      "spikeShare": 0,
@@ -4852,7 +5243,7 @@
      "tokensPer1k": 211414457.6033258,
      "avgPrice": 0.000004730045481923886,
      "vsVwapBps": -1740.5698174079332,
-     "costBps": 49.551452831284266,
+     "costBps": 91.12369930073328,
      "isMeanBps": 91.56552041319497,
      "isP95Bps": 88.66007008647037,
      "spikeShare": 0,
@@ -4871,7 +5262,7 @@
      "tokensPer1k": 211414457.6033258,
      "avgPrice": 0.000004730045481923886,
      "vsVwapBps": -1740.5698174079332,
-     "costBps": 49.551452831284266,
+     "costBps": 91.12369930073328,
      "isMeanBps": 91.56552041319497,
      "isP95Bps": 88.66007008647037,
      "spikeShare": 0,
@@ -4886,14 +5277,19 @@
     },
     "c2VsTwap": {
      "diffBps": -1238.485805491556,
-     "lo": -1575.8760967466,
-     "hi": -900.9058703686202
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -1223.6873707561235,
-     "lo": -1561.506214796109,
-     "hi": -886.3195837851945
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 1,
      "saved": 0,
@@ -4905,7 +5301,7 @@
      "R3": 1
     },
     "winner": "harbor",
-    "reason": "lower average price from timing (premium multiplier)"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "GsubXWu4DMas9AcTNMsNSUQPBVRwxB27QcqxEgWVEjKe",
@@ -4946,7 +5342,7 @@
      "tokensPer1k": 58469.79979649985,
      "avgPrice": 0.01710284631519916,
      "vsVwapBps": 824.109687194432,
-     "costBps": 183.75784564224867,
+     "costBps": 471.9684215734994,
      "isMeanBps": 446.99640835735556,
      "isP95Bps": 513.7392937327002,
      "spikeShare": 0,
@@ -4965,7 +5361,7 @@
      "tokensPer1k": 26516.668213421228,
      "avgPrice": 0.037712128535584914,
      "vsVwapBps": 13867.384895108486,
-     "costBps": 3135.336268839538,
+     "costBps": 17210.954838137965,
      "isMeanBps": 17267.347863569,
      "isP95Bps": 17672.127075041528,
      "spikeShare": 0,
@@ -4984,7 +5380,7 @@
      "tokensPer1k": 26516.668213421228,
      "avgPrice": 0.037712128535584914,
      "vsVwapBps": 13867.384895108486,
-     "costBps": 3135.336268839538,
+     "costBps": 17210.954838137965,
      "isMeanBps": 17267.347863569,
      "isP95Bps": 17672.127075041528,
      "spikeShare": 0,
@@ -5003,7 +5399,7 @@
      "tokensPer1k": 26516.668213421228,
      "avgPrice": 0.037712128535584914,
      "vsVwapBps": 13867.384895108486,
-     "costBps": 3135.336268839538,
+     "costBps": 17210.954838137965,
      "isMeanBps": 17267.347863569,
      "isP95Bps": 17672.127075041528,
      "spikeShare": 0,
@@ -5018,14 +5414,19 @@
     },
     "c2VsTwap": {
      "diffBps": 12050.206053755255,
-     "lo": 11432.312125320952,
-     "hi": 12723.283230896763
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": 2188.742603800076,
-     "lo": 1918.0015386325745,
-     "hi": 2472.5144009877754
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 10,
      "saved": 1,
@@ -5038,7 +5439,7 @@
      "R3": 6
     },
     "winner": "twap",
-    "reason": "100% of the budget went to forced completion after the window"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "6mb1JRJgrFa4NFZjfpS81py5G4QzvW2hX5TiFrHJtH7o",
@@ -5056,7 +5457,7 @@
      "tokensPer1k": 9570.427084663275,
      "avgPrice": 0.10448854488453416,
      "vsVwapBps": 242.86369990158317,
-     "costBps": 130.62250792832373,
+     "costBps": 130.6225079283245,
      "isMeanBps": 130.61270489514376,
      "isP95Bps": 131.451307061341,
      "spikeShare": 0,
@@ -5079,7 +5480,7 @@
      "tokensPer1k": 9605.244762838045,
      "avgPrice": 0.10410978842193831,
      "vsVwapBps": 205.73474164005123,
-     "costBps": 92.47262815738657,
+     "costBps": 95.55836369258928,
      "isMeanBps": 67.3360419203367,
      "isP95Bps": 92.46190873398952,
      "spikeShare": 0,
@@ -5098,7 +5499,7 @@
      "tokensPer1k": 11139.66143877593,
      "avgPrice": 0.08976933504631573,
      "vsVwapBps": -1200.0395418817877,
-     "costBps": 69.31236454819756,
+     "costBps": 170.6167752409789,
      "isMeanBps": 171.32058840730127,
      "isP95Bps": 170.03163448252812,
      "spikeShare": 0,
@@ -5117,7 +5518,7 @@
      "tokensPer1k": 11139.66143877593,
      "avgPrice": 0.08976933504631573,
      "vsVwapBps": -1200.0395418817877,
-     "costBps": 69.31236454819756,
+     "costBps": 170.6167752409789,
      "isMeanBps": 171.32058840730127,
      "isP95Bps": 170.03163448252812,
      "spikeShare": 0,
@@ -5136,7 +5537,7 @@
      "tokensPer1k": 11139.66143877593,
      "avgPrice": 0.08976933504631573,
      "vsVwapBps": -1200.0395418817877,
-     "costBps": 69.31236454819756,
+     "costBps": 170.6167752409789,
      "isMeanBps": 171.32058840730127,
      "isP95Bps": 170.03163448252812,
      "spikeShare": 0,
@@ -5151,14 +5552,19 @@
     },
     "c2VsTwap": {
      "diffBps": -1377.4356468287986,
-     "lo": -1567.8458380316163,
-     "hi": -1188.0680397394117
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -1408.6912450053003,
-     "lo": -1597.6535820023119,
-     "hi": -1219.987804503716
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 5,
      "saved": 0,
@@ -5171,7 +5577,7 @@
      "R3": 1
     },
     "winner": "harbor",
-    "reason": "one-shot paid 61 bps more in modeled impact"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "D631NgdEifGuxfHMAhQiJiKfLcjZPNK8eRCkghzJE3LZ",
@@ -5189,7 +5595,7 @@
      "tokensPer1k": 206607993.38687423,
      "avgPrice": 0.000004840083791567039,
      "vsVwapBps": -85.7351873379808,
-     "costBps": 71.55206280401953,
+     "costBps": 71.55206280401967,
      "isMeanBps": 71.83066141156083,
      "isP95Bps": 72.07711966703113,
      "spikeShare": 0,
@@ -5212,7 +5618,7 @@
      "tokensPer1k": 206177529.24775007,
      "avgPrice": 0.000004850189075640564,
      "vsVwapBps": -65.03586339514978,
-     "costBps": 91.85724067805357,
+     "costBps": 93.0470532388053,
      "isMeanBps": 64.77011117707515,
      "isP95Bps": 89.93234226468694,
      "spikeShare": 0,
@@ -5231,7 +5637,7 @@
      "tokensPer1k": 254323181.93837655,
      "avgPrice": 0.0000039320049095732996,
      "vsVwapBps": -1945.813420396253,
-     "costBps": 49.05204971948724,
+     "costBps": 89.11929558412508,
      "isMeanBps": 89.55451031132806,
      "isP95Bps": 86.60820394491564,
      "spikeShare": 0,
@@ -5250,7 +5656,7 @@
      "tokensPer1k": 254323181.93837655,
      "avgPrice": 0.0000039320049095732996,
      "vsVwapBps": -1945.813420396253,
-     "costBps": 49.05204971948724,
+     "costBps": 89.11929558412508,
      "isMeanBps": 89.55451031132806,
      "isP95Bps": 86.60820394491564,
      "spikeShare": 0,
@@ -5269,7 +5675,7 @@
      "tokensPer1k": 254323181.93837655,
      "avgPrice": 0.0000039320049095732996,
      "vsVwapBps": -1945.813420396253,
-     "costBps": 49.05204971948724,
+     "costBps": 89.11929558412508,
      "isMeanBps": 89.55451031132806,
      "isP95Bps": 86.60820394491564,
      "spikeShare": 0,
@@ -5284,14 +5690,19 @@
     },
     "c2VsTwap": {
      "diffBps": -1893.0894275414933,
-     "lo": -2227.1762011713727,
-     "hi": -1542.5845014842687
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -1876.1635564572366,
-     "lo": -2210.547443365236,
-     "hi": -1525.2912060093804
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 0,
      "saved": 0,
@@ -5301,7 +5712,7 @@
     },
     "skipsByRule": {},
     "winner": "harbor",
-    "reason": "lower average price from timing (premium multiplier)"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "8o6xnJsYoRvD751e969vapxhwQTfT7s4UtkcuPTnUxwQ",
@@ -5319,7 +5730,7 @@
      "tokensPer1k": 215479419.66529396,
      "avgPrice": 0.0000046408144293005275,
      "vsVwapBps": -139.0838964142227,
-     "costBps": 73.47933612555343,
+     "costBps": 73.47933612555384,
      "isMeanBps": 72.3525145125827,
      "isP95Bps": 72.99351178584158,
      "spikeShare": 0,
@@ -5342,7 +5753,7 @@
      "tokensPer1k": 215072771.61517653,
      "avgPrice": 0.000004649589032075483,
      "vsVwapBps": -120.43940564126055,
-     "costBps": 91.87732482827329,
+     "costBps": 93.12905665775885,
      "isMeanBps": 64.87070040042799,
      "isP95Bps": 89.9150098545487,
      "spikeShare": 0,
@@ -5361,7 +5772,7 @@
      "tokensPer1k": 248279067.70497844,
      "avgPrice": 0.000004027725773435987,
      "vsVwapBps": -1441.7896804185216,
-     "costBps": 49.26836676344112,
+     "costBps": 89.98747779994146,
      "isMeanBps": 88.30376778818794,
      "isP95Bps": 87.49694372446103,
      "spikeShare": 0,
@@ -5380,7 +5791,7 @@
      "tokensPer1k": 248279067.70497844,
      "avgPrice": 0.000004027725773435987,
      "vsVwapBps": -1441.7896804185216,
-     "costBps": 49.26836676344112,
+     "costBps": 89.98747779994146,
      "isMeanBps": 88.30376778818794,
      "isP95Bps": 87.49694372446103,
      "spikeShare": 0,
@@ -5399,7 +5810,7 @@
      "tokensPer1k": 248279067.70497844,
      "avgPrice": 0.000004027725773435987,
      "vsVwapBps": -1441.7896804185216,
-     "costBps": 49.26836676344112,
+     "costBps": 89.98747779994146,
      "isMeanBps": 88.30376778818794,
      "isP95Bps": 87.49694372446103,
      "spikeShare": 0,
@@ -5414,14 +5825,19 @@
     },
     "c2VsTwap": {
      "diffBps": -1337.4585460127298,
-     "lo": -1529.1283460891868,
-     "hi": -1157.178010646349
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -1321.079877690634,
-     "lo": -1512.5763577437956,
-     "hi": -1139.7075713579652
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 1,
      "saved": 0,
@@ -5433,7 +5849,7 @@
      "R3": 1
     },
     "winner": "harbor",
-    "reason": "lower average price from timing (premium multiplier)"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    }
   ]
  },
@@ -5444,8 +5860,9 @@
    "harborAheadOfOneshot": 15,
    "medianC2VsTwapBps": -165.62116137409208,
    "medianC2VsOneshotBps": -229.55667711285986,
-   "significantlyBetterThanTwap": 5,
-   "significantlyWorseThanTwap": 2,
+   "significantlyBetterThanTwap": 1,
+   "significantlyWorseThanTwap": 0,
+   "notEstimable": 6,
    "maxParticipationHarbor": null,
    "slicesOver5pctHarbor": 8596,
    "slicesOver5pctTwap": 40215,
@@ -5473,7 +5890,7 @@
      "tokensPer1k": 441743.57823246275,
      "avgPrice": 0.0022637567341697966,
      "vsVwapBps": 58.83042421720886,
-     "costBps": 46.25643692582868,
+     "costBps": 46.25643692582862,
      "isMeanBps": 46.79480174589082,
      "isP95Bps": 128.38891970579525,
      "spikeShare": 0.012499999999999945,
@@ -5496,7 +5913,7 @@
      "tokensPer1k": 442278.68767142104,
      "avgPrice": 0.00226101783304314,
      "vsVwapBps": 46.660325917382565,
-     "costBps": 35.370499007133525,
+     "costBps": 35.87967936639234,
      "isMeanBps": 35.54217083431962,
      "isP95Bps": 97.81705127453799,
      "spikeShare": 0.01249999999999978,
@@ -5515,7 +5932,7 @@
      "tokensPer1k": 438454.89528629475,
      "avgPrice": 0.0022807363100531405,
      "vsVwapBps": 134.27787486756327,
-     "costBps": 33.161187438344925,
+     "costBps": 37.41344696536974,
      "isMeanBps": 39.60822014568847,
      "isP95Bps": 87.40604910601579,
      "spikeShare": 0.004598882930888201,
@@ -5534,7 +5951,7 @@
      "tokensPer1k": 438551.67839028453,
      "avgPrice": 0.002280232978860157,
      "vsVwapBps": 132.04136109334908,
-     "costBps": 33.26893409703978,
+     "costBps": 38.196911071269845,
      "isMeanBps": 40.85161301275116,
      "isP95Bps": 87.45250641528645,
      "spikeShare": 0,
@@ -5553,7 +5970,7 @@
      "tokensPer1k": 438560.0760113428,
      "avgPrice": 0.0022801893165809656,
      "vsVwapBps": 131.8473510852547,
-     "costBps": 33.27525288025477,
+     "costBps": 38.238385957257385,
      "isMeanBps": 40.76792334064947,
      "isP95Bps": 82.84864247304569,
      "spikeShare": 0,
@@ -5569,12 +5986,22 @@
     "c2VsTwap": {
      "diffBps": 84.79138579842171,
      "lo": -129.88051787343525,
-     "hi": 242.00681790639055
+     "hi": 242.00681790639055,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": 72.58987753913537,
      "lo": -141.71564302408623,
-     "hi": 231.10158457595008
+     "hi": 231.10158457595008,
+     "estimable": true
+    },
+    "inWindowShare": 0.43328862041615096,
+    "tested": true,
+    "matched": {
+     "diffBps": -62.436371311309635,
+     "lo": -126.62988451024648,
+     "hi": -11.016696959524896,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 201,
@@ -5588,7 +6015,7 @@
      "PX": 198
     },
     "winner": "twap",
-    "reason": "57% of the budget went to forced completion after the window; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "57% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "AtFKRo6ja43LZJaLwUuCbVTkgLAnweh9kwGopnYMiUpp",
@@ -5606,7 +6033,7 @@
      "tokensPer1k": 101556.00343661006,
      "avgPrice": 0.009846783707121628,
      "vsVwapBps": -525.4973278763953,
-     "costBps": 45.609086559757785,
+     "costBps": 45.60908655975786,
      "isMeanBps": 46.003226658272595,
      "isP95Bps": 70.26019349084756,
      "spikeShare": 0.0013888888888889033,
@@ -5629,7 +6056,7 @@
      "tokensPer1k": 101572.57626965483,
      "avgPrice": 0.009845177081510668,
      "vsVwapBps": -527.0432111918922,
-     "costBps": 44.00128559761263,
+     "costBps": 44.4689318286767,
      "isMeanBps": 44.604363875418514,
      "isP95Bps": 43.78393003999115,
      "spikeShare": 0.0010416666666667137,
@@ -5648,7 +6075,7 @@
      "tokensPer1k": 110854.24535239597,
      "avgPrice": 0.009020854337342583,
      "vsVwapBps": -1320.2004770170984,
-     "costBps": 36.014184707254365,
+     "costBps": 49.83615107454117,
      "isMeanBps": 48.05504023471284,
      "isP95Bps": 49.838958900900735,
      "spikeShare": 0,
@@ -5667,7 +6094,7 @@
      "tokensPer1k": 110853.60698775682,
      "avgPrice": 0.009020906285083214,
      "vsVwapBps": -1320.150493284129,
-     "costBps": 36.02028389972007,
+     "costBps": 49.87617039147176,
      "isMeanBps": 48.09261690802776,
      "isP95Bps": 49.862097917867665,
      "spikeShare": 0,
@@ -5686,7 +6113,7 @@
      "tokensPer1k": 110853.60698775682,
      "avgPrice": 0.009020906285083214,
      "vsVwapBps": -1320.150493284129,
-     "costBps": 36.02028389972007,
+     "costBps": 49.87617039147176,
      "isMeanBps": 48.09261690802776,
      "isP95Bps": 49.862097917867665,
      "spikeShare": 0,
@@ -5702,12 +6129,22 @@
     "c2VsTwap": {
      "diffBps": -837.233083370198,
      "lo": -1311.8612691273302,
-     "hi": 2242.668249462172
+     "hi": 2242.668249462172,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -838.7281031076033,
      "lo": -1314.2324371719371,
-     "hi": 2240.5052782117905
+     "hi": 2240.5052782117905,
+     "estimable": true
+    },
+    "inWindowShare": 0.018184475018989527,
+    "tested": true,
+    "matched": {
+     "diffBps": -295.47034610996394,
+     "lo": -430.09427028730676,
+     "hi": -203.122348403999,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 2,
@@ -5721,7 +6158,7 @@
      "PX": 1
     },
     "winner": "harbor",
-    "reason": "lower average price from timing (premium multiplier); difference vs TWAP not significant (CI crosses 0)"
+    "reason": "98% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "H6gcHGx6HrDtwjBLfcRrNvp1yqNnXsYCwaNVhcSSnLdc",
@@ -5739,7 +6176,7 @@
      "tokensPer1k": 304709.66379902,
      "avgPrice": 0.003281812554063197,
      "vsVwapBps": 126.93800125985311,
-     "costBps": 36.262710944466626,
+     "costBps": 36.26271094446671,
      "isMeanBps": 35.18621891455759,
      "isP95Bps": 84.00618046425112,
      "spikeShare": 0.08055555555555452,
@@ -5762,7 +6199,7 @@
      "tokensPer1k": 304333.65320770285,
      "avgPrice": 0.00328586730208741,
      "vsVwapBps": 139.4500448868108,
-     "costBps": 48.891429661359645,
+     "costBps": 49.04723474791188,
      "isMeanBps": 49.56454168628782,
      "isP95Bps": 108.6192704113631,
      "spikeShare": 0.08055555555556002,
@@ -5781,7 +6218,7 @@
      "tokensPer1k": 305503.2889099889,
      "avgPrice": 0.0032732871831524933,
      "vsVwapBps": 100.63061738945223,
-     "costBps": 35.00583394920764,
+     "costBps": 35.944178193522234,
      "isMeanBps": 33.39118670026669,
      "isP95Bps": 95.77167294476664,
      "spikeShare": 0.07091297791110562,
@@ -5800,7 +6237,7 @@
      "tokensPer1k": 309806.7792810532,
      "avgPrice": 0.0032278183270250884,
      "vsVwapBps": -39.676081852202394,
-     "costBps": 34.530283377998096,
+     "costBps": 36.048120093430654,
      "isMeanBps": 32.84117165467855,
      "isP95Bps": 85.30029793363258,
      "spikeShare": 0.006227982835403713,
@@ -5819,7 +6256,7 @@
      "tokensPer1k": 309514.7987151074,
      "avgPrice": 0.003230863287155614,
      "vsVwapBps": -30.28001734511676,
-     "costBps": 34.48864938946226,
+     "costBps": 36.06749725986535,
      "isMeanBps": 33.84625205201229,
      "isP95Bps": 88.53505788495752,
      "spikeShare": 0.004188930075781887,
@@ -5835,12 +6272,22 @@
     "c2VsTwap": {
      "diffBps": -167.39572805334,
      "lo": -350.67412534407595,
-     "hi": 7.850971792819905
+     "hi": 7.850971792819905,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -155.24733990203933,
      "lo": -341.69068737130993,
-     "hi": 20.309779310425657
+     "hi": 20.309779310425657,
+     "estimable": true
+    },
+    "inWindowShare": 0.4328069836513931,
+    "tested": true,
+    "matched": {
+     "diffBps": -148.74375656936834,
+     "lo": -254.992963819356,
+     "hi": -38.899709074567966,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 352,
@@ -5854,7 +6301,7 @@
      "PX": 338
     },
     "winner": "harbor",
-    "reason": "TWAP spent 8.1% in reverted spikes vs Harbor 0.4%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "57% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; TWAP spent 8.1% in reverted spikes vs Harbor 0.4%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "HH4D2z7SkBtoS2DAwzs1XCwSRWYbk14KNueU1KhmZcEV",
@@ -5872,7 +6319,7 @@
      "tokensPer1k": 265684.22302455036,
      "avgPrice": 0.003763866700912819,
      "vsVwapBps": -668.7610248841047,
-     "costBps": 163.06727519592826,
+     "costBps": 163.06727519592832,
      "isMeanBps": 169.47750403694437,
      "isP95Bps": 268.31025326450987,
      "spikeShare": 0.07361111111111059,
@@ -5895,7 +6342,7 @@
      "tokensPer1k": 269334.11394367175,
      "avgPrice": 0.0037128605261238425,
      "vsVwapBps": -795.2136450172898,
-     "costBps": 31.802031844936376,
+     "costBps": 36.07291804562473,
      "isMeanBps": 36.42652817900605,
      "isP95Bps": 119.59558211405152,
      "spikeShare": 0.07222222222222457,
@@ -5914,7 +6361,7 @@
      "tokensPer1k": 275671.0331183952,
      "avgPrice": 0.0036275120700495216,
      "vsVwapBps": -1006.8063774574488,
-     "costBps": 38.042710928327935,
+     "costBps": 60.15264098180575,
      "isMeanBps": 61.56679821841516,
      "isP95Bps": 129.1936951603301,
      "spikeShare": 0.06787444834981922,
@@ -5933,7 +6380,7 @@
      "tokensPer1k": 276059.1369060213,
      "avgPrice": 0.003622412252706672,
      "vsVwapBps": -1019.4496558030996,
-     "costBps": 40.11926182622381,
+     "costBps": 68.66980571700343,
      "isMeanBps": 71.48133990069101,
      "isP95Bps": 136.9540054855545,
      "spikeShare": 0.052687231176154925,
@@ -5952,7 +6399,7 @@
      "tokensPer1k": 276844.30541579425,
      "avgPrice": 0.0036121385935610753,
      "vsVwapBps": -1044.9197311947712,
-     "costBps": 40.616729155576294,
+     "costBps": 70.66978586287016,
      "isMeanBps": 73.47719570066388,
      "isP95Bps": 135.96595749418182,
      "spikeShare": 0.04920670228955282,
@@ -5968,12 +6415,22 @@
     "c2VsTwap": {
      "diffBps": -271.2785246151983,
      "lo": -1033.4344040242904,
-     "hi": 1052.613246300962
+     "hi": 1052.613246300962,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -403.11764312731646,
      "lo": -1155.7677645817867,
-     "hi": 903.7579744439528
+     "hi": 903.7579744439528,
+     "estimable": true
+    },
+    "inWindowShare": 0.5516599634486321,
+    "tested": true,
+    "matched": {
+     "diffBps": -95.17228334308459,
+     "lo": -189.841036163223,
+     "hi": -11.31512270591939,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 645,
@@ -5987,7 +6444,7 @@
      "PX": 617
     },
     "winner": "harbor",
-    "reason": "one-shot paid 122 bps more in modeled impact; TWAP spent 7.2% in reverted spikes vs Harbor 4.9%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "one-shot paid 92 bps more in modeled impact; TWAP spent 7.2% in reverted spikes vs Harbor 4.9%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "Fsh341BW29hKREf9tuWqKBXxRSXNV3752E7pgH4LPXqU",
@@ -6005,7 +6462,7 @@
      "tokensPer1k": 116274.75987210385,
      "avgPrice": 0.008600318771674503,
      "vsVwapBps": -898.6667903223678,
-     "costBps": 37.52448363065192,
+     "costBps": 37.524483630651986,
      "isMeanBps": 33.70902406741164,
      "isP95Bps": 91.32981094392534,
      "spikeShare": 0.03333333333333318,
@@ -6028,7 +6485,7 @@
      "tokensPer1k": 116305.68647810379,
      "avgPrice": 0.008598031878589738,
      "vsVwapBps": -901.0869071263983,
-     "costBps": 38.96487222335693,
+     "costBps": 39.1849907103404,
      "isMeanBps": 38.37838157511529,
      "isP95Bps": 99.65891669593051,
      "spikeShare": 0.03090277777777897,
@@ -6047,7 +6504,7 @@
      "tokensPer1k": 116084.15608116638,
      "avgPrice": 0.00861444002143408,
      "vsVwapBps": -883.7229024490157,
-     "costBps": 36.308617001431,
+     "costBps": 36.562024734936585,
      "isMeanBps": 34.91048846293702,
      "isP95Bps": 98.77216509834197,
      "spikeShare": 0.02918881778556155,
@@ -6066,7 +6523,7 @@
      "tokensPer1k": 118167.93397712853,
      "avgPrice": 0.008462532654531733,
      "vsVwapBps": -1044.4796836670012,
-     "costBps": 35.80878149892115,
+     "costBps": 36.13168406011222,
      "isMeanBps": 36.40839224856836,
      "isP95Bps": 101.71631021327565,
      "spikeShare": 0.0019249776529320529,
@@ -6085,7 +6542,7 @@
      "tokensPer1k": 118243.05873002081,
      "avgPrice": 0.00845715605415161,
      "vsVwapBps": -1050.1694996952094,
-     "costBps": 35.805925440583216,
+     "costBps": 36.12919409268867,
      "isMeanBps": 36.59888463720412,
      "isP95Bps": 101.71631021327565,
      "spikeShare": 0.0019249776529320617,
@@ -6101,12 +6558,22 @@
     "c2VsTwap": {
      "diffBps": -163.84659469484419,
      "lo": -484.7656705146952,
-     "hi": 55.23464500860831
+     "hi": 55.23464500860831,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -166.4621060260918,
      "lo": -488.3519309544471,
-     "hi": 49.58009323939416
+     "hi": 49.58009323939416,
+     "estimable": true
+    },
+    "inWindowShare": 0.981877686480731,
+    "tested": true,
+    "matched": {
+     "diffBps": -20.650967314399526,
+     "lo": -77.13740382404244,
+     "hi": 29.28780878701298,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 296,
@@ -6138,7 +6605,7 @@
      "tokensPer1k": 1410.2431709458021,
      "avgPrice": 0.7090975660100761,
      "vsVwapBps": 840.4622103161552,
-     "costBps": 49.302066334614025,
+     "costBps": 49.302066334614075,
      "isMeanBps": 49.07029396953601,
      "isP95Bps": 54.44187876386452,
      "spikeShare": 0,
@@ -6161,7 +6628,7 @@
      "tokensPer1k": 1413.0349237775306,
      "avgPrice": 0.7076965920464687,
      "vsVwapBps": 819.0445577418016,
-     "costBps": 32.86231302434779,
+     "costBps": 33.47535089247426,
      "isMeanBps": 33.25704368577706,
      "isP95Bps": 35.891210966361164,
      "spikeShare": 0,
@@ -6180,7 +6647,7 @@
      "tokensPer1k": 1550.3343818645042,
      "avgPrice": 0.6450221395447308,
      "vsVwapBps": -139.10290526569446,
-     "costBps": 34.413500044641665,
+     "costBps": 45.79537556449187,
      "isMeanBps": 46.60492781860413,
      "isP95Bps": 50.32429213672529,
      "spikeShare": 0,
@@ -6199,7 +6666,7 @@
      "tokensPer1k": 1562.2105130938103,
      "avgPrice": 0.640118595809213,
      "vsVwapBps": -214.0667510177141,
-     "costBps": 35.57086739715735,
+     "costBps": 51.01913829417185,
      "isMeanBps": 52.18196399004265,
      "isP95Bps": 53.901402640805784,
      "spikeShare": 0,
@@ -6218,7 +6685,7 @@
      "tokensPer1k": 1562.2105130938103,
      "avgPrice": 0.640118595809213,
      "vsVwapBps": -214.0667510177141,
-     "costBps": 35.57086739715735,
+     "costBps": 51.01913829417185,
      "isMeanBps": 52.18196399004265,
      "isP95Bps": 53.901402640805784,
      "spikeShare": 0,
@@ -6234,12 +6701,22 @@
     "c2VsTwap": {
      "diffBps": -954.9006876211075,
      "lo": -1292.920916629383,
-     "hi": 767.8266203999829
+     "hi": 767.8266203999829,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -972.7712166464886,
      "lo": -1306.5231984904447,
-     "hi": 742.9551826434166
+     "hi": 742.9551826434166,
+     "estimable": true
+    },
+    "inWindowShare": 0.10070883023733523,
+    "tested": true,
+    "matched": {
+     "diffBps": -85.19471483809937,
+     "lo": -151.14108667154346,
+     "hi": -36.71514553596933,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 204,
@@ -6253,7 +6730,7 @@
      "R3": 1
     },
     "winner": "harbor",
-    "reason": "the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "90% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "8yzZgcvzk353JqUbTHeHUUA5kJhZb1EimJwCcXLCM4LH",
@@ -6271,7 +6748,7 @@
      "tokensPer1k": 175322.6212287085,
      "avgPrice": 0.005703770528821259,
      "vsVwapBps": -4078.800100278156,
-     "costBps": 33.40445146586708,
+     "costBps": 33.40445146586712,
      "isMeanBps": 34.693965002266204,
      "isP95Bps": 102.91020266429251,
      "spikeShare": 0.05416666666666739,
@@ -6294,7 +6771,7 @@
      "tokensPer1k": 174912.67122760974,
      "avgPrice": 0.005717138689733482,
      "vsVwapBps": -4064.92234123211,
-     "costBps": 52.53248889714445,
+     "costBps": 52.5877803989291,
      "isMeanBps": 55.97745353290332,
      "isP95Bps": 122.77830717718041,
      "spikeShare": 0.050694444444445846,
@@ -6313,7 +6790,7 @@
      "tokensPer1k": 164472.76884815792,
      "avgPrice": 0.006080033837839776,
      "vsVwapBps": -3688.1935258425824,
-     "costBps": 37.57746186142232,
+     "costBps": 37.65990596811888,
      "isMeanBps": 41.73177353801577,
      "isP95Bps": 109.40100882944836,
      "spikeShare": 0.042939095274456086,
@@ -6332,7 +6809,7 @@
      "tokensPer1k": 128864.9410616375,
      "avgPrice": 0.007760062525630529,
      "vsVwapBps": -1944.1216619044942,
-     "costBps": 34.65170594798395,
+     "costBps": 35.11988199796157,
      "isMeanBps": 37.86245712990704,
      "isP95Bps": 105.25050194897689,
      "spikeShare": 0.008890793164378399,
@@ -6351,7 +6828,7 @@
      "tokensPer1k": 128302.05936101888,
      "avgPrice": 0.007794107163831098,
      "vsVwapBps": -1908.779232316793,
-     "costBps": 34.62461056019955,
+     "costBps": 35.09988227762899,
      "isMeanBps": 37.47513216700613,
      "isP95Bps": 105.15883832680206,
      "spikeShare": 0.00889079316437842,
@@ -6367,12 +6844,22 @@
     "c2VsTwap": {
      "diffBps": 3632.8810385991274,
      "lo": -926.6897200710922,
-     "hi": 6276.553989528852
+     "hi": 6276.553989528852,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": 3664.832981003061,
      "lo": -901.4454305910924,
-     "hi": 6321.006446743085
+     "hi": 6321.006446743085,
+     "estimable": true
+    },
+    "inWindowShare": 0.4030087184574459,
+    "tested": true,
+    "matched": {
+     "diffBps": -105.36558300133225,
+     "lo": -222.94457093777643,
+     "hi": 2.3305359036474016,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 1425,
@@ -6386,7 +6873,7 @@
      "PX": 1418
     },
     "winner": "oneshot",
-    "reason": "60% of the budget went to forced completion after the window; the premium rule deferred buying into a rising market; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "60% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; the premium rule deferred buying into a rising market; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "FKfRK3WdaGXokysR1fPGgCDEeGkV1b1YYnX9ykVpG3JG",
@@ -6404,7 +6891,7 @@
      "tokensPer1k": 62467.50499402634,
      "avgPrice": 0.01600832304884961,
      "vsVwapBps": 32.134139358375165,
-     "costBps": 69.91254004675872,
+     "costBps": 69.9125400467587,
      "isMeanBps": 68.36377474606826,
      "isP95Bps": 130.13923480712953,
      "spikeShare": 0.07361111111111063,
@@ -6427,7 +6914,7 @@
      "tokensPer1k": 62698.17916206788,
      "avgPrice": 0.01594942649634386,
      "vsVwapBps": -4.775292896360694,
-     "costBps": 31.16666085052841,
+     "costBps": 32.44550869458013,
      "isMeanBps": 32.8628815702828,
      "isP95Bps": 102.81376938756637,
      "spikeShare": 0.0781249999999996,
@@ -6446,7 +6933,7 @@
      "tokensPer1k": 62334.05844435377,
      "avgPrice": 0.01604259412842034,
      "vsVwapBps": 53.61122139282859,
-     "costBps": 31.470755745977478,
+     "costBps": 33.36901315714136,
      "isMeanBps": 35.18507069981372,
      "isP95Bps": 104.19984599064902,
      "spikeShare": 0.08318596755968763,
@@ -6465,7 +6952,7 @@
      "tokensPer1k": 63482.9707593133,
      "avgPrice": 0.01575225588908494,
      "vsVwapBps": -128.33864018290785,
-     "costBps": 32.15519258589512,
+     "costBps": 36.65615719134048,
      "isMeanBps": 36.574690173979086,
      "isP95Bps": 104.92171457258559,
      "spikeShare": 0.03975538746196623,
@@ -6484,7 +6971,7 @@
      "tokensPer1k": 63490.06458229595,
      "avgPrice": 0.015750495870165606,
      "vsVwapBps": -129.4416130447551,
-     "costBps": 32.15480860076955,
+     "costBps": 36.6448093646088,
      "isMeanBps": 36.13131446202693,
      "isP95Bps": 102.10977061507532,
      "spikeShare": 0.03767846776606011,
@@ -6500,12 +6987,22 @@
     "c2VsTwap": {
      "diffBps": -124.72588040934984,
      "lo": -445.816226801401,
-     "hi": 156.61718758394284
+     "hi": 156.61718758394284,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -161.0582057203236,
      "lo": -477.13373587513485,
-     "hi": 122.93829672249012
+     "hi": 122.93829672249012,
+     "estimable": true
+    },
+    "inWindowShare": 0.7147032027891672,
+    "tested": true,
+    "matched": {
+     "diffBps": -116.11713542029278,
+     "lo": -207.04830254932193,
+     "hi": -37.88213591351841,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 853,
@@ -6519,7 +7016,7 @@
      "R3": 30
     },
     "winner": "harbor",
-    "reason": "one-shot paid 38 bps more in modeled impact; TWAP spent 7.8% in reverted spikes vs Harbor 3.8%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "one-shot paid 33 bps more in modeled impact; TWAP spent 7.8% in reverted spikes vs Harbor 3.8%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "8EDy9QEA8rcV3i96mvQ1foNXhfNQm1KJSZn3fxU46s1f",
@@ -6560,7 +7057,7 @@
      "tokensPer1k": 104703.33341649672,
      "avgPrice": 0.009550794300140622,
      "vsVwapBps": -102.94107177458156,
-     "costBps": 112.35386761186683,
+     "costBps": 176.4785144814185,
      "isMeanBps": 147.8056074367339,
      "isP95Bps": 180.04098842731685,
      "spikeShare": 0.0059027777777778045,
@@ -6579,7 +7076,7 @@
      "tokensPer1k": 89128.71979066999,
      "avgPrice": 0.011219728078094533,
      "vsVwapBps": 1626.5000017780685,
-     "costBps": 681.5355125557322,
+     "costBps": 2811.2434773280893,
      "isMeanBps": 2824.4436566068207,
      "isP95Bps": 2901.130594579191,
      "spikeShare": 0,
@@ -6598,7 +7095,7 @@
      "tokensPer1k": 89128.71979066999,
      "avgPrice": 0.011219728078094533,
      "vsVwapBps": 1626.5000017780685,
-     "costBps": 681.5355125557322,
+     "costBps": 2811.2434773280893,
      "isMeanBps": 2824.4436566068207,
      "isP95Bps": 2901.130594579191,
      "spikeShare": 0,
@@ -6617,7 +7114,7 @@
      "tokensPer1k": 89128.71979066999,
      "avgPrice": 0.011219728078094533,
      "vsVwapBps": 1626.5000017780685,
-     "costBps": 681.5355125557322,
+     "costBps": 2811.2434773280893,
      "isMeanBps": 2824.4436566068207,
      "isP95Bps": 2901.130594579191,
      "spikeShare": 0,
@@ -6632,14 +7129,19 @@
     },
     "c2VsTwap": {
      "diffBps": 1747.4292980316998,
-     "lo": 1298.989764396672,
-     "hi": 2192.8221693457426
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -75.63419108214231,
-     "lo": -425.4722329277727,
-     "hi": 270.5550712650817
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 5,
      "saved": 0,
@@ -6651,7 +7153,7 @@
      "R3": 5
     },
     "winner": "twap",
-    "reason": "100% of the budget went to forced completion after the window"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "3KFCgJ5R3zshW8hTDbzjSrrKSRYmKvsMfhc4Vo4iddxD",
@@ -6692,7 +7194,7 @@
      "tokensPer1k": 471226.8627796458,
      "avgPrice": 0.0021221201060169993,
      "vsVwapBps": -1480.759253616244,
-     "costBps": 32.19121812960133,
+     "costBps": 38.18979685232319,
      "isMeanBps": 34.82566939621594,
      "isP95Bps": 165.48906535092112,
      "spikeShare": 0.090277777777773,
@@ -6711,7 +7213,7 @@
      "tokensPer1k": 467333.83199246885,
      "avgPrice": 0.0021397980020759874,
      "vsVwapBps": -1409.7914266826717,
-     "costBps": 32.959292171255136,
+     "costBps": 40.100249107658875,
      "isMeanBps": 36.04071796131037,
      "isP95Bps": 167.14925366493327,
      "spikeShare": 0.12267657650066689,
@@ -6730,7 +7232,7 @@
      "tokensPer1k": 460560.06397800834,
      "avgPrice": 0.0021712694569361313,
      "vsVwapBps": -1283.4494256657104,
-     "costBps": 34.20638226968926,
+     "costBps": 45.164690238473895,
      "isMeanBps": 44.168810172452915,
      "isP95Bps": 170.36852777291944,
      "spikeShare": 0.12471055009254374,
@@ -6749,7 +7251,7 @@
      "tokensPer1k": 460387.9441366025,
      "avgPrice": 0.0021720812039841084,
      "vsVwapBps": -1280.190671127136,
-     "costBps": 34.274742035091656,
+     "costBps": 45.18084645609081,
      "isMeanBps": 44.45497199912667,
      "isP95Bps": 169.35950998639316,
      "spikeShare": 0.1233541581728491,
@@ -6765,12 +7267,22 @@
     "c2VsTwap": {
      "diffBps": 235.43011456120365,
      "lo": -278.32824057572594,
-     "hi": 788.5222357447841
+     "hi": 788.5222357447841,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": 39.77424090881199,
      "lo": -453.80986599328656,
-     "hi": 588.9802225405139
+     "hi": 588.9802225405139,
+     "estimable": true
+    },
+    "inWindowShare": 0.8385613691608507,
+    "tested": true,
+    "matched": {
+     "diffBps": -62.934774121832234,
+     "lo": -136.1156712083833,
+     "hi": -11.30980794017078,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 554,
@@ -6802,7 +7314,7 @@
      "tokensPer1k": 44277.6644975852,
      "avgPrice": 0.022584750378027225,
      "vsVwapBps": -751.883451775901,
-     "costBps": 395.3565295056408,
+     "costBps": 395.3565295056409,
      "isMeanBps": 399.5043220785342,
      "isP95Bps": 530.060378231576,
      "spikeShare": 0.06250000000000043,
@@ -6825,7 +7337,7 @@
      "tokensPer1k": 45907.78900040434,
      "avgPrice": 0.021782795943215482,
      "vsVwapBps": -1080.271764923687,
-     "costBps": 33.83158288630527,
+     "costBps": 45.56235620118579,
      "isMeanBps": 45.15148343946373,
      "isP95Bps": 141.52830328085565,
      "spikeShare": 0.05624999999999636,
@@ -6844,7 +7356,7 @@
      "tokensPer1k": 45530.5502680086,
      "avgPrice": 0.021963275078242046,
      "vsVwapBps": -1006.3682660002637,
-     "costBps": 35.297472214753064,
+     "costBps": 50.37999869746474,
      "isMeanBps": 48.595057197848675,
      "isP95Bps": 145.4326443749343,
      "spikeShare": 0.07804665472438316,
@@ -6863,7 +7375,7 @@
      "tokensPer1k": 45604.88752401349,
      "avgPrice": 0.021927474318919105,
      "vsVwapBps": -1021.0281399945131,
-     "costBps": 36.08334475227067,
+     "costBps": 53.16060869181643,
      "isMeanBps": 51.23608499084846,
      "isP95Bps": 143.45011442779,
      "spikeShare": 0.05772908800472077,
@@ -6882,7 +7394,7 @@
      "tokensPer1k": 45612.520606487116,
      "avgPrice": 0.021923804839186583,
      "vsVwapBps": -1022.5307369092318,
-     "costBps": 36.244109141497844,
+     "costBps": 53.569561549818445,
      "isMeanBps": 51.19758577248568,
      "isP95Bps": 140.89627847424958,
      "spikeShare": 0.0571020955318468,
@@ -6898,12 +7410,22 @@
     "c2VsTwap": {
      "diffBps": 64.73406643489055,
      "lo": -387.3615819244469,
-     "hi": 410.54109631117217
+     "hi": 410.54109631117217,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -292.65124819962796,
      "lo": -720.719718910241,
-     "hi": 45.989049321055745
+     "hi": 45.989049321055745,
+     "estimable": true
+    },
+    "inWindowShare": 0.8757328111991772,
+    "tested": true,
+    "matched": {
+     "diffBps": -26.011054229163612,
+     "lo": -81.96357178775648,
+     "hi": 20.447619015204754,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 142,
@@ -6935,7 +7457,7 @@
      "tokensPer1k": 4003.0059504968676,
      "avgPrice": 0.2498122691713402,
      "vsVwapBps": -375.2035764772632,
-     "costBps": 50.726603072414385,
+     "costBps": 50.72660307241434,
      "isMeanBps": 51.791177715233175,
      "isP95Bps": 57.96585353849526,
      "spikeShare": 0.023611111111111,
@@ -6958,7 +7480,7 @@
      "tokensPer1k": 4012.101129640955,
      "avgPrice": 0.24924596057963536,
      "vsVwapBps": -397.02238035799866,
-     "costBps": 30.49442146248161,
+     "costBps": 31.158781789744825,
      "isMeanBps": 30.872764868647888,
      "isP95Bps": 40.265117791224995,
      "spikeShare": 0.023611111111112262,
@@ -6977,7 +7499,7 @@
      "tokensPer1k": 5007.1155042051905,
      "avgPrice": 0.19971578429939496,
      "vsVwapBps": -2305.3268247307415,
-     "costBps": 33.304719731473284,
+     "costBps": 42.50223127312148,
      "isMeanBps": 43.23674823997179,
      "isP95Bps": 56.20177475259336,
      "spikeShare": 0.021458626843346807,
@@ -6996,7 +7518,7 @@
      "tokensPer1k": 5134.205958833798,
      "avgPrice": 0.19477208511267896,
      "vsVwapBps": -2495.7982471677274,
-     "costBps": 33.74787013082469,
+     "costBps": 44.34946027386657,
      "isMeanBps": 44.86371791049933,
      "isP95Bps": 51.49367312074604,
      "spikeShare": 0.002668710145832706,
@@ -7015,7 +7537,7 @@
      "tokensPer1k": 5134.205958833798,
      "avgPrice": 0.19477208511267896,
      "vsVwapBps": -2495.7982471677274,
-     "costBps": 33.74787013082469,
+     "costBps": 44.34946027386657,
      "isMeanBps": 44.86371791049933,
      "isP95Bps": 51.49367312074604,
      "spikeShare": 0.002668710145832706,
@@ -7031,12 +7553,22 @@
     "c2VsTwap": {
      "diffBps": -2185.546972969329,
      "lo": -2851.9381353908425,
-     "hi": 44.87469690855672
+     "hi": 44.87469690855672,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -2203.261843032581,
      "lo": -2870.828327508148,
-     "hi": 20.513736375422642
+     "hi": 20.513736375422642,
+     "estimable": true
+    },
+    "inWindowShare": 0.3302124779813292,
+    "tested": true,
+    "matched": {
+     "diffBps": -43.02801727529504,
+     "lo": -97.01089226779035,
+     "hi": 1.9322775505403733,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 59,
@@ -7049,7 +7581,7 @@
      "PX": 59
     },
     "winner": "harbor",
-    "reason": "TWAP spent 2.4% in reverted spikes vs Harbor 0.3%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
+    "reason": "67% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; TWAP spent 2.4% in reverted spikes vs Harbor 0.3%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0)"
    },
    {
     "address": "5wNu5QhdpRGrL37ffcd6TMMqZugQgxwafgz477rShtHy",
@@ -7067,7 +7599,7 @@
      "tokensPer1k": 40449.70325262406,
      "avgPrice": 0.024722060227601983,
      "vsVwapBps": -273.1395002690307,
-     "costBps": 86.95531739421706,
+     "costBps": 86.955317394217,
      "isMeanBps": 86.22400008306126,
      "isP95Bps": 167.31136657637924,
      "spikeShare": 0.07916666666666533,
@@ -7090,7 +7622,7 @@
      "tokensPer1k": 40674.531260316646,
      "avgPrice": 0.02458540932162214,
      "vsVwapBps": -326.9046107570217,
-     "costBps": 30.766289347445372,
+     "costBps": 32.59340356656787,
      "isMeanBps": 32.69429705834252,
      "isP95Bps": 106.16186218127766,
      "spikeShare": 0.07638888888888658,
@@ -7109,7 +7641,7 @@
      "tokensPer1k": 40728.3567538055,
      "avgPrice": 0.024552917910358952,
      "vsVwapBps": -339.68831170616664,
-     "costBps": 31.055485438417907,
+     "costBps": 33.380876706730334,
      "isMeanBps": 33.026661024005534,
      "isP95Bps": 105.87809282649907,
      "spikeShare": 0.09481056692564734,
@@ -7128,7 +7660,7 @@
      "tokensPer1k": 41754.704430551734,
      "avgPrice": 0.023949397167048424,
      "vsVwapBps": -577.1427157821363,
-     "costBps": 31.316978184485592,
+     "costBps": 34.368948627543915,
      "isMeanBps": 34.30719202079606,
      "isP95Bps": 105.5021570569159,
      "spikeShare": 0.0288000515643226,
@@ -7147,7 +7679,7 @@
      "tokensPer1k": 41762.62767321921,
      "avgPrice": 0.023944853466231052,
      "vsVwapBps": -578.9304286020302,
-     "costBps": 31.31840973090565,
+     "costBps": 34.34726870882599,
      "isMeanBps": 32.88034032656279,
      "isP95Bps": 103.85443495317226,
      "spikeShare": 0.02708294245769101,
@@ -7163,12 +7695,22 @@
     "c2VsTwap": {
      "diffBps": -260.5430916405294,
      "lo": -508.6819296407086,
-     "hi": -69.29907000431056
+     "hi": -69.29907000431056,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -314.3778286337029,
      "lo": -560.3901847272352,
-     "hi": -124.90898315456023
+     "hi": -124.90898315456023,
+     "estimable": true
+    },
+    "inWindowShare": 0.9399655789698453,
+    "tested": true,
+    "matched": {
+     "diffBps": -89.7594691422643,
+     "lo": -147.28271208278022,
+     "hi": -42.52549426820962,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 471,
@@ -7182,7 +7724,7 @@
      "PX": 444
     },
     "winner": "harbor",
-    "reason": "one-shot paid 56 bps more in modeled impact; TWAP spent 7.6% in reverted spikes vs Harbor 2.7%; the premium rule bought more below VWAP"
+    "reason": "one-shot paid 53 bps more in modeled impact; TWAP spent 7.6% in reverted spikes vs Harbor 2.7%; the premium rule bought more below VWAP"
    },
    {
     "address": "4w2cysotX6czaUGmmWg13hDpY4QEMG2CzeKYEQyK9Ama",
@@ -7200,7 +7742,7 @@
      "tokensPer1k": 40631.59052547075,
      "avgPrice": 0.024611391950633325,
      "vsVwapBps": 231.73270097785803,
-     "costBps": 92.20202748477944,
+     "costBps": 92.2020274847794,
      "isMeanBps": 91.75389246128452,
      "isP95Bps": 157.83965344396745,
      "spikeShare": 0.06666666666666593,
@@ -7223,7 +7765,7 @@
      "tokensPer1k": 40882.549426953046,
      "avgPrice": 0.02446031409530248,
      "vsVwapBps": 168.92486646436166,
-     "costBps": 30.757974868202602,
+     "costBps": 32.75390050408078,
      "isMeanBps": 32.45914282227813,
      "isP95Bps": 103.33961926965785,
      "spikeShare": 0.06319444444444479,
@@ -7242,7 +7784,7 @@
      "tokensPer1k": 40946.55198135608,
      "avgPrice": 0.02442208077630867,
      "vsVwapBps": 153.03006859999968,
-     "costBps": 30.98328650415943,
+     "costBps": 33.33542437444282,
      "isMeanBps": 33.51518402569318,
      "isP95Bps": 103.46437224848515,
      "spikeShare": 0.06967196100992167,
@@ -7261,7 +7803,7 @@
      "tokensPer1k": 40633.549204412426,
      "avgPrice": 0.024610205595611848,
      "vsVwapBps": 231.23949573808255,
-     "costBps": 31.318330193641682,
+     "costBps": 34.63982162233733,
      "isMeanBps": 35.09423652947608,
      "isP95Bps": 102.69298362132639,
      "spikeShare": 0.0424211567602374,
@@ -7280,7 +7822,7 @@
      "tokensPer1k": 40633.140106080245,
      "avgPrice": 0.024610453373510314,
      "vsVwapBps": 231.34250483368479,
-     "costBps": 31.32187301238499,
+     "costBps": 34.64381314410887,
      "isMeanBps": 35.04707305722712,
      "isP95Bps": 102.1627411370929,
      "spikeShare": 0.04303623588914576,
@@ -7296,12 +7838,22 @@
     "c2VsTwap": {
      "diffBps": 61.38076462247844,
      "lo": -76.02666223602395,
-     "hi": 215.23006956185586
+     "hi": 215.23006956185586,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": -0.38135881333389854,
      "lo": -137.25070200739208,
-     "hi": 151.66049396856175
+     "hi": 151.66049396856175,
+     "estimable": true
+    },
+    "inWindowShare": 0.8633733613071342,
+    "tested": true,
+    "matched": {
+     "diffBps": -87.15810791507627,
+     "lo": -137.87948832699516,
+     "hi": -46.26369416055765,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 547,
@@ -7333,7 +7885,7 @@
      "tokensPer1k": 327407.53413754597,
      "avgPrice": 0.0030542974603018566,
      "vsVwapBps": -363.5145039860199,
-     "costBps": 67.57395745408763,
+     "costBps": 67.5739574540876,
      "isMeanBps": 68.96770633832442,
      "isP95Bps": 134.15387986093873,
      "spikeShare": 0.004166666666666656,
@@ -7356,7 +7908,7 @@
      "tokensPer1k": 328769.91794890806,
      "avgPrice": 0.003041640811418164,
      "vsVwapBps": -403.4469647175265,
-     "costBps": 30.407814164691885,
+     "costBps": 31.613707975736066,
      "isMeanBps": 31.29944798564702,
      "isP95Bps": 104.39229574953134,
      "spikeShare": 0.007638888888888476,
@@ -7375,7 +7927,7 @@
      "tokensPer1k": 328839.7116904256,
      "avgPrice": 0.0030409952461624046,
      "vsVwapBps": -405.4837605125383,
-     "costBps": 30.50957114649122,
+     "costBps": 31.883060383332303,
      "isMeanBps": 31.711797354683817,
      "isP95Bps": 104.77747625696088,
      "spikeShare": 0.008334512849068327,
@@ -7394,7 +7946,7 @@
      "tokensPer1k": 326871.0924177906,
      "avgPrice": 0.0030593099946625104,
      "vsVwapBps": -347.6996675817301,
-     "costBps": 30.719083697927783,
+     "costBps": 32.547671281219934,
      "isMeanBps": 32.41489646058752,
      "isP95Bps": 105.41796052148777,
      "spikeShare": 0.0023864959895087737,
@@ -7413,7 +7965,7 @@
      "tokensPer1k": 326871.0924177906,
      "avgPrice": 0.0030593099946625104,
      "vsVwapBps": -347.6996675817301,
-     "costBps": 30.719083697927783,
+     "costBps": 32.547671281219934,
      "isMeanBps": 32.41489646058752,
      "isP95Bps": 105.41796052148777,
      "spikeShare": 0.0023864959895087737,
@@ -7429,12 +7981,22 @@
     "c2VsTwap": {
      "diffBps": 58.09095925530361,
      "lo": -68.47519724445195,
-     "hi": 169.06593127423264
+     "hi": 169.06593127423264,
+     "estimable": true
     },
     "c2VsOneshot": {
      "diffBps": 16.411415148083197,
      "lo": -107.25295243678046,
-     "hi": 128.75158644057638
+     "hi": 128.75158644057638,
+     "estimable": true
+    },
+    "inWindowShare": 0.944704565197348,
+    "tested": true,
+    "matched": {
+     "diffBps": -8.773157904338191,
+     "lo": -47.44112568496828,
+     "hi": 30.78331346049623,
+     "estimable": true
     },
     "skipEfficacy": {
      "skips": 316,
@@ -7465,7 +8027,7 @@
      "tokensPer1k": 262823677.9462975,
      "avgPrice": 0.0000038048322274994145,
      "vsVwapBps": 1733.8833847616763,
-     "costBps": 82.16505166805176,
+     "costBps": 82.16505166805275,
      "isMeanBps": 82.10884239511417,
      "isP95Bps": 85.28191742851021,
      "spikeShare": 0,
@@ -7488,7 +8050,7 @@
      "tokensPer1k": 262607920.45905173,
      "avgPrice": 0.000003807958260557984,
      "vsVwapBps": 1743.5238906165873,
-     "costBps": 92.09554134075412,
+     "costBps": 93.62186399380691,
      "isMeanBps": 64.6752177656066,
      "isP95Bps": 90.5292740579533,
      "spikeShare": 0,
@@ -7507,7 +8069,7 @@
      "tokensPer1k": 340083690.7534153,
      "avgPrice": 0.000002940452680293542,
      "vsVwapBps": -931.8133399931528,
-     "costBps": 52.89644492797457,
+     "costBps": 103.97885066847745,
      "isMeanBps": 104.47413960981896,
      "isP95Bps": 101.68674208584916,
      "spikeShare": 0,
@@ -7526,7 +8088,7 @@
      "tokensPer1k": 340083690.7534153,
      "avgPrice": 0.000002940452680293542,
      "vsVwapBps": -931.8133399931528,
-     "costBps": 52.89644492797457,
+     "costBps": 103.97885066847745,
      "isMeanBps": 104.47413960981896,
      "isP95Bps": 101.68674208584916,
      "spikeShare": 0,
@@ -7545,7 +8107,7 @@
      "tokensPer1k": 340083690.7534153,
      "avgPrice": 0.000002940452680293542,
      "vsVwapBps": -931.8133399931528,
-     "costBps": 52.89644492797457,
+     "costBps": 103.97885066847745,
      "isMeanBps": 104.47413960981896,
      "isP95Bps": 101.68674208584916,
      "spikeShare": 0,
@@ -7560,14 +8122,19 @@
     },
     "c2VsTwap": {
      "diffBps": -2278.1383641990437,
-     "lo": -2664.234145127521,
-     "hi": -1869.6104855529338
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -2271.7941173820677,
-     "lo": -2655.3962700099974,
-     "hi": -1864.0677839419795
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 0,
      "saved": 0,
@@ -7577,7 +8144,7 @@
     },
     "skipsByRule": {},
     "winner": "harbor",
-    "reason": "one-shot paid 29 bps more in modeled impact"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "GsubXWu4DMas9AcTNMsNSUQPBVRwxB27QcqxEgWVEjKe",
@@ -7595,7 +8162,7 @@
      "tokensPer1k": 43814.40996965037,
      "avgPrice": 0.022823541403220675,
      "vsVwapBps": 8983.297594341282,
-     "costBps": 10867.777940837153,
+     "costBps": 10867.777940837152,
      "isMeanBps": 10905.487306752719,
      "isP95Bps": 12486.25740724261,
      "spikeShare": 0.0013888888888888905,
@@ -7618,7 +8185,7 @@
      "tokensPer1k": 87232.61875924209,
      "avgPrice": 0.011463601737785184,
      "vsVwapBps": -465.2411540009449,
-     "costBps": 204.46623712174772,
+     "costBps": 558.0713554812842,
      "isMeanBps": 531.292715699985,
      "isP95Bps": 628.8237123456253,
      "spikeShare": 0.001388888888888895,
@@ -7637,7 +8204,7 @@
      "tokensPer1k": 32559.175233586444,
      "avgPrice": 0.03071330870102782,
      "vsVwapBps": 15545.548294981458,
-     "costBps": 3534.4091951375417,
+     "costBps": 20187.509722031857,
      "isMeanBps": 20253.758426265857,
      "isP95Bps": 20702.435682890602,
      "spikeShare": 0,
@@ -7656,7 +8223,7 @@
      "tokensPer1k": 32559.175233586444,
      "avgPrice": 0.03071330870102782,
      "vsVwapBps": 15545.548294981458,
-     "costBps": 3534.4091951375417,
+     "costBps": 20187.509722031857,
      "isMeanBps": 20253.758426265857,
      "isP95Bps": 20702.435682890602,
      "spikeShare": 0,
@@ -7675,7 +8242,7 @@
      "tokensPer1k": 32559.175233586444,
      "avgPrice": 0.03071330870102782,
      "vsVwapBps": 15545.548294981458,
-     "costBps": 3534.4091951375417,
+     "costBps": 20187.509722031857,
      "isMeanBps": 20253.758426265857,
      "isP95Bps": 20702.435682890602,
      "spikeShare": 0,
@@ -7690,14 +8257,19 @@
     },
     "c2VsTwap": {
      "diffBps": 16792.023487516184,
-     "lo": 15204.842079609558,
-     "hi": 18396.980822054174
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": 3456.854989512639,
-     "lo": 2854.316167049458,
-     "hi": 4067.45679278834
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 89,
      "saved": 7,
@@ -7710,7 +8282,7 @@
      "PX": 69
     },
     "winner": "twap",
-    "reason": "100% of the budget went to forced completion after the window"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "6mb1JRJgrFa4NFZjfpS81py5G4QzvW2hX5TiFrHJtH7o",
@@ -7728,7 +8300,7 @@
      "tokensPer1k": 12979.327682318175,
      "avgPrice": 0.07704559315212503,
      "vsVwapBps": 335.984881417899,
-     "costBps": 146.58192879854082,
+     "costBps": 146.58192879854045,
      "isMeanBps": 147.98734950677255,
      "isP95Bps": 151.64545564255062,
      "spikeShare": 0,
@@ -7751,7 +8323,7 @@
      "tokensPer1k": 13046.443195995867,
      "avgPrice": 0.07664924339738158,
      "vsVwapBps": 282.812923033553,
-     "costBps": 92.76657240079543,
+     "costBps": 96.36047123187711,
      "isMeanBps": 67.53026038723566,
      "isP95Bps": 93.37196089996836,
      "spikeShare": 0,
@@ -7770,7 +8342,7 @@
      "tokensPer1k": 13619.619894458585,
      "avgPrice": 0.07342348815526561,
      "vsVwapBps": -149.9354802116948,
-     "costBps": 71.87329398580398,
+     "costBps": 180.3650630336589,
      "isMeanBps": 181.11283398401494,
      "isP95Bps": 179.88369415397943,
      "spikeShare": 0,
@@ -7789,7 +8361,7 @@
      "tokensPer1k": 13619.619894458585,
      "avgPrice": 0.07342348815526561,
      "vsVwapBps": -149.9354802116948,
-     "costBps": 71.87329398580398,
+     "costBps": 180.3650630336589,
      "isMeanBps": 181.11283398401494,
      "isP95Bps": 179.88369415397943,
      "spikeShare": 0,
@@ -7808,7 +8380,7 @@
      "tokensPer1k": 13619.619894458585,
      "avgPrice": 0.07342348815526561,
      "vsVwapBps": -149.9354802116948,
-     "costBps": 71.87329398580398,
+     "costBps": 180.3650630336589,
      "isMeanBps": 181.11283398401494,
      "isP95Bps": 179.88369415397943,
      "spikeShare": 0,
@@ -7823,14 +8395,19 @@
     },
     "c2VsTwap": {
      "diffBps": -420.8463253045336,
-     "lo": -773.6460318586635,
-     "hi": -100.6648725093151
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -470.1248765400112,
-     "lo": -819.9241961376135,
-     "hi": -156.3773033510707
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 13,
      "saved": 0,
@@ -7843,7 +8420,7 @@
      "PX": 10
     },
     "winner": "harbor",
-    "reason": "one-shot paid 75 bps more in modeled impact"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "D631NgdEifGuxfHMAhQiJiKfLcjZPNK8eRCkghzJE3LZ",
@@ -7861,7 +8438,7 @@
      "tokensPer1k": 295239734.8836693,
      "avgPrice": 0.000003387077963587866,
      "vsVwapBps": 86.97129695140804,
-     "costBps": 78.93345938070777,
+     "costBps": 78.93345938070853,
      "isMeanBps": 79.23965214004657,
      "isP95Bps": 79.6890257915539,
      "spikeShare": 0,
@@ -7884,7 +8461,7 @@
      "tokensPer1k": 294906877.8919843,
      "avgPrice": 0.0000033909009079343028,
      "vsVwapBps": 98.35631090942876,
-     "costBps": 92.06188003729415,
+     "costBps": 93.4846006467042,
      "isMeanBps": 63.65262238694066,
      "isP95Bps": 90.29213963777761,
      "spikeShare": 0,
@@ -7903,7 +8480,7 @@
      "tokensPer1k": 338347496.97018915,
      "avgPrice": 0.0000029555412969054924,
      "vsVwapBps": -1198.177145807271,
-     "costBps": 50.796113001123,
+     "costBps": 95.54450346454189,
      "isMeanBps": 96.01191199292819,
      "isP95Bps": 93.05259356177098,
      "spikeShare": 0,
@@ -7922,7 +8499,7 @@
      "tokensPer1k": 338347496.97018915,
      "avgPrice": 0.0000029555412969054924,
      "vsVwapBps": -1198.177145807271,
-     "costBps": 50.796113001123,
+     "costBps": 95.54450346454189,
      "isMeanBps": 96.01191199292819,
      "isP95Bps": 93.05259356177098,
      "spikeShare": 0,
@@ -7941,7 +8518,7 @@
      "tokensPer1k": 338347496.97018915,
      "avgPrice": 0.0000029555412969054924,
      "vsVwapBps": -1198.177145807271,
-     "costBps": 50.796113001123,
+     "costBps": 95.54450346454189,
      "isMeanBps": 96.01191199292819,
      "isP95Bps": 93.05259356177098,
      "spikeShare": 0,
@@ -7956,14 +8533,19 @@
     },
     "c2VsTwap": {
      "diffBps": -1283.905436487962,
-     "lo": -1663.6775476997511,
-     "hi": -873.1783125974857
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -1274.067710638861,
-     "lo": -1650.3897537859268,
-     "hi": -867.4290457888234
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 0,
      "saved": 0,
@@ -7973,7 +8555,7 @@
     },
     "skipsByRule": {},
     "winner": "harbor",
-    "reason": "one-shot paid 28 bps more in modeled impact"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    },
    {
     "address": "8o6xnJsYoRvD751e969vapxhwQTfT7s4UtkcuPTnUxwQ",
@@ -7991,7 +8573,7 @@
      "tokensPer1k": 348012057.9196227,
      "avgPrice": 0.00000287346365519025,
      "vsVwapBps": -1508.9860927176967,
-     "costBps": 83.99440761643393,
+     "costBps": 83.99440761643405,
      "isMeanBps": 84.03996037268482,
      "isP95Bps": 84.78133570445135,
      "spikeShare": 0,
@@ -8014,7 +8596,7 @@
      "tokensPer1k": 347814599.50806904,
      "avgPrice": 0.0000028750949540771096,
      "vsVwapBps": -1504.165644924581,
-     "costBps": 92.11461746538433,
+     "costBps": 93.6998136799422,
      "isMeanBps": 64.58471593852477,
      "isP95Bps": 90.5121044689472,
      "spikeShare": 0,
@@ -8033,7 +8615,7 @@
      "tokensPer1k": 388295591.6036641,
      "avgPrice": 0.000002575357592575263,
      "vsVwapBps": -2389.882121778983,
-     "costBps": 52.31531508899491,
+     "costBps": 101.64479721629404,
      "isMeanBps": 102.13237079762793,
      "isP95Bps": 99.29739451774554,
      "spikeShare": 0,
@@ -8052,7 +8634,7 @@
      "tokensPer1k": 388295591.6036641,
      "avgPrice": 0.000002575357592575263,
      "vsVwapBps": -2389.882121778983,
-     "costBps": 52.31531508899491,
+     "costBps": 101.64479721629404,
      "isMeanBps": 102.13237079762793,
      "isP95Bps": 99.29739451774554,
      "spikeShare": 0,
@@ -8071,7 +8653,7 @@
      "tokensPer1k": 388295591.6036641,
      "avgPrice": 0.000002575357592575263,
      "vsVwapBps": -2389.882121778983,
-     "costBps": 52.31531508899491,
+     "costBps": 101.64479721629404,
      "isMeanBps": 102.13237079762793,
      "isP95Bps": 99.29739451774554,
      "spikeShare": 0,
@@ -8086,14 +8668,19 @@
     },
     "c2VsTwap": {
      "diffBps": -1042.530303483986,
-     "lo": -1623.2791493231425,
-     "hi": -510.25008087499214
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
     "c2VsOneshot": {
      "diffBps": -1037.4450432896365,
-     "lo": -1615.2524284379267,
-     "hi": -503.45102302137514
+     "lo": null,
+     "hi": null,
+     "estimable": false
     },
+    "inWindowShare": 0,
+    "tested": false,
+    "matched": null,
     "skipEfficacy": {
      "skips": 0,
      "saved": 0,
@@ -8103,7 +8690,7 @@
     },
     "skipsByRule": {},
     "winner": "harbor",
-    "reason": "one-shot paid 32 bps more in modeled impact"
+    "reason": "not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window"
    }
   ]
  },
@@ -8115,7 +8702,8 @@
    "medianC2VsTwapBps": -145.0974601859767,
    "medianC2VsOneshotBps": -158.04322551160598,
    "significantlyBetterThanTwap": 3,
-   "significantlyWorseThanTwap": 7,
+   "significantlyWorseThanTwap": 1,
+   "notEstimable": 6,
    "maxParticipationHarbor": null,
    "slicesOver5pctHarbor": 12361,
    "slicesOver5pctTwap": 77841,
@@ -8133,7 +8721,8 @@
    "medianC2VsTwapBps": 1274.0454521206102,
    "medianC2VsOneshotBps": 357.31927065867364,
    "significantlyBetterThanTwap": 2,
-   "significantlyWorseThanTwap": 10,
+   "significantlyWorseThanTwap": 4,
+   "notEstimable": 6,
    "maxParticipationHarbor": null,
    "slicesOver5pctHarbor": 20420,
    "slicesOver5pctTwap": 98041,

@@ -1,27 +1,42 @@
 # Harbor backtest results
 
-Generated 2026-12-10T20:42:45.266Z from commit `bb6e303` · data tier: pro · window 2026-10-01 → 2026-12-01 · mandate `bd84a306`.
+Generated 2026-12-10T20:52:13.257Z from commit `6cc1175` · data tier: pro · window 2026-10-01 → 2026-12-01 · mandate `bd84a306`.
 Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed before the first data fetch; the amendments below were each written before any strategy was simulated).
 Data by CoinGecko API (onchain pool OHLCV, reserves).
 
 ## Headline
 
-Harbor cheaper than TWAP in **14 of 20** pools (median -526.3 bps; significantly better 5, significantly worse 2); cheaper than one-shot in **16 of 20** (median -537.7 bps).
+Harbor cheaper than TWAP in **14 of 20** pools (median -526.3 bps; significantly better 1, significantly worse 0); cheaper than one-shot in **16 of 20** (median -537.7 bps).
 
-### Read this before the headline: most of the gap is a falling market
+### Read this before the headline
 
-- The median pool moved -48.1% over the window, and 18 of 20 pools fell. Any strategy that spends later wins in a falling market.
-- Harbor's caps make it spend later. The median share of the budget left to forced completion after the window: c0 (sizing only) 31.7%, c1 44.6%, Harbor (c2) 45.8%. In 8 pools Harbor spent most of its budget in forced completion, because the participation and impact caps kept nearly every slice under the minimum.
-- Splitting Harbor − TWAP into the ablation steps (median across pools, bps): caps and deferral (c0 − TWAP) -37.2, premium rule (c1 − c0) 0.0, guards (c2 − c1) -0.1.
-- Execution cost against each fill's own arrival price, which drift doesn't touch (median, bps): one-shot 74.8, TWAP 40.6, Harbor 53.0. Modeled impact + fee + fixed cost (median, bps): one-shot 74.8, TWAP 36.9, Harbor 36.7.
-- **Exploratory, not preregistered:** with each pool's price trend removed, Harbor cheaper than TWAP in **5 of 20** pools (median 363.8 bps; significantly better 3, significantly worse 5); cheaper than one-shot in **6 of 20** (median 201.6 bps). Ablation steps there: caps and deferral 119.3, premium rule 0.0, guards 0.0. The caps left a median 49.4% of the budget to the preregistered forced completion, one day after the window. Modeled costs are close (Harbor 39.2 bps median, TWAP 37.0), so the gap is price, not impact: Harbor's in-window fills averaged -574.7 bps vs the window VWAP and its forced fills 470.6 bps (medians). The in-window figure is selected by the premium rule (it buys only below π_max over the 7-day VWAP), so it is not a strategy return on its own. A live desk does not force completion: unspent budget beyond the carry cap stays in the treasury.
+**Six of the 20 pools never tested Harbor.** CRUSH / SOL, DOGEFATHER / SOL, GTA6 / SOL, FISTFLOOR / USDC, TODE / SOL, ONBOARD / SOL had a pre-window median daily volume of at most $111. Their budget sat at the $10 floor, Harbor's caps never let a slice through, and 100% of it was bought in the day after the window. Their rows are kept (as preregistered) but they say nothing about Harbor's rules. Their CIs are marked "not estimable" when Harbor's spend sits on one day.
 
-What the preregistered numbers do support: Harbor kept its own participation and premium limits on every planned slice, and spent less in reverted spikes. What they don't support: that Harbor's rules buy several percent cheaper in general. Most of that came from waiting while prices fell.
+**On the 14 pools where Harbor bought in the window:** Harbor cheaper than TWAP in **10 of 14** pools (median -384.8 bps; significantly better 1, significantly worse 0); cheaper than one-shot in **12 of 14** (median -427.7 bps). Harbor spent a median 69% of its budget inside the window.
 
-- October (labelled in-sample; nothing was tuned): Harbor cheaper than TWAP in **17 of 20** pools (median -432.4 bps; significantly better 10, significantly worse 2); cheaper than one-shot in **18 of 20** (median -470.1 bps).
-- November (out-of-sample): Harbor cheaper than TWAP in **12 of 20** pools (median -165.6 bps; significantly better 5, significantly worse 2); cheaper than one-shot in **15 of 20** (median -229.6 bps).
-- Fixed $1k/day: Harbor cheaper than TWAP in **10 of 20** pools (median -145.1 bps; significantly better 3, significantly worse 7); cheaper than one-shot in **11 of 20** (median -158.0 bps).
-- Fixed $10k/day: Harbor cheaper than TWAP in **8 of 20** pools (median 1274.0 bps; significantly better 2, significantly worse 10); cheaper than one-shot in **8 of 20** (median 357.3 bps).
+**But the market fell.** The median pool moved -48.1% over the window and 18 of 20 fell, so spending later wins. Splitting Harbor − TWAP on the tested pools (bps of average price; means add up, medians shown in brackets):
+
+| Step | Mean | Median |
+|---|---|---|
+| Caps and deferral (c0 − TWAP) | -265.9 | -12.3 |
+| Premium rule (c1 − c0) | -100.8 | -169.5 |
+| Guards R3, R6 (c2 − c1) | -4.1 | -1.2 |
+| Total (c2 − TWAP) | -370.8 | -340.5 |
+
+The premium rule spends less when the price is above its 7-day VWAP, so in a falling market it also defers; part of its step is drift too.
+
+**Exploratory, not preregistered: timing within the day.** Harbor's in-window fills compared with a TWAP that spends exactly the same dollars on the same days (so deferral across days and forced completion are taken out): Harbor cheaper in 14 of 14, median -61.6 bps (significantly better 11, significantly worse 0). With the in-window trend removed: cheaper in 14 of 14, median -90.3 bps.
+
+**Exploratory, not preregistered: the whole comparison with each pool's in-window trend removed** (tested pools): Harbor cheaper than TWAP in **4 of 14** pools (median 152.1 bps; significantly better 3, significantly worse 0); cheaper than one-shot in **5 of 14** (median 100.9 bps). Steps (mean): caps and deferral 61.4, premium rule 57.2, guards 4.6. Harbor's in-window fills there averaged -588.8 bps vs the window VWAP and its forced fills 190.3 bps (medians). Removing a fitted trend from a crash leaves a residual at the window end that the one-day forced completion absorbs, so treat this as inconclusive, not as "Harbor loses".
+
+Execution cost against each fill's own arrival price (tested pools, median bps; includes Harbor's own displacement): one-shot 57.1, TWAP 34.5, Harbor 40.9.
+
+**At treasury scale the caps cost money.** At a fixed $10k/day: Harbor cheaper than TWAP in **8 of 20** pools (median 1274.0 bps; significantly better 2, significantly worse 4); cheaper than one-shot in **8 of 20** (median 357.3 bps). The caps push most of that budget past the window, and the one-day forced completion then moves thin pools hard. A live desk would not force it: unspent budget beyond the carry cap stays in the treasury, and `npm run mandate` flags such a budget as not feasible before anyone signs.
+
+- October (labelled in-sample; nothing was tuned): Harbor cheaper than TWAP in **17 of 20** pools (median -432.4 bps; significantly better 6, significantly worse 0); cheaper than one-shot in **18 of 20** (median -470.1 bps).
+- November (out-of-sample): Harbor cheaper than TWAP in **12 of 20** pools (median -165.6 bps; significantly better 1, significantly worse 0); cheaper than one-shot in **15 of 20** (median -229.6 bps).
+- Fixed $1k/day: Harbor cheaper than TWAP in **10 of 20** pools (median -145.1 bps; significantly better 3, significantly worse 1); cheaper than one-shot in **11 of 20** (median -158.0 bps).
+- Fixed $10k/day: Harbor cheaper than TWAP in **8 of 20** pools (median 1274.0 bps; significantly better 2, significantly worse 4); cheaper than one-shot in **8 of 20** (median 357.3 bps).
 
 Average share of spend in reverted spikes: one-shot 3.27%, TWAP 3.21%, Harbor 1.61%.
 Slices above 5% of their slot's realized volume (Harbor's cap is on expected and trailing volume, which it can't see ahead): Harbor 16694, TWAP 77395, one-shot 23342.
@@ -35,25 +50,25 @@ Price columns are the average price paid vs the window VWAP, in bps (lower is be
 | Pool | Band | B_d | One-shot | TWAP | Harbor | Harbor − TWAP | Harbor − one-shot | Spike spend Harbor / TWAP | Cheapest | Why |
 |---|---|---|---|---|---|---|---|---|---|---|
 | crypto / SOL | $50k-250k | $118 | -1358.7 | -1369.1 | -1600.1 | -267.6 [-956.1, 899.8] | -279.3 [-968.7, 886.9] | 0.4% / 0.8% | harbor | lower average price from timing (premium multiplier); difference vs TWAP not significant (CI crosses 0) |
-| BUILD / SOL | $50k-250k | $44 | -743.3 | -743.8 | -2490.8 | -1887.4 [-2262.8, 1290.3] | -1887.8 [-2263.2, 1288.7] | 0.0% / 0.1% | harbor | the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
+| BUILD / SOL | $50k-250k | $44 | -743.3 | -743.8 | -2490.8 | -1887.4 [-2262.8, 1290.3] | -1887.8 [-2263.2, 1288.7] | 0.0% / 0.1% | harbor | 93% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
 | ALPHA / SOL | $50k-250k | $33 | -2680.6 | -2670.8 | -3123.5 | -617.6 [-1313.0, 631.6] | -605.1 [-1302.9, 645.5] | 2.8% / 9.9% | harbor | TWAP spent 9.9% in reverted spikes vs Harbor 2.8%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
-| CODEC / SOL | $50k-250k | $1482 | -2164.8 | -2261.0 | -2743.1 | -622.9 [-1982.7, 1381.1] | -738.0 [-2078.0, 1240.8] | 6.6% / 9.2% | harbor | one-shot paid 107 bps more in modeled impact; TWAP spent 9.2% in reverted spikes vs Harbor 6.6%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
+| CODEC / SOL | $50k-250k | $1482 | -2164.8 | -2261.0 | -2743.1 | -622.9 [-1982.7, 1381.1] | -738.0 [-2078.0, 1240.8] | 6.6% / 9.2% | harbor | one-shot paid 82 bps more in modeled impact; TWAP spent 9.2% in reverted spikes vs Harbor 6.6%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
 | GOLD / SOL | $50k-250k | $69 | -464.7 | -465.8 | -649.6 | -192.8 [-516.7, 6.0] | -194.0 [-519.6, 3.9] | 0.1% / 1.6% | harbor | TWAP spent 1.6% in reverted spikes vs Harbor 0.1%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
-| CRED / USDC | $250k-1M | $231 | 196.1 | 177.9 | -711.6 | -873.9 [-1132.1, 306.0] | -890.2 [-1146.5, 289.4] | 0.0% / 0.6% | harbor | TWAP spent 0.6% in reverted spikes vs Harbor 0.0%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
+| CRED / USDC | $250k-1M | $231 | 196.1 | 177.9 | -711.6 | -873.9 [-1132.1, 306.0] | -890.2 [-1146.5, 289.4] | 0.0% / 0.6% | harbor | 78% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how; TWAP spent 0.6% in reverted spikes vs Harbor 0.0%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
 | jobcoin / SOL | $250k-1M | $27 | -4231.3 | -4219.8 | -2533.0 | 2918.3 [-736.2, 5972.8] | 2943.9 [-717.5, 6009.7] | 0.4% / 2.6% | oneshot | 49% of the budget went to forced completion after the window; the premium rule deferred buying into a rising market; difference vs TWAP not significant (CI crosses 0) |
 | PUMPCADE / SOL | $250k-1M | $820 | -654.6 | -686.7 | -637.5 | 52.8 [-334.0, 429.4] | 18.3 [-363.8, 392.5] | 2.7% / 9.2% | twap | 35% of the budget went to forced completion after the window; the premium rule deferred buying into a rising market; difference vs TWAP not significant (CI crosses 0) |
-| CRUSH / SOL | $250k-1M | $10 | 990.9 | -618.0 | 1932.6 | 2718.5 [2189.3, 3370.9] | 856.8 [439.4, 1372.7] | 0.0% / 0.3% | twap | 100% of the budget went to forced completion after the window |
+| CRUSH / SOL | $250k-1M | $10 | 990.9 | -618.0 | 1932.6 | 2718.5 [n/a, n/a] | 856.8 [n/a, n/a] | 0.0% / 0.3% | twap | not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window |
 | TripleT / SOL | $250k-1M | $2522 | -3616.9 | -3725.6 | -3681.8 | 69.8 [-1037.7, 1160.4] | -101.6 [-1185.3, 979.3] | 7.7% / 7.6% | twap | 9% of the budget went to forced completion after the window; the premium rule deferred buying into a rising market; difference vs TWAP not significant (CI crosses 0) |
-| CATE / SOL | $1M-5M | $24600 | -2978.2 | -3201.1 | -3660.9 | -676.4 [-1909.6, 430.4] | -972.4 [-2154.1, 99.9] | 6.5% / 7.6% | harbor | one-shot paid 289 bps more in modeled impact; TWAP spent 7.6% in reverted spikes vs Harbor 6.5%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
+| CATE / SOL | $1M-5M | $24600 | -2978.2 | -3201.1 | -3660.9 | -676.4 [-1909.6, 430.4] | -972.4 [-2154.1, 99.9] | 6.5% / 7.6% | harbor | one-shot paid 266 bps more in modeled impact; TWAP spent 7.6% in reverted spikes vs Harbor 6.5%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
 | MET / USDC | $1M-5M | $2210 | -1467.2 | -1484.3 | -3344.5 | -2184.5 [-3266.4, 749.2] | -2200.2 [-3281.1, 724.7] | 0.2% / 2.5% | harbor | TWAP spent 2.5% in reverted spikes vs Harbor 0.2%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
-| neet / SOL | $1M-5M | $3558 | -580.8 | -629.9 | -943.5 | -334.7 [-679.6, -95.0] | -385.1 [-729.9, -145.7] | 2.0% / 6.6% | harbor | one-shot paid 52 bps more in modeled impact; TWAP spent 6.6% in reverted spikes vs Harbor 2.0%; the premium rule bought more below VWAP |
+| neet / SOL | $1M-5M | $3558 | -580.8 | -629.9 | -943.5 | -334.7 [-679.6, -95.0] | -385.1 [-729.9, -145.7] | 2.0% / 6.6% | harbor | one-shot paid 49 bps more in modeled impact; TWAP spent 6.6% in reverted spikes vs Harbor 2.0%; the premium rule bought more below VWAP |
 | TROLL / SOL | $1M-5M | $5597 | -487.5 | -542.3 | -526.1 | 17.1 [-263.3, 282.5] | -40.6 [-319.5, 222.6] | 2.5% / 3.8% | twap | deep pool: impact ≈ 0, so pacing adds little; 7% of the budget went to forced completion after the window; the premium rule deferred buying into a rising market; difference vs TWAP not significant (CI crosses 0) |
-| PUMP / USDC | $5M+ | $37720 | -1522.9 | -1554.3 | -1921.6 | -434.9 [-939.7, 2.3] | -470.3 [-973.2, -35.4] | 0.2% / 1.9% | harbor | one-shot paid 33 bps more in modeled impact; TWAP spent 1.9% in reverted spikes vs Harbor 0.2%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
-| DOGEFATHER / SOL (collapsed) | collapsed (<$50k today) | $10 | -445.0 | -433.7 | -3675.8 | -3389.1 [-3741.8, -2990.2] | -3381.3 [-3734.6, -2981.6] | 0.0% / 0.0% | harbor | lower average price from timing (premium multiplier) |
-| GTA6 / SOL (collapsed) | collapsed (<$50k today) | $10 | 10213.0 | 570.2 | 41188.7 | 38427.2 [35527.9, 41848.8] | 15324.6 [14186.6, 16657.2] | 0.0% / 0.1% | twap | 100% of the budget went to forced completion after the window |
-| FISTFLOOR / USDC (collapsed) | collapsed (<$50k today) | $10 | -172.5 | -216.6 | -1765.1 | -1582.8 [-1923.7, -1192.2] | -1620.5 [-1958.3, -1234.2] | 0.0% / 0.0% | harbor | one-shot paid 30 bps more in modeled impact |
-| TODE / SOL (collapsed) | collapsed (<$50k today) | $10 | -1717.3 | -1704.6 | -3838.2 | -2572.0 [-2952.4, -2131.5] | -2560.6 [-2940.7, -2119.9] | 0.0% / 0.0% | harbor | lower average price from timing (premium multiplier) |
-| ONBOARD / SOL (collapsed) | collapsed (<$50k today) | $10 | -98.3 | -87.6 | -2795.5 | -2731.9 [-3198.0, -2170.8] | -2724.0 [-3190.9, -2162.8] | 0.0% / 0.0% | harbor | lower average price from timing (premium multiplier) |
+| PUMP / USDC | $5M+ | $37720 | -1522.9 | -1554.3 | -1921.6 | -434.9 [-939.7, 2.3] | -470.3 [-973.2, -35.4] | 0.2% / 1.9% | harbor | one-shot paid 30 bps more in modeled impact; TWAP spent 1.9% in reverted spikes vs Harbor 0.2%; the premium rule bought more below VWAP; difference vs TWAP not significant (CI crosses 0) |
+| DOGEFATHER / SOL (collapsed) | collapsed (<$50k today) | $10 | -445.0 | -433.7 | -3675.8 | -3389.1 [n/a, n/a] | -3381.3 [n/a, n/a] | 0.0% / 0.0% | harbor | not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window |
+| GTA6 / SOL (collapsed) | collapsed (<$50k today) | $10 | 10213.0 | 570.2 | 41188.7 | 38427.2 [n/a, n/a] | 15324.6 [n/a, n/a] | 0.0% / 0.1% | twap | not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window |
+| FISTFLOOR / USDC (collapsed) | collapsed (<$50k today) | $10 | -172.5 | -216.6 | -1765.1 | -1582.8 [n/a, n/a] | -1620.5 [n/a, n/a] | 0.0% / 0.0% | harbor | not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window |
+| TODE / SOL (collapsed) | collapsed (<$50k today) | $10 | -1717.3 | -1704.6 | -3838.2 | -2572.0 [n/a, n/a] | -2560.6 [n/a, n/a] | 0.0% / 0.0% | harbor | not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window |
+| ONBOARD / SOL (collapsed) | collapsed (<$50k today) | $10 | -98.3 | -87.6 | -2795.5 | -2731.9 [n/a, n/a] | -2724.0 [n/a, n/a] | 0.0% / 0.0% | harbor | not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window |
 
 No pool was dropped.
 
@@ -64,6 +79,9 @@ No pool was dropped.
 - Amendment 4: with the Analyst key, live established pools from megafilter were added, and a drawn pool must have traded on at least 14 of the 28 warm-up days (17 draws skipped, all listed in prereg/universe.json).
 - Skip efficacy compares mid prices (the later fills' fee and impact would have been paid at the skip too); fixed before any run, after review.
 - Price series are extended flat after a pool's last trade so every strategy spends its whole budget; fixed before any run, after review.
+- Survivorship: amendment 4's live pools come from megafilter sorted by today's 24h volume with reserves of at least $50k today, so the live bands are pools that survived the window. The collapsed band is the only counterweight, and its five pools were too thin for Harbor to buy at all.
+- Timing: the plan was committed on 10 Dec 2026, after the window (Oct-Nov 2026) had closed and its market moves were public, but before this repo fetched any window data.
+- After the first run (reported in the git history), an independent review found the headline misleading; these were added without changing any preregistered number: the tested/untested split, CIs marked not estimable when one side spends on too few days, modeled impact including Harbor's own displacement, the additive ablation, the same-dollars matched TWAP, and a detrend limited to the window.
 
 ## Ablation and skip efficacy
 
