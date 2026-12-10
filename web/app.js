@@ -80,15 +80,17 @@ function renderDesk(d) {
   const cap = last?.ctx?.onchain;
   const counts = recs.reduce((a, r) => ((a[r.action] = (a[r.action] ?? 0) + 1), a), {});
   const t = d.treasury;
+  // The cap reading is taken before the decision's own fill; subtract it for what is left now.
+  const left = cap?.remainingUsd != null ? Math.max(0, cap.remainingUsd - (last?.fill?.spentUsd ?? 0)) : null;
   el.innerHTML = `
   <div class="kpis">
-    <div class="kpi"><div class="v">${usd(cap?.remainingUsd)}</div><div class="l">left under the onchain cap today${t ? ` (of ${usd(t.limit?.amount)})` : ""}</div></div>
+    <div class="kpi"><div class="v">${usd(left)}</div><div class="l">left under the onchain cap after the latest decision${t ? ` (of ${usd(t.limit?.amount)})` : ""}</div></div>
     <div class="kpi"><div class="v">${usd(tot.spentUsd)}</div><div class="l">spent since start</div></div>
     <div class="kpi"><div class="v">${(tot.tokensBurned ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</div><div class="l">tokens bought and burned</div></div>
     <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${recs.length} decisions)</div></div>
     <div class="kpi"><div class="v">${(d.roots ?? []).length}</div><div class="l">hourly Merkle roots committed</div></div>
   </div>
-  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to the venue: at most ${usd(cap?.remainingUsd)} more this period, never to itself. Nothing else in the vault is reachable. Squads multisig <span class="mono">${short(t.multisig, 12)}</span>, spending limit <span class="mono">${short(t.spendingLimit, 12)}</span> on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
+  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to the venue: at most ${usd(left)} more this period, never to itself. Nothing else in the vault is reachable. Squads multisig <span class="mono">${short(t.multisig, 12)}</span>, spending limit <span class="mono">${short(t.spendingLimit, 12)}</span> on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
   ${last ? `<h2>Latest decision · ${time(last.t)}</h2>
   <div class="card">
     <div class="row">${pill(last.action)} <b>${esc(last.reason)}</b></div>

@@ -26,3 +26,5 @@ if (v.problems.length) {
   process.exit(1);
 }
 console.log(green("  ✓ every decision, the context carried between them, and every hourly root re-derive"));
+if (v.openHour)
+  console.log(dim(`  (hour ${v.openHour.hour} is still open: its last ${v.openHour.uncovered} decision(s) are re-derived above but not yet under a root, which the desk commits when the hour ends or it stops)`));

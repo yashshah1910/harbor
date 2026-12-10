@@ -159,7 +159,22 @@ async function commitHour() {
   console.log(dim(`  hourly commit ${hourIso}: root ${root.slice(0, 16)}… over ${hourLeaves.leaves.length} decisions ${sig ? explorerTx(chain!, sig) : ""}`));
 }
 
+// Ctrl-C / kill: commit the open hour's root before exiting, so the last decisions are never left outside a root.
+// If a tick is mid-flight, finish it first.
+let busy = false;
+let stopping = false;
+for (const sig of ["SIGINT", "SIGTERM"] as const)
+  process.on(sig, async () => {
+    if (stopping) return;
+    stopping = true;
+    if (busy) return console.log(dim(`${sig}: stopping after this tick`));
+    await commitHour();
+    process.exit(0);
+  });
+
 for (let n = 0; ticks === 0 || n < ticks; n++) {
+  if (stopping) break;
+  busy = true;
   const t = Math.floor(Date.now() / 1000);
   const hour = Math.floor(t / 3600);
   if (hour !== hourLeaves.hour) {
@@ -254,7 +269,8 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
       );
       if (pending && exec === "devnet") process.exit(3);
     }
-  if (ticks !== 0 && n === ticks - 1) break;
+  busy = false;
+  if (stopping || (ticks !== 0 && n === ticks - 1)) break;
   const wait = interval * 1000 + (jitter ? Math.round((Math.random() * 2 - 1) * jitter * 1000) : 0);
   await sleep(Math.max(5000, wait));
 }

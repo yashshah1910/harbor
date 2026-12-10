@@ -19,6 +19,7 @@ export interface VerifyReport {
   spentUsd: number;
   burned: number;
   memos: number;
+  openHour: { hour: string; uncovered: number } | null;
 }
 
 const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
@@ -117,5 +118,13 @@ export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
     spentUsd: recs.reduce((a, r) => a + (r.fill?.spentUsd ?? 0), 0),
     burned: recs.reduce((a, r) => a + (r.fill?.burned ?? 0), 0),
     memos: recs.filter((r) => r.memo).length,
+    // The ledger's last hour may still be open (its root comes when the hour ends or the desk stops).
+    openHour: (() => {
+      if (!recs.length) return null;
+      const h = new Date(recs[recs.length - 1].t * 1000).toISOString().slice(0, 13);
+      const n = recs.filter((r) => new Date(r.t * 1000).toISOString().slice(0, 13) === h).length;
+      const c = roots.filter((x) => x.hour === h).reduce((a, x) => Math.max(a, x.decisions), 0);
+      return c >= n ? null : { hour: h, uncovered: n - c };
+    })(),
   };
 }
