@@ -42,6 +42,8 @@ export interface TickRecord {
   quote: { route: string; outAmount: string; priceImpactPct: number } | null;
   market: { price: number | null; vwap7d: number | null; premium: number | null; reserveUsd: number; volume24h: number; adtv28: number; yEff: number };
   notes: string[];
+  /** The non-market inputs, so `verify` can rebuild the exact DecisionInput from the raw evidence. */
+  ctx: Pick<DecisionInput, "ledger" | "onchain" | "state">;
   /** Filled in by the executor. */
   fill?: FillRecord;
   memo?: { signature: string; cluster: string; text: string };
@@ -129,6 +131,7 @@ export async function runTick(m: Mandate, mem: DeskMemory, t: number, deps: Tick
       yEff: market.yEff,
     },
     notes,
+    ctx: { ledger, onchain, state: mem.state },
   };
 
   const L = liquidityL(raw.pool.x, raw.pool.y);
