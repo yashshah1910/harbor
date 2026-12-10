@@ -40,6 +40,7 @@ export class GeckoClient {
   readonly base: string;
   private headers: Record<string, string>;
   private minGapMs: number;
+  private baseGapMs = 0;
   private nextAt = 0;
   private opts: GeckoOptions;
   calls = 0;
@@ -63,6 +64,12 @@ export class GeckoClient {
       this.minGapMs = 2500; // 30 calls/min public limit (shared per IP), with margin
     }
     this.headers.accept = "application/json";
+    this.baseGapMs = this.minGapMs;
+  }
+
+  /** The current spacing between calls (ms). It widens after a 429 and relaxes back after successes. */
+  get gapMs(): number {
+    return this.minGapMs;
   }
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env, extra: Partial<GeckoOptions> = {}): GeckoClient {
@@ -106,12 +113,18 @@ export class GeckoClient {
       }
       const body = await res.text();
       if (res.status === 429 || res.status >= 500) {
-        if (attempt >= 5) throw new Error(`GET ${path}: HTTP ${res.status} after ${attempt + 1} tries`);
-        this.opts.log?.(`HTTP ${res.status} on ${path}; backing off ${delay}ms`);
-        await sleep(delay);
-        delay = Math.min(delay * 2, 60_000);
+        if (attempt >= 7) throw new Error(`GET ${path}: HTTP ${res.status} after ${attempt + 1} tries`);
+        // A 429 means the shared limit is tighter than our spacing: widen the spacing for every later
+        // call (up to 20 s) instead of only backing off this one, so the client settles at a rate that works.
+        if (res.status === 429) this.minGapMs = Math.min(Math.round(this.minGapMs * 1.5), Math.max(20_000, this.baseGapMs));
+        const retryAfter = Number(res.headers.get("retry-after"));
+        const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : delay;
+        this.opts.log?.(`HTTP ${res.status} on ${path}; retrying in ${Math.round(wait / 1000)}s (spacing now ${(this.minGapMs / 1000).toFixed(1)}s)`);
+        await sleep(wait);
+        delay = Math.min(delay * 2, 30_000);
         continue;
       }
+      this.minGapMs = Math.max(this.baseGapMs, Math.round(this.minGapMs * 0.97));
       if (!res.ok) throw new HttpError(res.status, `GET ${path}: HTTP ${res.status} ${body.slice(0, 300)}`);
       const out: Fetched<T> = {
         data: JSON.parse(body) as T,

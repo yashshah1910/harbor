@@ -6,10 +6,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fetchCandidates, selectUniverse, type Plan, type Selected } from "../backtest/universe.js";
 import { fetchCandleRange, fetchPool } from "../data/market.js";
 import { canonicalJson, sha256Hex } from "../core/hash.js";
-import { dim, gecko, green } from "./common.js";
+import { GeckoClient } from "../data/gecko.js";
+import { dim, green } from "./common.js";
 
 const plan: Plan & Record<string, any> = JSON.parse(readFileSync("prereg/plan.json", "utf8"));
-const g = gecko();
+// Responses are cached on disk (data/backtest/http-cache, gitignored), so an interrupted fetch resumes
+// without repeating calls. The cache holds whole responses with their provenance.
+const g = GeckoClient.fromEnv(process.env, { log: (s) => console.error(dim(s)), cacheDir: "data/backtest/http-cache" });
 const log = (s: string) => console.log(dim(s));
 const UNIVERSE = "prereg/universe.json";
 
