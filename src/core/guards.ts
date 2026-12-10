@@ -193,6 +193,9 @@ export function r5Safety(v: MarketView, baseline: { mintAuthority: string; freez
   const s = v.safety;
   if (!s) return result("R5", "CANT_CHECK", "no token info", {});
   const ev: Evidence = { ...s, baselineMint: baseline.mintAuthority, baselineFreeze: baseline.freezeAuthority };
+  // CoinGecko sometimes returns no authority fields at all: that is unknown, not a change, and must not pause for a year.
+  if (s.mintAuthority === null || s.freezeAuthority === null)
+    return result("R5", "CANT_CHECK", "token info carries no mint/freeze authority", ev);
   const changes: string[] = [];
   if (s.mintAuthority !== baseline.mintAuthority) changes.push(`mint authority is now "${s.mintAuthority}"`);
   if (s.freezeAuthority !== baseline.freezeAuthority) changes.push(`freeze authority is now "${s.freezeAuthority}"`);

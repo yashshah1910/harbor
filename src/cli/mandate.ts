@@ -53,7 +53,8 @@ const m: Mandate = demoMandate({
   dailyBudgetUsd: budget,
   hardCapUsd: Math.round((1 + 0.5) * budget * 1e6) / 1e6,
   // The multisig approves the authorities as they are today; any change later pauses the desk (R5).
-  tokenSafety: { mintAuthority: info.mintAuthority ?? "no", freezeAuthority: info.freezeAuthority ?? "no" },
+  // Unknown authorities are recorded as "unknown" (never assumed "no"), and --write refuses them below.
+  tokenSafety: { mintAuthority: info.mintAuthority ?? "unknown", freezeAuthority: info.freezeAuthority ?? "unknown" },
 });
 const problems = validateMandate(m);
 if (problems.length) {
@@ -79,6 +80,10 @@ console.log(`\n${bold("Squads spending limit to propose")} (config transaction, 
 console.log(`  amount ${usd(m.hardCapUsd)} · period Day · mint USDC · members [executor key] · destinations [venue] · memo harbor:mandate:${mandateHash(m)}`);
 
 if (flag("write")) {
+  if (m.tokenSafety.mintAuthority === "unknown" || m.tokenSafety.freezeAuthority === "unknown") {
+    console.log(red("\nCoinGecko returned no mint/freeze authority for this token, so R5 has no baseline; not writing mandate.json"));
+    process.exit(1);
+  }
   if (existsSync("mandate.json") && !flag("force")) {
     console.log(red("\nmandate.json exists; pass --force to replace it"));
     process.exit(1);

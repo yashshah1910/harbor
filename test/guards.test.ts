@@ -140,6 +140,11 @@ describe("R4 quote gap, R5 safety, R6 slippage", () => {
     expect(r5Safety(calmView({ safety: { mintAuthority: "Abc", freezeAuthority: "no", isHoneypot: "no" } }), base, T).status).toBe("PAUSE");
     expect(r5Safety(calmView({ safety: { mintAuthority: "no", freezeAuthority: "no", isHoneypot: "yes" } }), base, T).status).toBe("PAUSE");
   });
+  it("R5 can't check (rather than pausing) when the authorities are unknown", () => {
+    const base = { mintAuthority: "no", freezeAuthority: "no" };
+    expect(r5Safety(calmView({ safety: { mintAuthority: null, freezeAuthority: "no", isHoneypot: "no" } }), base, T).status).toBe("CANT_CHECK");
+    expect(r5Safety(calmView({ safety: { mintAuthority: "no", freezeAuthority: null, isHoneypot: null } }), base, T).status).toBe("CANT_CHECK");
+  });
   it("R6 asks for model impact + 25 bps, clamped to [10, 100], and skips beyond", () => {
     expect(r6Slippage(1, 8_886_000, 30, g).slippageBps).toBe(26);
     expect(r6Slippage(10_000, 100_000, 30, g).status).toBe("SKIP");
