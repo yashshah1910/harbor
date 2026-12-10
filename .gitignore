@@ -9,3 +9,6 @@ data/cache/
 *.log
 .DS_Store
 data/backtest/
+
+# a mandate you generate for your own token (npm run mandate -- --write)
+mandate.json

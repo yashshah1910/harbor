@@ -15,6 +15,7 @@
     "doctor": "tsx src/cli/doctor.ts",
     "watch": "tsx src/cli/watchlist.ts",
     "calibrate": "tsx src/cli/calibrate.ts",
+    "mandate": "tsx src/cli/mandate.ts",
     "devnet:controls": "tsx src/cli/devnet-controls.ts",
     "desk": "tsx src/cli/desk.ts",
     "backtest:fetch": "tsx src/cli/backtest-fetch.ts",

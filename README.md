@@ -167,6 +167,14 @@ npm test
 npm run doctor
 ```
 
+**Your own token.** `npm run mandate` builds a mandate from live CoinGecko data: the deepest PumpSwap or DAMM v2 pool, the 28-day median volume, the fee and the token authorities. It then checks the budget can be spent within the mandate's own limits, and prints the Squads spending limit to propose. Add `--write` to save it as `mandate.json`; tick, desk and verify then use it.
+
+```bash
+npm run mandate -- --token pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn --budget 5000
+```
+
+At $5,000/day, PUMP/USDC passes: about 96 slices of about $52, each a modeled 30 bps including the fee. At Pump.fun's actual pace (about $440k/day) the check says no: that is 15% of the pool's daily volume, above the 10% day-participation cap.
+
 **One live decision on PUMP/USDC (paper):**
 
 ```bash
@@ -237,7 +245,7 @@ src/data      CoinGecko / GeckoTerminal client and parsers, Jupiter quotes (read
 src/desk      view assembly from raw responses, tick, local store
 src/chain     LiteSVM / devnet chain, Squads treasury, atomic slice, probes, kill switch
 src/backtest  universe selection, replay engine, report
-src/cli       tick, desk, watchlist, calibrate, doctor, devnet-controls, verify, backtest-fetch, backtest-run, web
+src/cli       mandate, tick, desk, watchlist, calibrate, doctor, devnet-controls, verify, backtest-fetch, backtest-run, web
 prereg/       preregistration (committed before data)
 results/      backtest output
 web/          dashboard (static; served by src/cli/web.ts)

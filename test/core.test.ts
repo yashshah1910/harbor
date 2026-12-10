@@ -4,6 +4,7 @@ import { demoMandate, mandateHash, validateMandate } from "../src/core/mandate.j
 import { closeDay, minSlice, premiumMultiplier, rollLedger, sizeSlice } from "../src/core/sizing.js";
 import { adtv, intradayProfile, median, priceAt, twap, vwap, washStats, type Candle, type Trade } from "../src/core/stats.js";
 import { merkleProof, merkleRoot, sha256Hex, verifyMerkleProof, canonicalJson } from "../src/core/hash.js";
+import { feasibility } from "../src/core/feasibility.js";
 
 describe("CPMM impact model", () => {
   it("matches the spec's worked numbers for PUMP/USDC (x = 3.664B, y = $8.886M)", () => {
@@ -235,5 +236,23 @@ describe("small budgets", () => {
     expect(buys[0]).toBeLessThanOrEqual(5);
     expect(l.spent).toBeGreaterThanOrEqual(19); // the last sub-$1 remainder carries into tomorrow
     expect(l.spent).toBeLessThanOrEqual(20 + 1e-9);
+  });
+});
+
+describe("pre-trade feasibility", () => {
+  it("passes the demo mandate on a deep pool and explains the slice", () => {
+    const f = feasibility(demoMandate(), { adtv28: 2_000_000, yEff: 8_886_000 });
+    expect(f.verdict).toBe("ok");
+    expect(f.typicalSlice).toBe(1);
+    expect(f.slicesPerDay).toBe(20);
+  });
+  it("refuses a budget above the day-participation cap and a pool too shallow for one minimum slice", () => {
+    const big = feasibility(demoMandate({ dailyBudgetUsd: 50_000, hardCapUsd: 75_000 }), { adtv28: 200_000, yEff: 1_000_000 });
+    expect(big.verdict).toBe("not-feasible");
+    expect(big.messages[0]).toMatch(/above the 10% day-participation cap/);
+    expect(big.maxDailyByParticipation).toBe(20_000);
+    const shallow = feasibility(demoMandate(), { adtv28: 2_000_000, yEff: 100 }); // 50 bps of $100 depth is $0.50 < $1
+    expect(shallow.verdict).toBe("not-feasible");
+    expect(shallow.messages.join(" ")).toMatch(/too shallow/);
   });
 });
