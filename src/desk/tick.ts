@@ -125,7 +125,7 @@ export async function runTick(m: Mandate, mem: DeskMemory, t: number, deps: Tick
     action: d.action,
     reason: d.reason,
     decision: d,
-    evidenceHash: evidenceHash(input, d),
+    evidenceHash: evidenceHash(input, d, rawHash),
     rawHash,
     quote: quote ? { route: quote.route, outAmount: quote.outAmount.toString(), priceImpactPct: quote.priceImpactPct } : null,
     market: {

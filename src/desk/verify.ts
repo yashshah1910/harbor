@@ -67,7 +67,7 @@ export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
       else if (Math.abs(r.fill.spentUsd - (recorded.sizing?.size ?? 0)) > 1e-6) fail(`fill spent ${r.fill.spentUsd} ≠ decided size ${recorded.sizing?.size}`);
       if (r.fill.spentUsd > r.ctx.onchain.remainingUsd + 1e-6) fail("fill larger than the onchain cap left");
     }
-    if (evidenceHash(input, d) !== r.evidenceHash) fail("evidence hash does not re-derive");
+    if (evidenceHash(input, d, r.rawHash) !== r.evidenceHash) fail("evidence hash does not re-derive");
     if (r.memo && !r.memo.text.includes(r.evidenceHash)) fail("memo does not carry the evidence hash");
     if (recorded.mandateHash !== mandateHash(m)) fail("recorded under a different mandate than the one being verified");
 

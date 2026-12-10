@@ -156,7 +156,10 @@ export function nextState(s: DeskState, d: Decision): DeskState {
 
 export const EMPTY_STATE: DeskState = { cooldowns: [], pausedUntil: null, pauseReason: null };
 
-/** The evidence bundle hashed into the memo: every input and the decision. */
-export function evidenceHash(input: DecisionInput, d: Decision): string {
-  return sha256Hex(canonicalJson({ input, decision: d }));
+/**
+ * The evidence bundle hashed into the memo: every input, the decision, and (live) the sha256 of the raw
+ * CoinGecko responses the inputs were assembled from, so the memo commits to the data itself.
+ */
+export function evidenceHash(input: DecisionInput, d: Decision, rawHash?: string): string {
+  return sha256Hex(canonicalJson(rawHash ? { input, decision: d, rawHash } : { input, decision: d }));
 }
