@@ -21,11 +21,11 @@ function printSummary(res: any) {
   console.log(`Harbor (c2) cheaper than TWAP in ${s.harborAheadOfTwap}/${s.pools} pools (median ${s.medianC2VsTwapBps.toFixed(1)} bps; significant: ${s.significantlyBetterThanTwap} better, ${s.significantlyWorseThanTwap} worse)`);
   console.log(`Harbor (c2) cheaper than one-shot in ${s.harborAheadOfOneshot}/${s.pools} pools (median ${s.medianC2VsOneshotBps.toFixed(1)} bps)`);
   console.log(`Slices over 5% of slot volume: Harbor ${s.slicesOver5pctHarbor}, TWAP ${s.slicesOver5pctTwap}, one-shot ${s.slicesOver5pctOneshot}`);
-  if (dr) {
-    console.log(`But: median pool moved ${(dr.medianWindowReturn * 100).toFixed(1)}% over the window; Harbor's median forced-completion share ${(dr.medianForcedShare.c2 * 100).toFixed(0)}%.`);
-    console.log(`Ablation (median bps): caps/deferral ${dr.capsAndDeferral.toFixed(0)}, premium rule ${dr.premiumRule.toFixed(0)}, guards ${dr.guards.toFixed(0)}.`);
-    const x = res.exploratoryDetrended.summary;
-    console.log(`Exploratory, detrended prices: Harbor cheaper than TWAP in ${x.harborAheadOfTwap}/${x.pools} (median ${x.medianC2VsTwapBps.toFixed(1)} bps).`);
+  if (dr?.testedSummary) {
+    const t = dr.testedSummary;
+    console.log(`${dr.untested.length} pools never tested Harbor (no in-window buy). On the ${t.pools} tested: ahead of TWAP in ${t.harborAheadOfTwap} (median ${t.medianC2VsTwapBps.toFixed(1)} bps).`);
+    console.log(`Median pool moved ${(dr.medianWindowReturn * 100).toFixed(1)}%. Steps (mean bps): caps/deferral ${dr.steps.mean.capsAndDeferral.toFixed(0)}, premium ${dr.steps.mean.premiumRule.toFixed(0)}, guards ${dr.steps.mean.guards.toFixed(0)}.`);
+    console.log(`Exploratory, same dollars same days: Harbor ahead in ${dr.matched.harborAhead}/${dr.matched.pools} (median ${dr.matched.medianBps.toFixed(1)} bps).`);
   }
   console.log(dim(`results: ${OUT} · details: results/RESULTS.md · Data by CoinGecko API`));
 }
@@ -47,7 +47,6 @@ const SPLIT = Date.parse(plan.splitAt) / 1000;
 interface Loaded {
   series: PoolSeries;
   preMedian: number;
-  snapAt: number;
   dropped?: string;
 }
 // Pinned inputs: the depth model needs each pool's reserve snapshot, which changes every block. The first run
@@ -82,8 +81,7 @@ for (const sel of uni.selected) {
   // P_now must be the price at the moment y_now was read (the snapshot), not the last candle of the window.
   const priceNow = Number.isFinite(snap.basePriceUsd) && snap.basePriceUsd > 0 ? snap.basePriceUsd : candles[candles.length - 1].c;
   const preMedian = adtv(candles, 300, W0, 28);
-  const snapAt = typeof snap.fetchedAt === "number" ? snap.fetchedAt : W1;
-  loaded.push({ series: { address: sel.address, name: sel.name, dex: sel.dex, band: sel.band, dead: sel.dead, candles, yNowUsd, priceNow }, preMedian, snapAt });
+  loaded.push({ series: { address: sel.address, name: sel.name, dex: sel.dex, band: sel.band, dead: sel.dead, candles, yNowUsd, priceNow }, preMedian });
 }
 // Turnover model for collapsed pools: k = median(y / ADTV_28d) over the healthy pools, both taken at the
 // window end (depth there from the same constant-L model: y_W1 = y_now · sqrt(P_W1 / P_now)), so the
@@ -129,55 +127,67 @@ for (const t of plan.sensitivity.tauSeconds) sensRow("τ", String(t), runSet({ t
 for (const p of plan.sensitivity.premiumMax) sensRow("π_max", String(p), loaded.map((l) => runPool(l.series, btConfig({ ...m, premiumMax: p }, plan, { dailyBudget: scaled(l) }), seed)));
 console.log(green("sensitivity done"));
 
-// ---- What drives the result (computed from the preregistered runs; nothing new is simulated here) ----
+// ---- What drives the result (from the preregistered runs, plus two labelled exploratory analyses) ----
 const med = (xs: number[]) => median(xs.filter((x) => Number.isFinite(x)));
-const H = headline;
+const mean = (xs: number[]) => {
+  const f = xs.filter((x) => Number.isFinite(x));
+  return f.length ? f.reduce((a, b) => a + b, 0) / f.length : NaN;
+};
 const firstLast = (c: PoolSeries["candles"]) => {
   const inW = c.filter((x) => x.t >= W0 && x.t + 300 <= W1);
   return inW.length ? inW[inW.length - 1].c / inW[0].o - 1 : NaN;
 };
+// A pool where Harbor's caps never let a slice through tested nothing: its whole budget is the forced completion.
+const tested = headline.filter((p) => p.tested);
+const untested = headline.filter((p) => !p.tested);
+const steps = (rs: PoolResult[]) => ({
+  // Ablation steps in bps of average price vs the window VWAP (negative = cheaper). Means add up to the
+  // total; medians are shown too because a few pools dominate the means.
+  mean: { capsAndDeferral: mean(rs.map((p) => p.c0.vsVwapBps - p.twap.vsVwapBps)), premiumRule: mean(rs.map((p) => p.c1.vsVwapBps - p.c0.vsVwapBps)), guards: mean(rs.map((p) => p.c2.vsVwapBps - p.c1.vsVwapBps)), total: mean(rs.map((p) => p.c2.vsVwapBps - p.twap.vsVwapBps)) },
+  median: { capsAndDeferral: med(rs.map((p) => p.c0.vsVwapBps - p.twap.vsVwapBps)), premiumRule: med(rs.map((p) => p.c1.vsVwapBps - p.c0.vsVwapBps)), guards: med(rs.map((p) => p.c2.vsVwapBps - p.c1.vsVwapBps)), total: med(rs.map((p) => p.c2.vsVwapBps - p.twap.vsVwapBps)) },
+});
 const drivers = {
   medianWindowReturn: med(loaded.map((l) => firstLast(l.series.candles))),
   poolsDownOverWindow: loaded.filter((l) => firstLast(l.series.candles) < 0).length,
-  medianForcedShare: { c0: med(H.map((p) => p.c0.forcedUsd / p.c0.usd)), c1: med(H.map((p) => p.c1.forcedUsd / p.c1.usd)), c2: med(H.map((p) => p.c2.forcedUsd / p.c2.usd)) },
-  poolsMostlyForced: H.filter((p) => p.c2.forcedUsd / p.c2.usd > 0.5).length,
-  // Steps of the ablation, median across pools, in bps of average price vs the window VWAP (negative = cheaper).
-  capsAndDeferral: med(H.map((p) => p.c0.vsVwapBps - p.twap.vsVwapBps)),
-  premiumRule: med(H.map((p) => p.c1.vsVwapBps - p.c0.vsVwapBps)),
-  guards: med(H.map((p) => p.c2.vsVwapBps - p.c1.vsVwapBps)),
-  // Execution cost against each fill's own arrival price: free of market drift.
-  medianIsBps: { oneshot: med(H.map((p) => p.oneshot.isMeanBps)), twap: med(H.map((p) => p.twap.isMeanBps)), c2: med(H.map((p) => p.c2.isMeanBps)) },
-  medianCostBps: { oneshot: med(H.map((p) => p.oneshot.costBps)), twap: med(H.map((p) => p.twap.costBps)), c2: med(H.map((p) => p.c2.costBps)) },
+  untested: untested.map((p) => ({ name: p.name, dailyBudget: p.dailyBudget, preWindowMedianDailyVolume: p.preWindowMedianDailyVolume })),
+  testedSummary: summarize(tested),
+  medianInWindowShare: med(tested.map((p) => p.inWindowShare)),
+  steps: steps(tested),
+  // Exploratory: Harbor's in-window fills vs a TWAP spending the same dollars on the same days.
+  matched: {
+    pools: tested.length,
+    harborAhead: tested.filter((p) => p.matched && p.matched.diffBps < 0).length,
+    medianBps: med(tested.map((p) => p.matched?.diffBps ?? NaN)),
+    significantlyBetter: tested.filter((p) => p.matched?.estimable && p.matched.hi < 0).length,
+    significantlyWorse: tested.filter((p) => p.matched?.estimable && p.matched.lo > 0).length,
+  },
+  // Execution cost against each fill's own arrival price (includes Harbor's own displacement): free of drift.
+  medianIsBps: { oneshot: med(tested.map((p) => p.oneshot.isMeanBps)), twap: med(tested.map((p) => p.twap.isMeanBps)), c2: med(tested.map((p) => p.c2.isMeanBps)) },
+  medianCostBps: { oneshot: med(tested.map((p) => p.oneshot.costBps)), twap: med(tested.map((p) => p.twap.costBps)), c2: med(tested.map((p) => p.c2.costBps)) },
 };
 
-// ---- Exploratory, NOT preregistered: the same runs on detrended prices ----
-// Each pool's log-price trend over the window is removed (pivoting at the reserve snapshot, so today's
-// price and depth are unchanged; constant-L depth follows the detrended price). A strategy that wins here
-// does so by timing within the path, not by waiting out a falling market.
+// ---- Exploratory, NOT preregistered: the same runs with each pool's in-window trend removed ----
+// The log-price trend fitted over [W0, W1] is removed inside the window only, pivoting at W0, so the warm-up
+// (and with it the 7-day VWAP at the start) is untouched; after W1 the factor stays at its W1 value.
 function detrended(l: Loaded): Loaded {
   const inW = l.series.candles.filter((x) => x.t >= W0 && x.t < W1 && x.c > 0);
   const n = inW.length;
   const mt = inW.reduce((a, x) => a + x.t, 0) / n;
   const my = inW.reduce((a, x) => a + Math.log(x.c), 0) / n;
   const beta = inW.reduce((a, x) => a + (x.t - mt) * (Math.log(x.c) - my), 0) / inW.reduce((a, x) => a + (x.t - mt) ** 2, 0);
-  const f = (t: number) => Math.exp(-beta * (t - l.snapAt));
+  const f = (t: number) => Math.exp(-beta * (Math.min(Math.max(t, W0), W1) - W0));
   const candles = l.series.candles.map((x) => ({ ...x, o: x.o * f(x.t), h: x.h * f(x.t), l: x.l * f(x.t), c: x.c * f(x.t), v: x.v }));
   return { ...l, series: { ...l.series, candles } };
 }
-const flatSet = loaded.map(detrended);
-const flat = runSet({}, scaled, [W0, W1], flatSet);
-const flatSummary = summarize(flat);
+const flat = runSet({}, scaled, [W0, W1], loaded.map(detrended));
+const flatTested = flat.filter((p) => p.tested);
+const flatSummary = summarize(flatTested);
 const flatDrivers = {
-  capsAndDeferral: med(flat.map((p) => p.c0.vsVwapBps - p.twap.vsVwapBps)),
-  premiumRule: med(flat.map((p) => p.c1.vsVwapBps - p.c0.vsVwapBps)),
-  guards: med(flat.map((p) => p.c2.vsVwapBps - p.c1.vsVwapBps)),
-  // Where the loss comes from: impact paid in-window vs in the forced completion (one day for what was left).
-  medianCostBps: { twap: med(flat.map((p) => p.twap.costBps)), c2: med(flat.map((p) => p.c2.costBps)) },
-  medianForcedShareC2: med(flat.map((p) => p.c2.forcedUsd / p.c2.usd)),
-  medianC2InWindowVsVwapBps: med(flat.map((p) => p.c2.inWindowVsVwapBps ?? NaN)),
-  medianC2ForcedVsVwapBps: med(flat.map((p) => p.c2.forcedVsVwapBps ?? NaN)),
-  poolsAheadWhenUnder10pctForced: flat.filter((p) => p.c2.forcedUsd / p.c2.usd < 0.1 && p.c2.vsVwapBps < p.twap.vsVwapBps).length,
-  poolsUnder10pctForced: flat.filter((p) => p.c2.forcedUsd / p.c2.usd < 0.1).length,
+  steps: steps(flatTested),
+  matchedMedianBps: med(flatTested.map((p) => p.matched?.diffBps ?? NaN)),
+  matchedHarborAhead: flatTested.filter((p) => p.matched && p.matched.diffBps < 0).length,
+  medianC2InWindowVsVwapBps: med(flatTested.map((p) => p.c2.inWindowVsVwapBps ?? NaN)),
+  medianC2ForcedVsVwapBps: med(flatTested.map((p) => p.c2.forcedVsVwapBps ?? NaN)),
 };
 console.log(green("drivers and the exploratory detrended run done"));
 
@@ -205,10 +215,13 @@ const res = {
     "Amendment 4: with the Analyst key, live established pools from megafilter were added, and a drawn pool must have traded on at least 14 of the 28 warm-up days (17 draws skipped, all listed in prereg/universe.json).",
     "Skip efficacy compares mid prices (the later fills' fee and impact would have been paid at the skip too); fixed before any run, after review.",
     "Price series are extended flat after a pool's last trade so every strategy spends its whole budget; fixed before any run, after review.",
+    "Survivorship: amendment 4's live pools come from megafilter sorted by today's 24h volume with reserves of at least $50k today, so the live bands are pools that survived the window. The collapsed band is the only counterweight, and its five pools were too thin for Harbor to buy at all.",
+    "Timing: the plan was committed on 10 Dec 2026, after the window (Oct-Nov 2026) had closed and its market moves were public, but before this repo fetched any window data.",
+    "After the first run (reported in the git history), an independent review found the headline misleading; these were added without changing any preregistered number: the tested/untested split, CIs marked not estimable when one side spends on too few days, modeled impact including Harbor's own displacement, the additive ablation, the same-dollars matched TWAP, and a detrend limited to the window.",
   ],
   headline: { summary: summarize(headline), pools: headline },
   drivers,
-  exploratoryDetrended: { note: "not preregistered: each pool's log-price trend over the window removed", summary: flatSummary, drivers: flatDrivers },
+  exploratoryDetrended: { note: "not preregistered: each pool's in-window log-price trend removed (warm-up untouched); tested pools only", summary: flatSummary, drivers: flatDrivers },
   october: { summary: summarize(october), pools: october },
   november: { summary: summarize(november), pools: november },
   fixedBudgets: fixed,
@@ -252,15 +265,30 @@ Data by CoinGecko API (onchain pool OHLCV, reserves).
 
 ${sum(r.headline.summary)}
 
-### Read this before the headline: most of the gap is a falling market
+### Read this before the headline
 
-- The median pool moved ${f(r.drivers.medianWindowReturn * 100)}% over the window, and ${r.drivers.poolsDownOverWindow} of ${r.headline.summary.pools} pools fell. Any strategy that spends later wins in a falling market.
-- Harbor's caps make it spend later. The median share of the budget left to forced completion after the window: c0 (sizing only) ${f(r.drivers.medianForcedShare.c0 * 100)}%, c1 ${f(r.drivers.medianForcedShare.c1 * 100)}%, Harbor (c2) ${f(r.drivers.medianForcedShare.c2 * 100)}%. In ${r.drivers.poolsMostlyForced} pools Harbor spent most of its budget in forced completion, because the participation and impact caps kept nearly every slice under the minimum.
-- Splitting Harbor − TWAP into the ablation steps (median across pools, bps): caps and deferral (c0 − TWAP) ${f(r.drivers.capsAndDeferral)}, premium rule (c1 − c0) ${f(r.drivers.premiumRule)}, guards (c2 − c1) ${f(r.drivers.guards)}.
-- Execution cost against each fill's own arrival price, which drift doesn't touch (median, bps): one-shot ${f(r.drivers.medianIsBps.oneshot)}, TWAP ${f(r.drivers.medianIsBps.twap)}, Harbor ${f(r.drivers.medianIsBps.c2)}. Modeled impact + fee + fixed cost (median, bps): one-shot ${f(r.drivers.medianCostBps.oneshot)}, TWAP ${f(r.drivers.medianCostBps.twap)}, Harbor ${f(r.drivers.medianCostBps.c2)}.
-- **Exploratory, not preregistered:** with each pool's price trend removed, ${sum(r.exploratoryDetrended.summary)} Ablation steps there: caps and deferral ${f(r.exploratoryDetrended.drivers.capsAndDeferral)}, premium rule ${f(r.exploratoryDetrended.drivers.premiumRule)}, guards ${f(r.exploratoryDetrended.drivers.guards)}. The caps left a median ${f(r.exploratoryDetrended.drivers.medianForcedShareC2 * 100)}% of the budget to the preregistered forced completion, one day after the window. Modeled costs are close (Harbor ${f(r.exploratoryDetrended.drivers.medianCostBps.c2)} bps median, TWAP ${f(r.exploratoryDetrended.drivers.medianCostBps.twap)}), so the gap is price, not impact: Harbor's in-window fills averaged ${f(r.exploratoryDetrended.drivers.medianC2InWindowVsVwapBps)} bps vs the window VWAP and its forced fills ${f(r.exploratoryDetrended.drivers.medianC2ForcedVsVwapBps)} bps (medians).${r.exploratoryDetrended.drivers.poolsUnder10pctForced ? ` In the ${r.exploratoryDetrended.drivers.poolsUnder10pctForced} pools where Harbor finished at least 90% of its budget inside the window, it was cheaper than TWAP in ${r.exploratoryDetrended.drivers.poolsAheadWhenUnder10pctForced}.` : ""} The in-window figure is selected by the premium rule (it buys only below π_max over the 7-day VWAP), so it is not a strategy return on its own. A live desk does not force completion: unspent budget beyond the carry cap stays in the treasury.
+**Six of the 20 pools never tested Harbor.** ${r.drivers.untested.map((u: any) => u.name).join(", ")} had a pre-window median daily volume of at most $${f(Math.max(...r.drivers.untested.map((u: any) => u.preWindowMedianDailyVolume)), 0)}. Their budget sat at the $10 floor, Harbor's caps never let a slice through, and 100% of it was bought in the day after the window. Their rows are kept (as preregistered) but they say nothing about Harbor's rules. Their CIs are marked "not estimable" when Harbor's spend sits on one day.
 
-What the preregistered numbers do support: Harbor kept its own participation and premium limits on every planned slice, and spent less in reverted spikes. What they don't support: that Harbor's rules buy several percent cheaper in general. Most of that came from waiting while prices fell.
+**On the ${r.drivers.testedSummary.pools} pools where Harbor bought in the window:** ${sum(r.drivers.testedSummary)} Harbor spent a median ${f(r.drivers.medianInWindowShare * 100, 0)}% of its budget inside the window.
+
+**But the market fell.** The median pool moved ${f(r.drivers.medianWindowReturn * 100)}% over the window and ${r.drivers.poolsDownOverWindow} of ${r.headline.summary.pools} fell, so spending later wins. Splitting Harbor − TWAP on the tested pools (bps of average price; means add up, medians shown in brackets):
+
+| Step | Mean | Median |
+|---|---|---|
+| Caps and deferral (c0 − TWAP) | ${f(r.drivers.steps.mean.capsAndDeferral)} | ${f(r.drivers.steps.median.capsAndDeferral)} |
+| Premium rule (c1 − c0) | ${f(r.drivers.steps.mean.premiumRule)} | ${f(r.drivers.steps.median.premiumRule)} |
+| Guards R3, R6 (c2 − c1) | ${f(r.drivers.steps.mean.guards)} | ${f(r.drivers.steps.median.guards)} |
+| Total (c2 − TWAP) | ${f(r.drivers.steps.mean.total)} | ${f(r.drivers.steps.median.total)} |
+
+The premium rule spends less when the price is above its 7-day VWAP, so in a falling market it also defers; part of its step is drift too.
+
+**Exploratory, not preregistered: timing within the day.** Harbor's in-window fills compared with a TWAP that spends exactly the same dollars on the same days (so deferral across days and forced completion are taken out): Harbor cheaper in ${r.drivers.matched.harborAhead} of ${r.drivers.matched.pools}, median ${f(r.drivers.matched.medianBps)} bps (significantly better ${r.drivers.matched.significantlyBetter}, significantly worse ${r.drivers.matched.significantlyWorse}). With the in-window trend removed: cheaper in ${r.exploratoryDetrended.drivers.matchedHarborAhead} of ${r.drivers.matched.pools}, median ${f(r.exploratoryDetrended.drivers.matchedMedianBps)} bps.
+
+**Exploratory, not preregistered: the whole comparison with each pool's in-window trend removed** (tested pools): ${sum(r.exploratoryDetrended.summary)} Steps (mean): caps and deferral ${f(r.exploratoryDetrended.drivers.steps.mean.capsAndDeferral)}, premium rule ${f(r.exploratoryDetrended.drivers.steps.mean.premiumRule)}, guards ${f(r.exploratoryDetrended.drivers.steps.mean.guards)}. Harbor's in-window fills there averaged ${f(r.exploratoryDetrended.drivers.medianC2InWindowVsVwapBps)} bps vs the window VWAP and its forced fills ${f(r.exploratoryDetrended.drivers.medianC2ForcedVsVwapBps)} bps (medians). Removing a fitted trend from a crash leaves a residual at the window end that the one-day forced completion absorbs, so treat this as inconclusive, not as "Harbor loses".
+
+Execution cost against each fill's own arrival price (tested pools, median bps; includes Harbor's own displacement): one-shot ${f(r.drivers.medianIsBps.oneshot)}, TWAP ${f(r.drivers.medianIsBps.twap)}, Harbor ${f(r.drivers.medianIsBps.c2)}.
+
+**At treasury scale the caps cost money.** At a fixed $10k/day: ${sum(r.fixedBudgets["$10000/day"])} The caps push most of that budget past the window, and the one-day forced completion then moves thin pools hard. A live desk would not force it: unspent budget beyond the carry cap stays in the treasury, and \`npm run mandate\` flags such a budget as not feasible before anyone signs.
 
 - October (labelled in-sample; nothing was tuned): ${sum(r.october.summary)}
 - November (out-of-sample): ${sum(r.november.summary)}

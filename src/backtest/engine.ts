@@ -212,7 +212,8 @@ function execute(pool: PoolSeries, s: Series, cfg: BtConfig, st: ExecState, t: n
     mid: mid0,
     arrival,
     fill: usd / ((tokens * (usd - fixed)) / usd),
-    impactBps: (qn / y) * 1e4,
+    // Premium over the undisturbed mid before fees: the CPMM curve plus our own earlier slices' displacement.
+    impactBps: ((mid * (1 + qn / y)) / mid0 - 1) * 1e4,
     feeUsd: usd * f,
     fixedUsd: fixed,
     slotVolume: slotVol,
@@ -466,7 +467,15 @@ export function rng(seed: number) {
  * Day-block bootstrap of the price difference between two strategies:
  * diff = (avgPrice_A / avgPrice_B - 1) in bps, negative = A paid less. Returns the point estimate and a 95% CI.
  */
-export function bootstrapDiff(a: RunResult, b: RunResult, seed: number, n = 1000): { diffBps: number; lo: number; hi: number } {
+export interface Diff {
+  diffBps: number;
+  lo: number;
+  hi: number;
+  /** False when over 5% of resamples had no spend from one side (e.g. all of it on one forced day): no CI then. */
+  estimable: boolean;
+}
+
+export function bootstrapDiff(a: RunResult, b: RunResult, seed: number, n = 1000): Diff {
   const da = perDay(a);
   const db = perDay(b);
   const days = [...new Set([...da.keys(), ...db.keys()])].sort((x, y) => x - y);
@@ -490,7 +499,36 @@ export function bootstrapDiff(a: RunResult, b: RunResult, seed: number, n = 1000
     const v = (price(da, ds) / price(db, ds) - 1) * 1e4;
     if (Number.isFinite(v)) out.push(v);
   }
-  return { diffBps: point, lo: pctile(out, 0.025), hi: pctile(out, 0.975) };
+  const estimable = out.length >= 0.95 * n;
+  return { diffBps: point, lo: estimable ? pctile(out, 0.025) : NaN, hi: estimable ? pctile(out, 0.975) : NaN, estimable };
+}
+
+/**
+ * Exploratory benchmark: a TWAP that spends exactly Harbor's in-window dollars of each day, evenly over that
+ * day's slots. Comparing Harbor's in-window fills with it isolates timing inside the day (premium rule and
+ * guards) from deferral across days and from forced completion.
+ */
+export function matchedTwap(pool: PoolSeries, cfg: BtConfig, harbor: RunResult): RunResult {
+  const s = new Series(pool.candles, cfg.candleSec, cfg.windowEnd + 2 * DAY);
+  const st: ExecState = { displacement: [], firstBuy: true, adtvAt: adtvByDay(s) };
+  const perDayUsd = new Map<number, number>();
+  for (const f of harbor.fills) if (!f.forced) perDayUsd.set(Math.floor(f.t / DAY), (perDayUsd.get(Math.floor(f.t / DAY)) ?? 0) + f.usd);
+  const fills: Fill[] = [];
+  let dropped = 0;
+  const nSlots = DAY / SLOT;
+  for (const [day, usd] of [...perDayUsd.entries()].sort((a, b) => a[0] - b[0]))
+    for (let k = 0; k < nSlots; k++) {
+      const f = execute(pool, s, cfg, st, day * DAY + k * SLOT, usd / nSlots, false);
+      if (f) fills.push(f);
+      else dropped += usd / nSlots;
+    }
+  markSpikes(s, fills);
+  return { strategy: "twap", fills, skips: [], forcedUsd: 0, forfeitedUsd: 0, droppedUsd: dropped };
+}
+
+/** Harbor's run restricted to its in-window fills. */
+export function inWindowOnly(r: RunResult): RunResult {
+  return { ...r, fills: r.fills.filter((f) => !f.forced), forcedUsd: 0 };
 }
 
 /** Skip efficacy: did each refusal save money vs where the deferred dollars were eventually spent? */

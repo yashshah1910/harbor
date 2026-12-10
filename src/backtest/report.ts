@@ -2,7 +2,7 @@
 import type { Mandate } from "../core/mandate.js";
 import type { RuleId } from "../core/guards.js";
 import { median } from "../core/stats.js";
-import { bootstrapDiff, metrics, runStrategy, skipEfficacy, windowVwap, type BtConfig, type Metrics, type PoolSeries, type RunResult } from "./engine.js";
+import { bootstrapDiff, inWindowOnly, matchedTwap, metrics, runStrategy, skipEfficacy, windowVwap, type BtConfig, type Diff, type Metrics, type PoolSeries, type RunResult } from "./engine.js";
 
 export interface PoolResult {
   address: string;
@@ -19,8 +19,13 @@ export interface PoolResult {
   c0: Metrics;
   c1: Metrics;
   c2: Metrics;
-  c2VsTwap: { diffBps: number; lo: number; hi: number };
-  c2VsOneshot: { diffBps: number; lo: number; hi: number };
+  c2VsTwap: Diff;
+  c2VsOneshot: Diff;
+  /** Share of Harbor's budget spent inside the window. A pool where Harbor bought nothing there did not test its rules. */
+  inWindowShare: number;
+  tested: boolean;
+  /** Exploratory: Harbor's in-window fills vs a TWAP spending the same dollars each day (timing within the day only). */
+  matched: Diff | null;
   skipEfficacy: ReturnType<typeof skipEfficacy>;
   skipsByRule: Record<string, number>;
   winner: "harbor" | "twap" | "oneshot";
@@ -44,6 +49,12 @@ export function reasonFor(r: Omit<PoolResult, "winner" | "reason">): { winner: P
   const ciCrossesZero = r.c2VsTwap.lo <= 0 && r.c2VsTwap.hi >= 0;
   const forcedShare = r.c2.forcedUsd / r.c2.usd;
   const parts: string[] = [];
+  if (!r.tested) {
+    // Nothing Harbor decided was ever filled: its whole budget is the forced completion after the window.
+    parts.push("not a test of Harbor's rules: its caps never let a slice through, so 100% of the budget was bought in the day after the window");
+    return { winner, reason: parts.join("; ") };
+  }
+  if (forcedShare > 0.5) parts.push(`${(forcedShare * 100).toFixed(0)}% of Harbor's budget was bought after the window (forced completion), so the price gap is mostly when, not how`);
   if (winner === "harbor") {
     if (r.oneshot.costBps - r.c2.costBps > 25) parts.push(`one-shot paid ${(r.oneshot.costBps - r.c2.costBps).toFixed(0)} bps more in modeled impact`);
     if (r.twap.spikeShare - r.c2.spikeShare > 0.005) parts.push(`TWAP spent ${(r.twap.spikeShare * 100).toFixed(1)}% in reverted spikes vs Harbor ${(r.c2.spikeShare * 100).toFixed(1)}%`);
@@ -52,11 +63,12 @@ export function reasonFor(r: Omit<PoolResult, "winner" | "reason">): { winner: P
   } else {
     if (r.c2.costBps < 40 && Math.abs(d) < 30) parts.push("deep pool: impact ≈ 0, so pacing adds little");
     if (r.skipEfficacy.usdWeightedBps < 0) parts.push(`Harbor's skipped dollars were spent later at a higher market price (${r.skipEfficacy.usdWeightedBps.toFixed(0)} bps $-weighted)`);
-    if (forcedShare > 0.05) parts.push(`${(forcedShare * 100).toFixed(0)}% of the budget went to forced completion after the window`);
+    if (forcedShare > 0.05 && forcedShare <= 0.5) parts.push(`${(forcedShare * 100).toFixed(0)}% of the budget went to forced completion after the window`);
     if (r.c1.avgPrice > r.c0.avgPrice) parts.push("the premium rule deferred buying into a rising market");
     if (!parts.length) parts.push("price drifted up while Harbor waited");
   }
-  if (ciCrossesZero) parts.push("difference vs TWAP not significant (CI crosses 0)");
+  if (!r.c2VsTwap.estimable) parts.push("no confidence interval (Harbor's spend sits on too few days)");
+  else if (ciCrossesZero) parts.push("difference vs TWAP not significant (CI crosses 0)");
   return { winner, reason: parts.join("; ") };
 }
 
@@ -71,6 +83,10 @@ export function runPool(pool: PoolSeries, cfg: BtConfig, seed: number): PoolResu
   for (const r of [os.pooled, tw, c0, c1, c2])
     if (r.droppedUsd > 0.01) throw new Error(`${pool.name}: ${r.strategy} could not price ${r.droppedUsd.toFixed(2)} USD of slices`);
   const hourPrices = os.perHour.map((r) => metrics(r, v).vsVwapBps);
+  const inWindowUsd = c2.fills.filter((f) => !f.forced).reduce((a, f) => a + f.usd, 0);
+  const inWindowShare = inWindowUsd / c2.fills.reduce((a, f) => a + f.usd, 0);
+  const tested = inWindowUsd > 0;
+  const matched = tested ? bootstrapDiff(inWindowOnly(c2), matchedTwap(pool, cfg, c2), seed) : null;
   const skipsByRule: Record<string, number> = {};
   for (const s of c2.skips) for (const r of s.rules) skipsByRule[r] = (skipsByRule[r] ?? 0) + 1;
   const base = {
@@ -90,6 +106,9 @@ export function runPool(pool: PoolSeries, cfg: BtConfig, seed: number): PoolResu
     c2: metrics(c2, v),
     c2VsTwap: bootstrapDiff(c2, tw, seed),
     c2VsOneshot: bootstrapDiff(c2, os.pooled, seed),
+    inWindowShare,
+    tested,
+    matched,
     skipEfficacy: skipEfficacy(c2),
     skipsByRule,
   };
@@ -104,6 +123,7 @@ export interface Summary {
   medianC2VsOneshotBps: number;
   significantlyBetterThanTwap: number;
   significantlyWorseThanTwap: number;
+  notEstimable: number;
   maxParticipationHarbor: number;
   slicesOver5pctHarbor: number;
   slicesOver5pctTwap: number;
@@ -118,8 +138,9 @@ export function summarize(rs: PoolResult[]): Summary {
     harborAheadOfOneshot: rs.filter((r) => r.c2VsOneshot.diffBps < 0).length,
     medianC2VsTwapBps: median(rs.map((r) => r.c2VsTwap.diffBps)),
     medianC2VsOneshotBps: median(rs.map((r) => r.c2VsOneshot.diffBps)),
-    significantlyBetterThanTwap: rs.filter((r) => r.c2VsTwap.hi < 0).length,
-    significantlyWorseThanTwap: rs.filter((r) => r.c2VsTwap.lo > 0).length,
+    significantlyBetterThanTwap: rs.filter((r) => r.c2VsTwap.estimable && r.c2VsTwap.hi < 0).length,
+    significantlyWorseThanTwap: rs.filter((r) => r.c2VsTwap.estimable && r.c2VsTwap.lo > 0).length,
+    notEstimable: rs.filter((r) => !r.c2VsTwap.estimable).length,
     maxParticipationHarbor: Math.max(...rs.map((r) => r.c2.maxParticipation)),
     slicesOver5pctHarbor: rs.reduce((a, r) => a + r.c2.slicesOver5pct, 0),
     slicesOver5pctTwap: rs.reduce((a, r) => a + r.twap.slicesOver5pct, 0),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bootstrapDiff, metrics, runStrategy, skipEfficacy, windowVwap, Series, candleView, depthAt, type BtConfig, type PoolSeries } from "../src/backtest/engine.js";
+import { bootstrapDiff, matchedTwap, metrics, runStrategy, skipEfficacy, windowVwap, Series, candleView, depthAt, type BtConfig, type PoolSeries } from "../src/backtest/engine.js";
 import { demoMandate } from "../src/core/mandate.js";
 import { rng } from "../src/backtest/engine.js";
 import type { Candle } from "../src/core/stats.js";
@@ -44,6 +44,28 @@ describe("backtest engine", () => {
       expect(r.droppedUsd).toBe(0);
       expect(r.fills.reduce((a, f) => a + f.usd, 0)).toBeCloseTo(5000, 4);
     }
+  });
+  it("the matched TWAP spends exactly Harbor's in-window dollars on the same days", () => {
+    const c2 = runStrategy(thin, cfg(), "c2");
+    const mt = matchedTwap(thin, cfg(), c2);
+    const day = (t: number) => Math.floor(t / DAY);
+    const byDay = (fs: { t: number; usd: number; forced: boolean }[]) => {
+      const m = new Map<number, number>();
+      for (const f of fs) if (!f.forced) m.set(day(f.t), (m.get(day(f.t)) ?? 0) + f.usd);
+      return m;
+    };
+    const a = byDay(c2.fills);
+    const b = byDay(mt.fills);
+    expect([...b.keys()].sort()).toEqual([...a.keys()].sort());
+    for (const [d, u] of a) expect(b.get(d)).toBeCloseTo(u, 6);
+  });
+  it("a comparison where one side spends on a single day has no confidence interval", () => {
+    const tw = runStrategy(thin, cfg(), "twap");
+    const oneDay = { ...tw, fills: tw.fills.filter((f) => f.t < W0 + DAY) };
+    const d = bootstrapDiff(oneDay, tw, 1);
+    expect(d.estimable).toBe(false);
+    expect(Number.isNaN(d.lo)).toBe(true);
+    expect(bootstrapDiff(tw, runStrategy(thin, cfg(), "c0"), 1).estimable).toBe(true);
   });
   it("in a thin pool one-shot pays far more impact than TWAP; Harbor's slices stay within 5% of slot volume", () => {
     const v = windowVwap(thin, cfg());
