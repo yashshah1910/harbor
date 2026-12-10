@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Harbor · buyback desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><circle cx="16" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 12v14M9 19h14M6 21c1.5 4 5.5 6.5 10 6.5S24.5 25 26 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <div>
+      <h1>Harbor</h1>
+      <p class="sub">A buyback desk that buys by rules you can check, under a cap it can't exceed.</p>
+    </div>
+  </div>
+  <div class="meta" id="meta"></div>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="desk" aria-selected="true">Desk</button>
+  <button role="tab" data-tab="ledger">Ledger</button>
+  <button role="tab" data-tab="controls">Onchain controls</button>
+  <button role="tab" data-tab="backtest">Backtest</button>
+  <button role="tab" data-tab="method">Method</button>
+</nav>
+<main>
+  <section id="desk" class="tab active"></section>
+  <section id="ledger" class="tab"></section>
+  <section id="controls" class="tab"></section>
+  <section id="backtest" class="tab"></section>
+  <section id="method" class="tab"></section>
+</main>
+<footer>
+  <span>Market data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a> · onchain data via <a href="https://www.geckoterminal.com" rel="noopener">GeckoTerminal</a></span>
+  <span>Demo mandate on mock USDC. Not affiliated with Pump.fun. No price-support claims.</span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+// Harbor dashboard: renders /api/state (or the static snapshot) into five tabs. No framework.
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const usd = (x, d = 2) => (x === null || x === undefined || !isFinite(x) ? "n/a" : Math.abs(x) >= 1e6 ? `$${(x / 1e6).toFixed(2)}M` : Math.abs(x) >= 1e4 ? `$${(x / 1e3).toFixed(1)}k` : `$${Number(x).toFixed(d)}`);
+const bps = (x, d = 1) => (x === null || x === undefined || !isFinite(x) ? "n/a" : `${x > 0 ? "+" : ""}${x.toFixed(d)}`);
+const pct = (x, d = 1) => (x === null || x === undefined || !isFinite(x) ? "n/a" : `${(x * 100).toFixed(d)}%`);
+const time = (t) => new Date(t * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z";
+const short = (h, n = 10) => (h ? `${h.slice(0, n)}…` : "");
+const pill = (s) => `<span class="pill ${esc(s)}">${esc(s === "CANT_CHECK" ? "CAN'T CHECK" : s === "NOT_RUN" ? "NOT RUN" : s)}</span>`;
+const txLink = (memo) => {
+  if (!memo) return "";
+  if (memo.cluster === "devnet") return `<a class="mono" href="https://explorer.solana.com/tx/${esc(memo.signature)}?cluster=devnet" target="_blank" rel="noopener">${short(memo.signature, 12)}</a>`;
+  return `<span class="mono" title="LiteSVM (real Squads v4 bytecode), local">${short(memo.signature, 12)} · local</span>`;
+};
+
+let S = null;
+
+async function load() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    if (!r.ok) throw new Error();
+    S = await r.json();
+  } catch {
+    // Static hosting: read the committed snapshot files directly.
+    const get = async (p) => { try { const r = await fetch(p); return r.ok ? r.json() : null; } catch { return null; } };
+    const snap = await get("data/snapshot.json");
+    S = { mandate: null, desks: snap?.desks ?? [], source: snap ? `snapshot ${snap.generatedAt}` : "none", controls: await get("data/controls-local.json"), backtest: await get("data/backtest.json") };
+  }
+  render();
+}
+
+function mainDesk() {
+  if (!S.desks?.length) return null;
+  return S.desks.find((d) => d.name === "devnet") ?? S.desks.find((d) => d.name === "local") ?? S.desks[0];
+}
+
+function render() {
+  const d = mainDesk();
+  $("#meta").innerHTML = `${S.mandateHash ? `mandate <b>${short(S.mandateHash, 8)}</b> · ` : ""}source <b>${esc(S.source)}</b>${d ? ` · desk <b>${esc(d.name)}</b>` : ""}`;
+  renderDesk(d);
+  renderLedger(d);
+  renderControls();
+  renderBacktest();
+  renderMethod();
+}
+
+function sizingChain(sz) {
+  if (!sz) return "";
+  const entries = Object.entries(sz.terms);
+  const finite = entries.map(([, v]) => v).filter((v) => isFinite(v) && v > 0);
+  const max = Math.log10(Math.max(...finite, 1) * 10);
+  const label = { schedule: "schedule", participation: "participation ρ", participation_day: "day participation", impact: "impact cap", catchup: "catch-up cap", budget_day: "budget left today", onchain_cap: "onchain cap left" };
+  const bars = entries
+    .map(([k, v]) => {
+      const w = v > 0 && isFinite(v) ? Math.max(1, (Math.log10(v * 10 + 1) / max) * 100) : 0;
+      return `<div class="term ${k === sz.binding ? "bind" : ""}"><span>${label[k] ?? k}</span><div><div class="bar" style="width:${w.toFixed(1)}%"></div></div><span class="n">${usd(v)}</span></div>`;
+    })
+    .join("");
+  const s = sz.schedule;
+  return `<div class="chain">${bars}</div>
+  <p class="note">Slice = the smallest term (<b>${esc(sz.binding)}</b>, log scale). Schedule = base ${usd(s.base)} × m(π) ${s.multiplier.toFixed(2)} + backlog ${usd(s.backlog)} / ${s.slotsLeft} slots left.
+  ${sz.belowMin ? `Below the ${usd(sz.minSlice)} minimum, so it waits and the amount rolls into the backlog.` : `Slice: <b>${usd(sz.size)}</b>.`}</p>`;
+}
+
+function rulesGrid(rules) {
+  return `<div class="rules">${rules.map((r) => `<span class="id">${esc(r.rule)}</span>${pill(r.status)}<span><b>${esc(r.name)}</b> <span class="reason">${esc(r.reason)}</span></span>`).join("")}</div>`;
+}
+
+function renderDesk(d) {
+  const el = $("#desk");
+  if (!d) {
+    el.innerHTML = `<div class="empty">No desk has run yet. Start one with <code>npm run desk -- --exec local</code>, then reload.</div>`;
+    return;
+  }
+  const recs = d.records;
+  const last = recs[recs.length - 1];
+  const mem = d.memory ?? {};
+  const tot = mem.totals ?? {};
+  const cap = last?.ctx?.onchain;
+  const counts = recs.reduce((a, r) => ((a[r.action] = (a[r.action] ?? 0) + 1), a), {});
+  const t = d.treasury;
+  el.innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><div class="v">${usd(cap?.remainingUsd)}</div><div class="l">left under the onchain cap today${t ? ` (of ${usd(t.limit?.amount)})` : ""}</div></div>
+    <div class="kpi"><div class="v">${usd(tot.spentUsd)}</div><div class="l">spent since start</div></div>
+    <div class="kpi"><div class="v">${(tot.tokensBurned ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</div><div class="l">tokens bought and burned</div></div>
+    <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${recs.length} decisions)</div></div>
+    <div class="kpi"><div class="v">${(d.roots ?? []).length}</div><div class="l">hourly Merkle roots committed</div></div>
+  </div>
+  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can move at most ${usd(cap?.remainingUsd)} more today, only to the executor itself. Nothing else in the vault is reachable. Squads multisig <span class="mono">${short(t.multisig, 12)}</span>, spending limit <span class="mono">${short(t.spendingLimit, 12)}</span> on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM, real Squads v4 bytecode)" : ""}.</span></div></div>` : ""}
+  ${last ? `<h2>Latest decision · ${time(last.t)}</h2>
+  <div class="card">
+    <div class="row">${pill(last.action)} <b>${esc(last.reason)}</b></div>
+    <div class="row muted mono" style="margin-top:6px">price ${last.market.price?.toPrecision(5) ?? "n/a"} · 7d VWAP ${last.market.vwap7d?.toPrecision(5) ?? "n/a"} · premium ${pct(last.market.premium, 2)} · reserve ${usd(last.market.reserveUsd)} · ADTV28 ${usd(last.market.adtv28)}</div>
+    ${rulesGrid(last.decision.rules)}
+    ${sizingChain(last.decision.sizing)}
+    ${last.fill ? `<p><b>Filled</b> ${usd(last.fill.spentUsd)} → ${last.fill.tokensOut.toFixed(2)} tokens, burned, at ${last.fill.fillPrice.toPrecision(5)} (IS ${bps(last.fill.isBps)} bps vs arrival) ${txLink(last.memo)}</p>` : last.memo ? `<p class="note">Refusal recorded onchain: ${txLink(last.memo)}</p>` : ""}
+    <p class="note mono">evidence ${esc(last.evidenceHash)}</p>
+  </div>` : ""}`;
+}
+
+function renderLedger(d) {
+  const el = $("#ledger");
+  if (!d) {
+    el.innerHTML = `<div class="empty">No decisions yet.</div>`;
+    return;
+  }
+  const rows = [...d.records].reverse();
+  el.innerHTML = `<p class="note">Every decision, newest first: buys, refusals and waits. Each carries the hash of its full evidence (raw CoinGecko responses + inputs), memo'd onchain and rolled into an hourly Merkle root. <code>npm run verify</code> re-derives each one. Click a row for the rule evidence.</p>
+  <div class="table-wrap"><table>
+  <thead><tr><th>Time (UTC)</th><th>Action</th><th class="num">Slice</th><th>Binding</th><th>Reason</th><th class="num">Premium</th><th class="num">IS bps</th><th>Onchain</th></tr></thead>
+  <tbody>${rows
+    .map(
+      (r, i) => `<tr class="click" data-i="${i}"><td class="mono">${time(r.t)}</td><td>${pill(r.action)}</td><td class="num">${r.fill ? usd(r.fill.spentUsd) : r.decision.sizing ? `<span class="muted">${usd(r.decision.sizing.raw)}</span>` : ""}</td><td>${esc(r.decision.sizing?.binding ?? "")}</td><td class="reason">${esc(r.reason)}</td><td class="num">${pct(r.market.premium, 2)}</td><td class="num">${r.fill ? bps(r.fill.isBps) : ""}</td><td>${txLink(r.memo)}</td></tr>`,
+    )
+    .join("")}</tbody></table></div>`;
+  el.querySelectorAll("tr.click").forEach((tr) =>
+    tr.addEventListener("click", () => {
+      const next = tr.nextElementSibling;
+      if (next?.classList.contains("detail")) return next.remove();
+      const r = rows[Number(tr.dataset.i)];
+      const det = document.createElement("tr");
+      det.className = "detail";
+      det.innerHTML = `<td colspan="8">${rulesGrid(r.decision.rules)}${sizingChain(r.decision.sizing)}<pre>${esc(JSON.stringify(Object.fromEntries(r.decision.rules.map((x) => [x.rule, x.evidence])), null, 1))}</pre><p class="note mono">slice ${esc(r.sliceId)} · evidence ${esc(r.evidenceHash)} · raw ${esc(r.rawHash)}${r.notes?.length ? ` · ${esc(r.notes.join("; "))}` : ""}</p></td>`;
+      tr.after(det);
+    }),
+  );
+}
+
+function renderControls() {
+  const el = $("#controls");
+  const c = S.controls;
+  if (!c) {
+    el.innerHTML = `<div class="empty">Run <code>npm run devnet:controls</code> to produce the onchain-controls report.</div>`;
+    return;
+  }
+  const get = (n) => c.steps.find((s) => s.step === n) ?? {};
+  const setup = get("setup"), lim = get("limit"), slice = get("slice"), rogue = get("rogue"), wd = get("wrongDestination"), kill = get("kill");
+  const link = (sig) => (c.chain === "devnet" ? `<a class="mono" target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${esc(sig)}?cluster=devnet">${short(sig, 14)}</a>` : `<span class="mono">${short(sig, 14)}</span>`);
+  el.innerHTML = `<p class="note">The budget is enforced by the Squads v4 program, not by Harbor's code. Run ${c.chain === "local" ? "locally on LiteSVM with the real Squads v4 program bytecode (keyless, free)" : "on Solana devnet"} at ${esc(c.at)}. Reproduce with <code>npm run devnet:controls</code>.</p>
+  <ol class="steps">
+    <li><span class="t">1. Treasury.</span> Autonomous 2-of-2 multisig <span class="mono">${short(setup.multisig, 12)}</span>; vault funded with 1,000 mock USDC. ${(setup.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
+    <li><span class="t">2. Spending limit.</span> ${usd(lim.amount)}/day, members = [executor], destinations = [executor]. The executor is not a multisig member. The config transaction's memo carries the mandate hash <span class="mono">${short(c.mandateHash, 16)}</span>.</li>
+    <li><span class="t">3. One atomic slice.</span> spendingLimitUse → swap → burnChecked → memo in one transaction: spent ${usd(slice.usdcSpent)}, burned ${(slice.tokensBurned ?? 0).toFixed(2)} tokens at ${slice.fillPrice?.toPrecision(5)}. Cap left ${usd(slice.remainingAfter)}. ${link(slice.signature)}</li>
+    <li><span class="t">4. Rogue overspend.</span> A compromised desk asks for more than the cap left: <span class="pill SKIP">${esc(rogue.error)}</span> from the Squads program.</li>
+    <li><span class="t">5. Wrong destination.</span> The executor tries to pay another wallet: <span class="pill SKIP">${esc(wd.error)}</span>.</li>
+    <li><span class="t">6. Kill switch.</span> Both members execute RemoveSpendingLimit. Limit account exists: ${kill.limitExists}. Desk decision: <span class="pill HALT">${esc(kill.deskAction)}</span>. A $1 spend afterwards: <span class="pill SKIP">${esc(kill.spendAfterKill)}</span>.</li>
+  </ol>`;
+}
+
+function renderBacktest() {
+  const el = $("#backtest");
+  const b = S.backtest;
+  if (!b) {
+    el.innerHTML = `<div class="empty">No backtest results yet. <code>npm run backtest:fetch && npm run backtest:run</code>.</div>`;
+    return;
+  }
+  const s = b.headline.summary;
+  const line = (x) => `Harbor cheaper than TWAP in <b>${x.harborAheadOfTwap} of ${x.pools}</b> pools (median ${bps(x.medianC2VsTwapBps)} bps) and cheaper than one-shot in <b>${x.harborAheadOfOneshot} of ${x.pools}</b> (median ${bps(x.medianC2VsOneshotBps)} bps).`;
+  const ci = (c) => `<span class="${c.hi < 0 ? "good" : c.lo > 0 ? "bad" : ""}">${bps(c.diffBps)}</span> <span class="muted">[${bps(c.lo, 0)}, ${bps(c.hi, 0)}]</span>`;
+  el.innerHTML = `
+  <p class="note">Pre-registered (<a href="https://github.com" onclick="return false">prereg/PREREGISTRATION.md</a>, committed before the universe was picked). Window ${esc(b.window)}, ${s.pools} PumpSwap / Meteora DAMM v2 pools including collapsed ones, the same USDC for every strategy. Data tier: ${esc(b.dataTier)}. Guards run: ${esc(b.guardsInC2.join(", "))}.</p>
+  <div class="grid2">
+    <div class="card"><b>Whole window.</b> ${line(s)}<br><span class="reason">Significant vs TWAP: ${s.significantlyBetterThanTwap} better, ${s.significantlyWorseThanTwap} worse.</span></div>
+    <div class="card"><b>October</b> (labelled in-sample; nothing tuned). ${line(b.october.summary)}<br><b>November</b> (out-of-sample). ${line(b.november.summary)}</div>
+    <div class="card"><b>Spend in reverted spikes</b> (avg share): one-shot ${pct(s.spikeShare.oneshot, 2)}, TWAP ${pct(s.spikeShare.twap, 2)}, Harbor ${pct(s.spikeShare.c2, 2)}.<br><b>Slices over 5% of slot volume:</b> Harbor ${s.slicesOver5pctHarbor}, TWAP ${s.slicesOver5pctTwap}, one-shot ${s.slicesOver5pctOneshot}.</div>
+  </div>
+  <h2>Every pool, including the ones Harbor loses</h2>
+  <p class="note">Average price paid vs window VWAP (bps, lower is better). Harbor − other, bps, with a day-block bootstrap 95% CI; green = significantly cheaper, red = significantly dearer.</p>
+  <div class="table-wrap"><table><thead><tr><th>Pool</th><th>Band</th><th class="num">B_d</th><th class="num">One-shot</th><th class="num">TWAP</th><th class="num">Harbor</th><th class="num">Harbor − TWAP</th><th class="num">Harbor − one-shot</th><th>Cheapest</th><th>Why</th></tr></thead>
+  <tbody>${b.headline.pools.map((p) => `<tr><td>${esc(p.name)}${p.dead ? ' <span class="pill WAIT">collapsed</span>' : ""}</td><td class="muted">${esc(p.band)}</td><td class="num">${usd(p.dailyBudget, 0)}</td><td class="num">${bps(p.oneshot.vsVwapBps)}</td><td class="num">${bps(p.twap.vsVwapBps)}</td><td class="num">${bps(p.c2.vsVwapBps)}</td><td class="num">${ci(p.c2VsTwap)}</td><td class="num">${ci(p.c2VsOneshot)}</td><td>${esc(p.winner)}</td><td class="reason">${esc(p.reason)}</td></tr>`).join("")}</tbody></table></div>
+  <h2>Sensitivity</h2>
+  <div class="table-wrap"><table><thead><tr><th>Parameter</th><th>Value</th><th class="num">Median Harbor − TWAP</th><th class="num">Pools ahead of TWAP</th><th class="num">Median Harbor − one-shot</th></tr></thead>
+  <tbody>${b.sensitivity.map((r) => `<tr><td>${esc(r.param)}</td><td class="mono">${esc(r.value)}</td><td class="num">${bps(r.medianC2VsTwapBps)}</td><td class="num">${r.harborAheadOfTwap}</td><td class="num">${bps(r.medianC2VsOneshotBps)}</td></tr>`).join("")}</tbody></table></div>
+  <p class="note">Fill model: ${esc(b.assumptions.fill)}. Depth: ${esc(b.assumptions.depth)}. Limits: ${esc(b.assumptions.caveats.join("; "))}. Generated ${esc(b.generatedAt)} from commit ${esc(b.codeCommit)}.</p>`;
+}
+
+function renderMethod() {
+  $("#method").innerHTML = `
+  <h2>Slice sizing</h2>
+  <div class="formula">s = min( s_sched, s_part, s_part_day, s_imp, s_catchup, B_day_left, H_onchain_left );   s < s_min → wait
+s_sched = B_d·h(k)·m(π) + backlog / slots_left          h(k): 14-day median intraday volume profile
+m(π)    = clip(1 − π/π_max, 0, 1.5),  π = P / VWAP_7d − 1   no buying at π ≥ π_max (4%)
+s_part  = ρ · min( ADTV_28d·h(k), clean volume last hour / 4 )   ρ = 5%: fake volume can't raise the cap
+s_imp   = I_max · Y / (1 − f)                            curve premium ≤ 50 bps on CPMM reserves
+s_catchup = κ·B_d/96,  H = (1 + C)·B_d enforced by the Squads spending limit</div>
+  <h2>Guards (fail closed: missing data blocks the buy)</h2>
+  <div class="formula">R0 freshness     newest candle / snapshot older than 5 min in a busy pool → can't check
+R1 LP pull       net LP removal ≥ 10% of L = sqrt(xy) in 60 min → skip + 6 h cooldown; one removal ≥ 25% → pause 24 h
+R2 wash          round-trip ≥ 40% of volume, one wallet ≥ 35% of buys, < 5 effective traders,
+                 or volume ≥ 3× normal while traders ≤ 1.2× → skip
+R3 spike         +8% in 1 h and ≥ 3% over VWAP → skip + 2 h cooldown; |P/TWAP_30m − 1| ≥ 3% → skip
+PX premium       P ≥ (1 + π_max)·VWAP_7d → skip
+R4 quote gap     executable Jupiter quote vs the CoinGecko CPMM model: > +50 bps or < −100 bps → skip
+R5 token safety  mint/freeze authority changed or honeypot → pause until the multisig re-approves
+R6 slippage      impact + 25 bps, clamped to [10, 100]; needing more → skip</div>
+  <h2>Impact model</h2>
+  <div class="formula">tokens_out = x·q′/(y + q′),  q′ = q(1 − f)     avg premium = (1 + q′/y)/(1 − f) − 1     post-trade mid = P(1 + q′/y)²</div>
+  <p class="note">Exact for constant-product pools (PumpSwap, Meteora DAMM v2). Concentrated-liquidity and prop-AMM depth is not modeled; R4 checks the real route instead. No LLM sits in the money path: every reason string is a template filled from evidence fields.</p>
+  <h2>Data</h2>
+  <p class="note">CoinGecko onchain API: pool reserves with <code>include_composition</code> (x, y, L), 1-minute, 15-minute and hourly OHLCV (price, TWAP, VWAP_7d, ADTV_28d, intraday profile), the last 300 trades (wash statistics, unique traders), token info (mint/freeze authority, honeypot), and with an Analyst key <code>liquidity_events</code>, <code>trades/range</code> and <code>megafilter</code>. Every value is stored with its endpoint, parameters, fetch time and body hash.</p>`;
+}
+
+document.querySelectorAll(".tabs button").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === b.dataset.tab));
+    try { localStorage.setItem("harbor-tab", b.dataset.tab); } catch {}
+  }),
+);
+try { const t = localStorage.getItem("harbor-tab"); if (t) document.querySelector(`.tabs button[data-tab="${t}"]`)?.click(); } catch {}
+load();
+setInterval(load, 60_000);
