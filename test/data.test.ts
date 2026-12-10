@@ -53,6 +53,9 @@ describe("CoinGecko onchain parsers (live fixtures, PUMP/USDC PumpSwap)", () => 
     const e = parseLiquidityEvents(f);
     expect(e.map((x) => x.kind)).toEqual(["remove", "add"]);
     expect(e[0].base).toBeCloseTo(131587980.65415);
+    // An event kind the parser doesn't know fails the read instead of counting as liquidity added.
+    const odd = { ...f, data: { data: [{ attributes: { block_timestamp: "2026-10-16T10:53:26Z", kind: "migrate", base_token_amount: "1", quote_token_amount: "1", tx_hash: "c" } }] } };
+    expect(() => parseLiquidityEvents(odd)).toThrow(/unknown liquidity event kind/);
   });
 });
 

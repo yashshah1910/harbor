@@ -120,7 +120,11 @@ export function parseLiquidityEvents(f: Fetched<any>): LiquidityEvent[] {
   return rows
     .map((r) => {
       const a = r.attributes ?? r;
-      const kind = String(a.kind ?? a.event_type ?? "").toLowerCase().includes("remove") ? ("remove" as const) : ("add" as const);
+      // The API reports kind "add" or "remove". Anything else fails the whole read, so R1 falls back to
+      // reserve snapshots (or can't check) rather than counting an unknown event as liquidity added.
+      const k = String(a.kind ?? a.event_type ?? "").toLowerCase();
+      if (k !== "add" && k !== "remove") throw new Error(`unknown liquidity event kind "${k}"`);
+      const kind = k as "add" | "remove";
       return {
         t: Math.floor(Date.parse(a.block_timestamp ?? a.timestamp) / 1000),
         kind,

@@ -57,9 +57,9 @@ describe("Squads v4 spending limit (real program bytecode in LiteSVM)", () => {
     expect(bad.result.ok).toBe(false);
     expect((await readSpendingLimit(chain, t)).remaining).toBeCloseTo(22.5, 6);
   });
-  it("the cap resets after a full day", async () => {
-    if (!ready || !chain.warp) return;
-    await chain.warp(86401);
+  it("the cap resets after a full day", async (ctx) => {
+    if (!ready || !chain.warp) ctx.skip();
+    await chain.warp!(86401);
     expect((await readSpendingLimit(chain, t)).remaining).toBe(30);
     expect((await executeSlice(chain, t, 29, 100, "harbor:test-next-day")).result.ok).toBe(true);
   });
