@@ -1,0 +1,105 @@
+// Re-derives a desk ledger from its stored raw CoinGecko inputs. Used by `npm run verify` and the tests.
+// See src/cli/verify.ts for what is checked.
+import { existsSync, readFileSync } from "node:fs";
+import { applyQuote, decide, evidenceHash, nextState, slotOf, EMPTY_STATE, type DecisionInput, type DeskState } from "../core/decide.js";
+import { rollLedger, type DayLedger } from "../core/sizing.js";
+import { liquidityL } from "../core/impact.js";
+import { canonicalJson, merkleRoot, sha256Hex } from "../core/hash.js";
+import { mandateHash, type Mandate } from "../core/mandate.js";
+import type { DeskStore } from "./store.js";
+import { assembleView } from "./view.js";
+
+export interface VerifyReport {
+  total: number;
+  ok: number;
+  problems: string[];
+  rootsOk: number;
+  rootsChecked: number;
+  counts: Record<string, number>;
+  spentUsd: number;
+  burned: number;
+  memos: number;
+}
+
+const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
+
+export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
+  const recs = store.records().sort((a, b) => a.t - b.t);
+  // The context the desk should have carried into each decision, rebuilt from the decisions before it.
+  let ledger: DayLedger | null = null;
+  let state: DeskState = EMPTY_STATE;
+  const seenL: { t: number; L: number }[] = [];
+  let ok = 0;
+  const problems: string[] = [];
+  for (const r of recs) {
+    const raw = store.raw(r.sliceId);
+    const fail = (s: string) => problems.push(`${r.sliceId}: ${s}`);
+    if (!raw) {
+      fail("raw evidence missing");
+      continue;
+    }
+    if (sha256Hex(canonicalJson(raw)) !== r.rawHash) {
+      fail("raw evidence file does not match its recorded hash");
+      continue;
+    }
+    if (!r.ctx) {
+      fail("record has no decision context (older format)");
+      continue;
+    }
+    const { day, k } = slotOf(r.t, m.slotMinutes);
+    const expLedger = rollLedger(m, ledger, day, k);
+    if (!same(expLedger, r.ctx.ledger)) fail(`day ledger ${canonicalJson(r.ctx.ledger)} ≠ re-derived ${canonicalJson(expLedger)}`);
+    if (!same(state, r.ctx.state)) fail("cooldown/pause state does not follow from the earlier decisions");
+    for (const s of raw.prevL)
+      if (!seenL.some((x) => x.t === s.t && Math.abs(x.L - s.L) <= 1e-9 * Math.max(1, x.L)))
+        fail(`liquidity snapshot at ${s.t} did not come from an earlier recorded decision`);
+    if (!(r.ctx.onchain.remainingUsd <= m.hardCapUsd + 1e-9)) fail(`onchain remaining ${r.ctx.onchain.remainingUsd} above the cap ${m.hardCapUsd}`);
+
+    const { view, market } = assembleView(raw, m);
+    const input: DecisionInput = { mandate: m, t: r.t, view, market, ...r.ctx };
+    let d = decide(input);
+    if (r.quote) d = applyQuote(d, m, market.yEff, view.price, Number(r.quote.outAmount) / 10 ** m.token.decimals, r.quote.route);
+    const recorded = r.decision;
+    if (d.action !== recorded.action) fail(`action ${d.action} ≠ recorded ${recorded.action}`);
+    if ((d.sizing?.size ?? 0) !== (recorded.sizing?.size ?? 0)) fail(`size ${d.sizing?.size} ≠ recorded ${recorded.sizing?.size}`);
+    if (r.fill) {
+      if (recorded.action !== "BUY") fail(`a fill on a ${recorded.action} decision`);
+      else if (Math.abs(r.fill.spentUsd - (recorded.sizing?.size ?? 0)) > 1e-6) fail(`fill spent ${r.fill.spentUsd} ≠ decided size ${recorded.sizing?.size}`);
+      if (r.fill.spentUsd > r.ctx.onchain.remainingUsd + 1e-6) fail("fill larger than the onchain cap left");
+    }
+    if (evidenceHash(input, d) !== r.evidenceHash) fail("evidence hash does not re-derive");
+    if (r.memo && !r.memo.text.includes(r.evidenceHash)) fail("memo does not carry the evidence hash");
+    if (recorded.mandateHash !== mandateHash(m)) fail("recorded under a different mandate than the one being verified");
+
+    // Carry the context forward exactly as the desk does.
+    ledger = { ...expLedger, spent: expLedger.spent + (r.fill?.spentUsd ?? 0) };
+    state = nextState(state, recorded);
+    seenL.push({ t: raw.pool.prov.fetchedAt, L: liquidityL(raw.pool.x, raw.pool.y) });
+    if (!problems.some((p) => p.startsWith(r.sliceId))) ok++;
+  }
+
+  // Hourly Merkle roots.
+  let rootsOk = 0;
+  let rootsChecked = 0;
+  const rootsPath = `${store.dir}/roots.json`;
+  if (existsSync(rootsPath)) {
+    const roots: { hour: string; root: string; decisions: number }[] = JSON.parse(readFileSync(rootsPath, "utf8"));
+    for (const h of roots) {
+      const leaves = recs.filter((r) => new Date(r.t * 1000).toISOString().slice(0, 13) === h.hour).map((r) => r.evidenceHash);
+      rootsChecked++;
+      if (merkleRoot(leaves) === h.root && leaves.length === h.decisions) rootsOk++;
+      else problems.push(`hour ${h.hour}: Merkle root does not match the ledger`);
+    }
+  }
+  return {
+    total: recs.length,
+    ok,
+    problems,
+    rootsOk,
+    rootsChecked,
+    counts: recs.reduce<Record<string, number>>((a, r) => ((a[r.action] = (a[r.action] ?? 0) + 1), a), {}),
+    spentUsd: recs.reduce((a, r) => a + (r.fill?.spentUsd ?? 0), 0),
+    burned: recs.reduce((a, r) => a + (r.fill?.burned ?? 0), 0),
+    memos: recs.filter((r) => r.memo).length,
+  };
+}
