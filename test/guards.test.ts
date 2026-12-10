@@ -77,11 +77,22 @@ describe("R2 wash / concentration", () => {
     expect(r2Wash(calmView({ wash: washStats([...calmTrades(), ...whale], T - 3600, T) }), g).reason).toMatch(/one wallet/);
 
     const few: Trade[] = [1, 2, 3].map((i) => ({ t: T - i * 60, wallet: `x${i}`, kind: "buy" as const, usd: 1000, price: 1, tx: `f${i}` }));
-    expect(r2Wash(calmView({ wash: washStats(few, T - 3600, T) }), g).reason).toMatch(/effective traders/);
+    expect(r2Wash(calmView({ tradesPerHour: 3, wash: washStats(few, T - 3600, T) }), g).reason).toMatch(/effective traders/);
 
     const r4 = r2Wash(calmView({ volume1h: 200_000, medianHourlyVolume7d: 35_000, traders1h: 70, tradersBaselinePerHour: 68 }), g);
     expect(r4.status).toBe("SKIP");
     expect(r4.reason).toMatch(/volume 5\.7x normal/);
+  });
+  it("fails closed when the trades we hold don't cover what the pool reports, or a baseline is missing", () => {
+    const few: Trade[] = [1, 2, 3].map((i) => ({ t: T - i * 60, wallet: `x${i}`, kind: "buy" as const, usd: 10, price: 1, tx: `f${i}` }));
+    const thin = r2Wash(calmView({ tradesPerHour: 300, wash: washStats(few, T - 3600, T) }), g);
+    expect(thin.status).toBe("CANT_CHECK");
+    expect(thin.reason).toMatch(/only 3 trades/);
+    expect(r2Wash(calmView({ medianHourlyVolume7d: null }), g).status).toBe("CANT_CHECK");
+    expect(r2Wash(calmView({ traders1h: null }), g).status).toBe("CANT_CHECK");
+  });
+  it("a pool with no volume for 7 days that suddenly trades with few traders is refused", () => {
+    expect(r2Wash(calmView({ volume1h: 50_000, medianHourlyVolume7d: 0, traders1h: 60, tradersBaselinePerHour: 68 }), g).reason).toMatch(/volume after 7 days without any/);
   });
   it("an allowlisted market maker's round-trips are ignored", () => {
     const mmTrades: Trade[] = [];

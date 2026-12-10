@@ -137,19 +137,28 @@ export function r2Wash(v: MarketView, g: GuardParams): RuleResult {
     traders1h: v.traders1h,
     tradersBaselinePerHour: v.tradersBaselinePerHour === null ? null : round2(v.tradersBaselinePerHour),
   };
+  // Fail closed on thin evidence: the pool says it traded in the last hour but we hold almost none of
+  // those trades, or the volume-vs-traders check has no baseline to compare against.
+  if (w.trades < 20 && (v.tradesPerHour ?? 0) >= 20)
+    return result("R2", "CANT_CHECK", `only ${w.trades} trades in the window while the pool reports ${v.tradesPerHour} in the last hour`, ev);
+  if (v.volume1h === null || v.medianHourlyVolume7d === null || v.traders1h === null || !v.tradersBaselinePerHour)
+    return result("R2", "CANT_CHECK", "no 7-day volume or trader baseline for the volume-without-people check", ev);
   const reasons: string[] = [];
   if (w.volumeUsd > 0 && w.roundTripShare >= g.roundTripMax) reasons.push(`round-trip ${pct(w.roundTripShare)} of volume`);
   if (w.buyVolumeUsd >= g.topBuyerMinUsd && w.topBuyerShare >= g.topBuyerMax) reasons.push(`one wallet = ${pct(w.topBuyerShare)} of buys`);
   if (w.volumeUsd >= g.nEffMinUsd && w.nEff < g.nEffMin) reasons.push(`only ${w.nEff.toFixed(1)} effective traders`);
-  if (v.volume1h !== null && v.medianHourlyVolume7d && v.traders1h !== null && v.tradersBaselinePerHour) {
-    const vx = v.volume1h / v.medianHourlyVolume7d;
+  {
+    // A pool with no volume over the last 7 days that suddenly trades counts as an unbounded volume jump.
+    const vx = v.medianHourlyVolume7d > 0 ? v.volume1h / v.medianHourlyVolume7d : v.volume1h > 0 ? Infinity : 0;
     const tx = v.traders1h / v.tradersBaselinePerHour;
-    ev.volumeX = round2(vx);
+    ev.volumeX = Number.isFinite(vx) ? round2(vx) : null;
     ev.tradersX = round2(tx);
-    if (vx >= g.volNoPeopleVolX && tx <= g.volNoPeopleTradersX) reasons.push(`volume ${vx.toFixed(1)}x normal with traders only ${tx.toFixed(1)}x`);
+    if (vx >= g.volNoPeopleVolX && tx <= g.volNoPeopleTradersX)
+      reasons.push(`${Number.isFinite(vx) ? `volume ${vx.toFixed(1)}x normal` : "volume after 7 days without any"} with traders only ${tx.toFixed(1)}x`);
   }
   if (reasons.length) return result("R2", "SKIP", reasons.join("; "), ev);
-  return pass("R2", `round-trip ${pct(w.roundTripShare)}, top buyer ${pct(w.topBuyerShare)}, ${w.nEff.toFixed(1)} effective traders`, ev);
+  const span = v.washCoverageMinutes !== null && v.washCoverageMinutes < 60 ? ` (last ${v.washCoverageMinutes} min, ${w.trades} trades)` : "";
+  return pass("R2", `round-trip ${pct(w.roundTripShare)}, top buyer ${pct(w.topBuyerShare)}, ${w.nEff.toFixed(1)} effective traders${span}`, ev);
 }
 
 /** R3: buying into a spike, or an arrival price that is moving too fast to benchmark. */
