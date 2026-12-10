@@ -1,0 +1,105 @@
+# Harbor backtest: pre-registration
+
+This file, `prereg/plan.json` and `src/backtest/universe.ts` are committed **before** the universe is
+selected and before any backtest result exists. The git commit time is the timestamp. Anything that
+changes after results are seen is listed under "Deviations" at the end of `RESULTS.md`, with the reason.
+
+## Question
+
+For the same USDC budget on the same historical price path, does Harbor's policy buy more tokens per
+dollar, pay closer to VWAP and avoid more reverted spikes than a naive one-shot or a naive TWAP?
+Where it does not, why not?
+
+Hypotheses (expectations, not claims):
+
+1. In thin pools Harbor beats one-shot by a wide margin (impact) and beats TWAP modestly (spikes).
+2. In deep pools TWAP, Harbor and one-shot are close.
+3. The ablation shows which rules earn their keep. A rule that costs money out of sample is reported as such.
+
+## Window and split
+
+- Window: 2026-10-01 00:00 UTC to 2026-12-01 00:00 UTC (61 days).
+- October is labelled in-sample and November out-of-sample. **No parameter was tuned on either month.**
+  All parameters are the mandate defaults in `src/core/mandate.ts` at this commit, frozen in `plan.json`.
+- Warm-up: the 28 days before the window (ADTV, 14-day intraday profile, 7-day VWAP).
+- Forced completion: budget a strategy has not spent by the window end is spent by TWAP over the day
+  after the window. Every strategy spends the same total.
+
+## Universe
+
+Pools on Solana PumpSwap and Meteora DAMM v2 (both constant-product, so the impact model is exact).
+
+**Keyless selection (the run anyone can repeat):** candidates are the union of GeckoTerminal/CoinGecko
+onchain listings `/networks/solana/dexes/{pumpswap,meteora-damm-v2}/pools` with
+`sort ∈ {h24_volume_usd_desc, h24_tx_count_desc}`, pages 1–10, fetched once at selection time.
+
+Eligible: created before 2026-09-03 00:00 UTC (so the warm-up exists); quote token is SOL or USDC;
+base token is not SOL, USDC or USDT.
+
+Bands by today's `reserve_in_usd`, filled in ascending order of `sha256(seed + ":" + pool_address)`:
+
+| Band | Pools |
+|---|---|
+| $50k–250k | 5 |
+| $250k–1M | 5 |
+| $1M–5M | 5 |
+| $5M+ | 3 (PUMP/USDC `2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd` always included) |
+| collapsed: reserve today < $50k | up to 5 |
+
+"Collapsed" pools stand in for dead pools: they traded before the window and their liquidity is gone
+today. A keyless listing only shows pools that still trade, so pools that stopped trading entirely
+cannot be found without CoinGecko's `megafilter` (Analyst plan). **With an Analyst key** the same
+script adds up to 5 pools from `/onchain/pools/megafilter` (same dexes, created before 2026-09-03,
+`reserve_in_usd_max=50000`, sorted by `h24_volume_usd_asc`), in the same hash order.
+
+A selected pool is dropped only if CoinGecko returns no candles before the window start (no warm-up).
+Dropped pools are listed in the results with that reason. Nothing else is dropped.
+
+Seed: `harbor-2026-12-11`.
+
+## Strategies
+
+Identical total USDC per pool.
+
+- **(a) One-shot daily:** the day's budget in one swap at hour H, run for every H in 0–23 and averaged.
+- **(b) TWAP:** B_d / 96 every 15 minutes, no skips, fixed fees on every slice.
+- **(c0) Harbor sizing only:** participation, impact and catch-up caps; no premium multiplier, no guards.
+- **(c1)** c0 + premium (the schedule multiplier m(π) and the PX cap at π_max = 4%).
+- **(c2)** c1 + every guard the data supports: R3 (spike/unstable arrival) and R6 always; R1 (LP pull,
+  from `liquidity_events`) and R2 (wash, from `trades/range`) only when an Analyst key supplies the data.
+  The results say which guards ran.
+
+Harbor variants run the same `decide()` function as the live desk.
+
+## Budget
+
+`B_d` = 0.5% of the pool's median daily USD volume over the 28 days before the window (no look-ahead).
+Also reported: fixed budgets of $1k/day and $10k/day for every pool.
+
+## Fill model
+
+- Decision at slot start t uses only candles closed by t − 60 s.
+- Fill at the open of the 5-minute candle containing t, plus the CPMM premium for the slice on depth
+  reconstructed as `y_t = y_now · sqrt(P_t / P_now)` (constant-L), plus the strategy's own transient
+  impact decaying with τ = 30 min.
+- Fee: 30 bps. Fixed cost per slice: $0.0006 (10,000 lamports); token-account rent $0.12 once.
+- Limits stated with results: SOL-quoted depth ignores SOL/USD moves within the window; no arbitrage
+  refill between slices; no feedback from other traders reacting to the buys.
+
+## Metrics
+
+Tokens per $1,000; average price vs window VWAP (bps); modeled cost (impact + fee + fixed, bps);
+implementation shortfall vs arrival (mean and p95); share of spend in reverted spikes (P ≥ 1.05 ×
+VWAP_24h and the next-24h low ≤ 0.95 P) and its excess cost; slot participation (max, p95, slices over 5%);
+skip efficacy for c2 (share of skips that saved money vs the next 24 h of buying, $-weighted saving,
+and the skips that cost money).
+
+## Statistics and reporting
+
+- Per pool: Harbor (c2) minus TWAP and minus one-shot, in bps of average price, with a 1,000-draw
+  day-block bootstrap 95% CI (seed 20261211).
+- Across pools: the median difference and a sign count ("Harbor ahead in N of M").
+- **Every pool is shown, including the ones where TWAP or one-shot wins**, each with a machine-generated reason.
+- Sensitivity: depth × {0.5, 1, 2}; τ ∈ {0, 5 min, 30 min, permanent}; π_max ∈ {2%, 4%, 8%}.
+- Claims are limited to: "Harbor never exceeded ρ or π_max" (by construction, checked by test), and
+  "on this sample, Harbor's average price vs VWAP was X with CI [a, b]". No claim that buybacks move prices.

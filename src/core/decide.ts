@@ -2,7 +2,8 @@
 // Pure and deterministic, so `verify` can re-run it on stored inputs and get the same answer.
 import type { Mandate } from "./mandate.js";
 import { mandateHash } from "./mandate.js";
-import type { MarketView, RuleResult } from "./guards.js";
+import type { MarketView, RuleId, RuleResult } from "./guards.js";
+import { RULE_NAMES } from "./guards.js";
 import { pxPremium, r0Freshness, r1LpPull, r2Wash, r3Spike, r4QuoteGap, r5Safety, r6Slippage } from "./guards.js";
 import type { DayLedger, SizingMarket, SizingResult } from "./sizing.js";
 import { sizeSlice } from "./sizing.js";
@@ -37,6 +38,8 @@ export interface DecisionInput {
   ledger: DayLedger;
   onchain: OnchainCap;
   state: DeskState;
+  /** Backtest ablations: rules to skip (logged NOT_RUN, never block) and whether premium scales the schedule. */
+  opts?: { disabled?: RuleId[]; premiumSizing?: boolean; skipHash?: boolean };
 }
 
 export interface Decision {
@@ -71,19 +74,30 @@ export function sliceIdFor(mHash: string, t: number, slotMinutes: number): strin
 /** Runs every data rule (all are evaluated and logged, even after the first refusal), then sizes. */
 export function decide(input: DecisionInput): Decision {
   const { mandate: m, view: v, t } = input;
-  const mHash = mandateHash(m);
+  const mHash = input.opts?.skipHash ? "backtest" : mandateHash(m);
   const { k } = slotOf(t, m.slotMinutes);
+  const disabled = new Set(input.opts?.disabled ?? []);
+  const run = (id: RuleId, f: () => RuleResult): RuleResult =>
+    disabled.has(id) ? { rule: id, name: RULE_NAMES[id], status: "NOT_RUN", reason: "not evaluated in this run", evidence: {} } : f();
   const sliceId = sliceIdFor(mHash, t, m.slotMinutes);
   const g = m.guards;
 
-  const rules: RuleResult[] = [r0Freshness(v, g), r1LpPull(v, g), r2Wash(v, g), r3Spike(v, g), pxPremium(v, m.premiumMax), r5Safety(v, m.tokenSafety, t)];
+  const rules: RuleResult[] = [
+    run("R0", () => r0Freshness(v, g)),
+    run("R1", () => r1LpPull(v, g)),
+    run("R2", () => r2Wash(v, g)),
+    run("R3", () => r3Spike(v, g)),
+    run("PX", () => pxPremium(v, m.premiumMax)),
+    run("R5", () => r5Safety(v, m.tokenSafety, t)),
+  ];
   const base = { version: 1 as const, mandateHash: mHash, sliceId, t, slot: k, rules, slippageBps: null };
 
   const newCooldowns: Cooldown[] = rules.filter((r) => r.status === "SKIP" && r.until).map((r) => ({ rule: r.rule, until: r.until!, reason: r.reason }));
   const pauseRule = rules.find((r) => r.status === "PAUSE");
   const newPause = pauseRule ? { until: pauseRule.until ?? t + 86400, reason: `${pauseRule.rule} ${pauseRule.reason}` } : null;
 
-  const premium = v.price !== null && v.vwap7d !== null ? v.price / v.vwap7d - 1 : 0;
+  const premiumSizing = input.opts?.premiumSizing ?? true;
+  const premium = premiumSizing && v.price !== null && v.vwap7d !== null ? v.price / v.vwap7d - 1 : 0;
   const mk: SizingMarket = { ...input.market, premium };
   const capUsd = input.onchain.exists ? input.onchain.remainingUsd : 0;
   // Sizing is computed on every decision (for the ledger), but only acted on when all rules pass.
@@ -116,6 +130,7 @@ export function decide(input: DecisionInput): Decision {
       newPause: null,
     };
 
+  if (disabled.has("R6")) return { ...base, rules, action: "BUY", reason: `buy $${sizing.size.toFixed(2)} (binding: ${sizing.binding})`, sizing, newCooldowns, newPause: null };
   const r6 = r6Slippage(sizing.size, mk.yEff, m.poolFeeBps, g);
   const { slippageBps, ...r6Result } = r6;
   rules.push(r6Result);

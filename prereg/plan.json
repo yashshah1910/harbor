@@ -1,0 +1,40 @@
+{
+  "seed": "harbor-2026-12-11",
+  "bootstrapSeed": 20261211,
+  "bootstrapDraws": 1000,
+  "windowStart": "2026-10-01T00:00:00Z",
+  "windowEnd": "2026-12-01T00:00:00Z",
+  "splitAt": "2026-11-01T00:00:00Z",
+  "warmupDays": 28,
+  "createdBefore": "2026-09-03T00:00:00Z",
+  "dexes": ["pumpswap", "meteora-damm-v2"],
+  "listingSorts": ["h24_volume_usd_desc", "h24_tx_count_desc"],
+  "listingPages": 10,
+  "quoteMints": ["So11111111111111111111111111111111111111112", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"],
+  "excludedBaseMints": [
+    "So11111111111111111111111111111111111111112",
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
+  ],
+  "bands": [
+    { "name": "$50k-250k", "min": 50000, "max": 250000, "count": 5 },
+    { "name": "$250k-1M", "min": 250000, "max": 1000000, "count": 5 },
+    { "name": "$1M-5M", "min": 1000000, "max": 5000000, "count": 5 },
+    { "name": "$5M+", "min": 5000000, "max": null, "count": 3, "forced": ["2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd"] },
+    { "name": "collapsed (<$50k today)", "min": 0, "max": 50000, "count": 5, "dead": true }
+  ],
+  "budgetShareOfPreWindowMedianVolume": 0.005,
+  "fixedBudgets": [1000, 10000],
+  "candleSeconds": 300,
+  "lagSeconds": 60,
+  "tauSeconds": 1800,
+  "feeBps": 30,
+  "fixedCostUsd": 0.0006,
+  "ataRentUsd": 0.12,
+  "sensitivity": {
+    "depthMult": [0.5, 1, 2],
+    "tauSeconds": [0, 300, 1800, "permanent"],
+    "premiumMax": [0.02, 0.04, 0.08]
+  },
+  "parameters": "mandate defaults from src/core/mandate.ts at this commit (demoMandate guards and caps); no tuning"
+}

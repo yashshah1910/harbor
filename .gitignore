@@ -8,3 +8,4 @@ state/
 data/cache/
 *.log
 .DS_Store
+data/backtest/
