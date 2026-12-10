@@ -204,7 +204,7 @@ npm run doctor
 npm run mandate -- --token pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn --budget 5000
 ```
 
-At $5,000/day, PUMP/USDC passes: about 96 slices of about $52, each a modeled 30 bps including the fee. At Pump.fun's actual pace (about $440k/day) the check says no: that is 15% of the pool's daily volume, above the 10% day-participation cap.
+At $5,000/day, PUMP/USDC passes: about 96 slices of about $52, each a modeled 30 bps including the fee. At a Pump.fun-sized budget (we used $440k/day, an assumption; its real pace moves with its revenue) the check says no: that is 15% of the pool's daily volume, above the 10% day-participation cap.
 
 **One live decision on PUMP/USDC (paper):**
 
@@ -289,8 +289,8 @@ web/          dashboard (static; served by src/cli/web.ts)
 ## Three-minute demo script
 
 **0:00–0:20 · Hook.**
-- Pump.fun spends half its revenue buying PUMP. CoinGecko Research counted about $1.4B of buybacks in 2025.
-- Someone clicks those buttons, and Jupiter's co-founder publicly asked whether its buybacks did anything.
+- Pump.fun commits half its net revenue to buying and burning PUMP ([The Block, Apr 2026](https://www.theblock.co/news/ecosystems/2026-04-28-pump-fun-burns-370-million-pump-399288)). CoinGecko Research counted over $1.4B of token buybacks from 1 Jan to 15 Oct 2025 ([CoinGecko](https://www.coingecko.com/research/publications/token-buybacks)).
+- Someone clicks those buttons. Jupiter's co-founder publicly asked whether its $70M+ of 2025 buybacks did anything ([KuCoin News](https://www.kucoin.com/news/flash/jupiter-co-founder-considers-halting-jup-buybacks-community-proposes-staking-and-protocol-asset-rewards)).
 - Harbor runs a buyback on rules anyone can check, and it cannot overspend even if it is hacked.
 
 **0:20–0:50 · The mandate and the cap.** Open the dashboard's **Onchain controls** tab.
