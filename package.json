@@ -12,7 +12,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "tick": "tsx src/cli/tick.ts",
-    "watch": "tsx src/cli/watchlist.ts",
+    "doctor": "tsx src/cli/doctor.ts",
     "devnet:controls": "tsx src/cli/devnet-controls.ts",
     "desk": "tsx src/cli/desk.ts",
     "backtest:fetch": "tsx src/cli/backtest-fetch.ts",
