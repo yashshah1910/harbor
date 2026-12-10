@@ -1,7 +1,7 @@
 # Harbor backtest results
 
-Generated 2026-12-10T20:52:13.257Z from commit `6cc1175` · data tier: pro · window 2026-10-01 → 2026-12-01 · mandate `bd84a306`.
-Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed before the first data fetch; the amendments below were each written before any strategy was simulated).
+Generated 2026-12-10T20:54:37.903Z from commit `473de49` · data tier: pro · window 2026-10-01 → 2026-12-01 · mandate `bd84a306`.
+Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed after the window closed but before this repo fetched its data; the amendments below were each written before any strategy was simulated).
 Data by CoinGecko API (onchain pool OHLCV, reserves).
 
 ## Headline
