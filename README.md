@@ -25,7 +25,7 @@ Harbor gives them three things in place of that:
 3. **A record anyone can check.**
    - Every decision, including SKIP, WAIT and PAUSE, gets a memo carrying the sha256 of its evidence.
    - Every hour a Merkle root of that hour's decisions goes onchain.
-   - `npm run verify` re-derives every decision from the stored raw CoinGecko responses.
+   - `npm run verify` re-derives every decision from the stored raw CoinGecko responses. It also rebuilds what the desk carried between decisions instead of trusting it: the day's spend from earlier fills, cooldowns from earlier refusals, and the reserve history the LP-pull rule used.
 
 ## How CoinGecko API is used
 
@@ -101,7 +101,7 @@ All rules fail closed: if the data to check a rule is missing or stale, the rule
 |---|---|---|
 | R0 freshness | the newest 1-min candle or pool snapshot is too old | 5 min (1 h in quiet pools) |
 | R1 LP pull | net liquidity removed over the last 60 min is a large share of L; one big removal pauses | skip at 10%, pause 24h at a single 25% removal |
-| R2 wash | round-trip share of volume, one wallet's share of buys, too few effective traders, or volume up 3x with no new traders | 40% / 35% / 5 |
+| R2 wash | round-trip share of volume, one wallet's share of buys, too few effective traders, or volume up 3x with no new traders. Can't check (so blocks) when the trades on hand are too few for what the pool reports, or there is no 7-day baseline | 40% / 35% / 5 |
 | R3 spike | the 1h return and the premium over VWAP are both high, or price is far from its 30-min TWAP | 8% and 3%; 3% from TWAP; 2h cooldown |
 | PX premium | price is above the 7-day VWAP by more than π_max (below that, the premium shrinks the slice) | 4% |
 | R5 safety | the mint or freeze authority is set when the mandate says it must not be | both must be revoked |
@@ -185,7 +185,7 @@ npm run devnet:controls
 npm run desk -- --exec local --ticks 8
 ```
 
-**Re-derive every decision** from the stored inputs and check hashes, memos and roots:
+**Re-derive every decision** from the stored inputs and check hashes, memos, roots and the context carried between decisions. Tampering tests are in [`test/verify.test.ts`](test/verify.test.ts):
 
 ```bash
 npm run verify -- --state state/desk-local
@@ -279,6 +279,8 @@ web/          dashboard (static; served by src/cli/web.ts)
 - **Simulated swap leg.** The local and devnet swap uses a stand-in venue priced from live mainnet reserves, not a real AMM. Fill prices in the desk ledger are modeled.
 - **Backtest fills are modeled too.** Fills are at the next candle open, plus the CPMM premium, plus decaying displacement from our own buys. Pool depth is reconstructed from the current snapshot under a constant-L assumption, with a turnover floor for collapsed pools. Results are only as good as that model; the sensitivity grid in RESULTS.md shows how much they move.
 - **Keyless R1 is weaker.** Without the Analyst key, LP pulls are inferred from reserve snapshots rather than read from liquidity events.
+- **Keyless R2 sees a short window on busy pools.** The public trades endpoint returns the last 300 trades, which on PUMP is a few minutes. The pass reason says how many minutes it judged on.
+- **Local memos are not checkable later.** In local mode the chain lives inside the desk process, so `verify` can check that each memo text carries its evidence hash but not that it landed. On devnet every memo has an explorer link.
 - **No price support.** A buyback desk can't make a token go up. Harbor measures and constrains how the money is spent.
 
 ## Data attribution
