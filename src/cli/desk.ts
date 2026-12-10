@@ -28,6 +28,9 @@ const interval = Number(arg("interval", String(m.slotMinutes * 60)));
 const jitter = Number(arg("jitter", "180"));
 const g = gecko();
 const store = new DeskStore(arg("state", `state/desk-${exec}`)!);
+// Keep the mandate with its state so `verify --state` re-derives against exactly this mandate.
+mkdirSync(store.dir, { recursive: true });
+if (!existsSync(`${store.dir}/mandate.json`)) writeFileSync(`${store.dir}/mandate.json`, JSON.stringify(m, null, 2) + "\n");
 let mem = store.loadMemory() ?? freshMemory(m);
 if (mem.mandateHash !== mHash) throw new Error(`${store.dir} belongs to mandate ${mem.mandateHash.slice(0, 8)}, not ${mHash.slice(0, 8)}: refusing to run`);
 

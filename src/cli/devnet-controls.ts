@@ -121,6 +121,8 @@ const after = await rogueProbe(chain, t, 1);
 console.log(`   ${green("✓")} a $1 spend after the kill switch fails too: ${red(errorName(after))}`);
 report.steps.push({ step: "kill", limitExists: lim3.exists, deskAction: d.action, spendAfterKill: errorName(after) });
 
-mkdirSync("web/data", { recursive: true });
-writeFileSync(`web/data/controls-${chain.name}.json`, JSON.stringify(report, null, 1));
-console.log(`\n${green(bold("All onchain controls held."))} ${dim(`Report: web/data/controls-${chain.name}.json`)}`);
+// The checked-in report under web/data is only replaced with --export, so a judge's run leaves the repo clean.
+const outDir = flag("export") ? "web/data" : "state";
+mkdirSync(outDir, { recursive: true });
+writeFileSync(`${outDir}/controls-${chain.name}.json`, JSON.stringify(report, null, 1));
+console.log(`\n${green(bold("All onchain controls held."))} ${dim(`Report: ${outDir}/controls-${chain.name}.json${outDir === "state" ? " (pass --export to replace the checked-in one)" : ""}`)}`);

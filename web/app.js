@@ -109,7 +109,7 @@ function renderLedger(d) {
     return;
   }
   const rows = [...d.records].reverse();
-  el.innerHTML = `<p class="note">Every decision, newest first: buys, refusals and waits. Each carries the hash of its full evidence (raw CoinGecko responses + inputs), memo'd onchain and rolled into an hourly Merkle root. <code>npm run verify</code> re-derives each one. Click a row for the rule evidence.</p>
+  el.innerHTML = `<p class="note">Every decision, newest first: buys, refusals and waits. Each carries the hash of its full evidence (the parsed CoinGecko responses it used, each with its raw sha256), memo'd onchain and rolled into an hourly Merkle root. <code>npm run verify</code> re-derives each one. Click a row for the rule evidence.</p>
   <div class="table-wrap"><table>
   <thead><tr><th>Time (UTC)</th><th>Action</th><th class="num">Slice</th><th>Binding</th><th>Reason</th><th class="num">Premium</th><th class="num">IS bps</th><th>Onchain</th></tr></thead>
   <tbody>${rows
@@ -155,7 +155,7 @@ function renderWatch() {
       </tr>`;
     })
     .join("");
-  el.innerHTML = `<p class="note">The same rules as the desk, run in paper mode on several pools at once. Nothing is bought. Every decision is stored with the raw CoinGecko responses it was made from, and its evidence hash, so each refusal was on record before anyone knew whether it was right.</p>
+  el.innerHTML = `<p class="note">The same rules as the desk, run in paper mode on several pools at once. Nothing is bought. Every decision is stored with the CoinGecko data it was made from (parsed responses, each with its raw sha256), and its evidence hash, so each refusal was on record before anyone knew whether it was right.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Token</th><th>Latest</th><th>Why</th><th>Reserve</th><th>Premium vs 7d VWAP</th><th>Buy / refuse / wait</th><th>Decided · evidence</th></tr></thead>
     <tbody>${rows}</tbody>

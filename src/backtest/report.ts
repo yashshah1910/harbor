@@ -135,6 +135,8 @@ export interface Summary {
   medianP95ParticipationHarbor: number;
   /** Fills into slots with no other recorded volume (participation undefined). */
   zeroVolumeFills: { c2: number; twap: number };
+  /** In-window (non-forced) fills, the base for the counts above. */
+  windowFills: { c2: number; twap: number };
 }
 
 export function summarize(rs: PoolResult[]): Summary {
@@ -155,6 +157,7 @@ export function summarize(rs: PoolResult[]): Summary {
     spikeShareSteps: { c0: avg(rs.map((r) => r.c0.spikeShare)), c1: avg(rs.map((r) => r.c1.spikeShare)), c2: avg(rs.map((r) => r.c2.spikeShare)) },
     medianP95ParticipationHarbor: median(rs.map((r) => r.c2.p95Participation)),
     zeroVolumeFills: { c2: rs.reduce((a, r) => a + r.c2.fillsIntoZeroVolume, 0), twap: rs.reduce((a, r) => a + r.twap.fillsIntoZeroVolume, 0) },
+    windowFills: { c2: rs.reduce((a, r) => a + r.c2.windowFills, 0), twap: rs.reduce((a, r) => a + r.twap.windowFills, 0) },
   };
 }
 

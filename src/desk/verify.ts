@@ -1,4 +1,4 @@
-// Re-derives a desk ledger from its stored raw CoinGecko inputs. Used by `npm run verify` and the tests.
+// Re-derives a desk ledger from its stored CoinGecko inputs (parsed responses plus each raw response's sha256). Used by `npm run verify` and the tests.
 // See src/cli/verify.ts for what is checked.
 import { existsSync, readFileSync } from "node:fs";
 import { applyQuote, decide, evidenceHash, nextState, slotOf, EMPTY_STATE, type DecisionInput, type DeskState } from "../core/decide.js";

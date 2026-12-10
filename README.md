@@ -25,8 +25,8 @@ npm run web
 ```
 
 - `npm test` runs the guard, sizing, chain, backtest and verify tests (83 of them).
-- `verify` re-derives a real 10-decision run on PUMP from its stored CoinGecko responses: 2 buys, two refusals for wash-traded volume, and every hourly root.
-- `devnet:controls` runs the Squads v4 controls against the pinned mainnet program in LiteSVM: the cap, the destination lock and the kill switch, with a rogue transfer refused.
+- `verify` re-derives a real 10-decision run on PUMP from its stored CoinGecko data: 2 buys, two refusals for wash-traded volume, and every hourly root.
+- `devnet:controls` runs the Squads v4 controls against the pinned mainnet program in LiteSVM (its report goes to `state/`; the repo stays clean): the cap, the destination lock and the kill switch, with a rogue transfer refused.
 - `web` opens the dashboard at http://localhost:4173. Start with **Ledger**, then **Onchain controls**, then **Backtest**.
 
 ---
@@ -48,7 +48,7 @@ Harbor gives them three things in place of that:
 3. **A record anyone can check.**
    - Every decision, including SKIP, WAIT and PAUSE, gets a memo carrying the sha256 of its evidence.
    - Every hour a Merkle root of that hour's decisions goes onchain.
-   - `npm run verify` re-derives every decision from the stored raw CoinGecko responses. It also rebuilds what the desk carried between decisions instead of trusting it: the day's spend from earlier fills, cooldowns from earlier refusals, and the reserve history the LP-pull rule used.
+   - `npm run verify` re-derives every decision from the stored CoinGecko data it used: the parsed responses (every candle, trade, pool and token field), each with the sha256 of the raw response. It also rebuilds what the desk carried between decisions instead of trusting it: the day's spend from earlier fills, cooldowns from earlier refusals, and the reserve history the LP-pull rule used.
 
 ## How CoinGecko API is used
 

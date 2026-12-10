@@ -11,4 +11,4 @@ data/cache/
 data/backtest/
 
 # a mandate you generate for your own token (npm run mandate -- --write)
-mandate.json
+/mandate.json

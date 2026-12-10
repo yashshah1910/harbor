@@ -56,8 +56,8 @@ function state() {
       return w.length ? w : snapshot?.watch ?? [];
     })(),
     source: live.length ? "live state/" : snapshot ? `snapshot ${snapshot.generatedAt}` : "none",
-    controls: readJson("web/data/controls-devnet.json") ?? readJson("web/data/controls-local.json"),
-    controlsLocal: readJson("web/data/controls-local.json"),
+    controls: readJson("state/controls-devnet.json") ?? readJson("web/data/controls-devnet.json") ?? readJson("state/controls-local.json") ?? readJson("web/data/controls-local.json"),
+    controlsLocal: readJson("state/controls-local.json") ?? readJson("web/data/controls-local.json"),
     backtest: readJson("results/results.json") ?? readJson("web/data/backtest.json"),
     calibration: readJson("results/calibration.json"),
   };
