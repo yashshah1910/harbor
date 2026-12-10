@@ -6,6 +6,29 @@ Entry for the CoinGecko × Superteam *Long Tail* hackathon, Trading & Financial 
 
 > Harbor promises **execution quality you can check**, not price support. Each slice comes with what you paid against the market, how much supply you removed, and what the desk refused to buy and why.
 
+**Judge quickstart** (no keys, no wallet, about two minutes):
+
+```bash
+npm install && npm test
+```
+
+```bash
+npm run verify -- --state examples/desk-pump
+```
+
+```bash
+npm run devnet:controls
+```
+
+```bash
+npm run web
+```
+
+- `npm test` runs the guard, sizing, chain, backtest and verify tests (83 of them).
+- `verify` re-derives a real 10-decision run on PUMP from its stored CoinGecko responses: 2 buys, two refusals for wash-traded volume, and every hourly root.
+- `devnet:controls` runs the Squads v4 controls against the pinned mainnet program in LiteSVM: the cap, the destination lock and the kill switch, with a rogue transfer refused.
+- `web` opens the dashboard at http://localhost:4173. Start with **Ledger**, then **Onchain controls**, then **Backtest**.
+
 ---
 
 ## Who it is for
@@ -199,13 +222,15 @@ npm run devnet:controls
 npm run desk -- --exec local --ticks 8
 ```
 
-One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` holds a 10-decision run on PUMP (about 2.5 hours on 10–11 Dec 2026, local execution: 2 buys of $1, 3 refusals: two live R2 wash refusals at 45.1% and 55.9% round-trip volume and one R2 "can't check", 5 waits; `verify` re-derives all 10 and the 3 hourly roots) plus the paper watchlist.
+One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` (raw evidence in `examples/desk-pump/`) holds a 10-decision run on PUMP (about 2.5 hours on 10–11 Dec 2026, local execution: 2 buys of $1, 3 refusals: two live R2 wash refusals at 45.1% and 55.9% round-trip volume and one R2 "can't check", 5 waits; `verify` re-derives all 10 and the 3 hourly roots) plus the paper watchlist.
 
 **Re-derive every decision** from the stored inputs and check hashes, memos, roots and the context carried between decisions. Tampering tests are in [`test/verify.test.ts`](test/verify.test.ts):
 
 ```bash
 npm run verify -- --state state/desk-local
 ```
+
+`examples/desk-pump/` is the checked-in run behind the dashboard snapshot, with its raw evidence (about 550 KB per decision), so `npm run verify -- --state examples/desk-pump` works on a fresh clone. The desk was stopped mid-hour by the old code, so its last decision is re-derived but not under a root, and `verify` says so. The desk now commits the open hour's root when stopped.
 
 **Shadow watchlist.** The same rules in paper mode on several pools at once; every refusal is stored with its evidence:
 

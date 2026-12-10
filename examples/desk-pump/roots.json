@@ -1,0 +1,20 @@
+[
+ {
+  "hour": "2026-12-10T20",
+  "root": "ac64d754b491a3b77a545b869992cdd344ec7782598efbb4b81a7a494da6134f",
+  "decisions": 1,
+  "signature": "local:2ffBaqcksPJ6qH2f7rvQ2e2PrSsPzix5SJPy6ezBBQbRHsxdj7hRLFJzyUVwojCXcmjKfDuTwkFZX46jq7VtxdEw"
+ },
+ {
+  "hour": "2026-12-10T21",
+  "root": "9f88989b2c2cb547c48a195118cdd90c2f9f6fd0c625047a5c74e89d4a8db471",
+  "decisions": 4,
+  "signature": "local:8gDq5fxe78otB9XaozjnDsE6Q2A2m7a1gviBhDTtwKC4okyhUQY2V9q9MfnAG7wE2AqMesz2bXg67tQpiBHVUkc"
+ },
+ {
+  "hour": "2026-12-10T22",
+  "root": "873b49cefae9964897b79b90a18930b13afa2c5d88f006c57aae5f32666e01cc",
+  "decisions": 4,
+  "signature": "local:5FBCNUi2wiPZKC85oEmDnAEhrCig2uWVwx9mxBU3murp6kb2XpefEi36noiAqnW7BAKgfvDXkHALT8LHmMQYhXAp"
+ }
+]

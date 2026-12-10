@@ -1,0 +1,23 @@
+{
+ "chain": "local",
+ "multisig": "87sgHuyLFbdawskYW4HyjQXHZzhJ5g3dKVRXTc1gdSH4",
+ "vault": "Fh7xtKiPi8gN5uK1js1uriN5fMGaEenDtuysAtNtcoL7",
+ "spendingLimit": "HaEWeqHiwkiHaZXYs5ZDripF2Y1yBzGkWKvpzHNWSbuX",
+ "executor": "E59vcdMCuEwbso6H1JjZDbrrYTKLeDXTfgrzJhSdypSj",
+ "mockUsdcMint": "9936bfKcFDs2nn3Cxd9s6FHEjF9W1NTkMhMTLddTfojG",
+ "mockTokenMint": "793ptTkNQximDqebf6PB9RAWoTT6w3xVPQM92oJikNk6",
+ "limit": {
+  "exists": true,
+  "amount": 30,
+  "remaining": 30,
+  "lastReset": 1796935373,
+  "members": [
+   "E59vcdMCuEwbso6H1JjZDbrrYTKLeDXTfgrzJhSdypSj"
+  ],
+  "destinations": [
+   "5h1Pr6MnKGxNGcgqbMEzdrA9etRv48Dsap6NHug4W4aJ"
+  ],
+  "mint": "9936bfKcFDs2nn3Cxd9s6FHEjF9W1NTkMhMTLddTfojG"
+ },
+ "note": "LiteSVM running the mainnet Squads v4 build (pinned sha256); state lives in this process"
+}
