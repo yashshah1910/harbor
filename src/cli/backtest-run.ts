@@ -258,7 +258,7 @@ function renderMarkdown(r: typeof res): string {
   return `# Harbor backtest results
 
 Generated ${r.generatedAt} from commit \`${r.codeCommit}\` · data tier: ${r.dataTier} · window ${r.window} · mandate \`${r.mandateHash.slice(0, 8)}\`.
-Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed before the first data fetch; the amendments below were each written before any strategy was simulated).
+Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed after the window closed but before this repo fetched its data; the amendments below were each written before any strategy was simulated).
 Data by CoinGecko API (onchain pool OHLCV, reserves).
 
 ## Headline

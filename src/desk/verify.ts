@@ -92,6 +92,19 @@ export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
       if (leaves.length === h.decisions && merkleRoot(leaves) === h.root) rootsOk++;
       else problems.push(`hour ${h.hour}: Merkle root does not match the ledger`);
     }
+    // Every closed hour (all but the ledger's last) must be covered in full by its longest root, so a record
+    // slipped into an hour after its root was committed is caught.
+    const hourOf = (r: { t: number }) => new Date(r.t * 1000).toISOString().slice(0, 13);
+    const lastHour = recs.length ? hourOf(recs[recs.length - 1]) : null;
+    const covered = new Map<string, number>();
+    for (const h of roots) covered.set(h.hour, Math.max(covered.get(h.hour) ?? 0, h.decisions));
+    const counts = new Map<string, number>();
+    for (const r of recs) counts.set(hourOf(r), (counts.get(hourOf(r)) ?? 0) + 1);
+    for (const [hour, n] of counts) {
+      if (hour === lastHour) continue;
+      const c = covered.get(hour) ?? 0;
+      if (c < n) problems.push(`hour ${hour}: ${n - c} decision(s) not covered by any committed root`);
+    }
   }
   return {
     total: recs.length,

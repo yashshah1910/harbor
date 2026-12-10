@@ -82,6 +82,20 @@ describe("verify", () => {
     unlinkSync(join(dir, "roots.json"));
   });
 
+  it("flags decisions in a closed hour that no committed root covers", () => {
+    const lines = ledgerLines();
+    const leaves = lines.map((l) => JSON.parse(l).evidenceHash);
+    const hour = new Date(T0 * 1000).toISOString().slice(0, 13);
+    // Only the first decision of the hour was committed; a later record (next hour) closes the hour.
+    writeFileSync(join(dir, "roots.json"), JSON.stringify([{ hour, root: merkleRoot(leaves.slice(0, 1)), decisions: 1, signature: null }]));
+    const later = { ...JSON.parse(lines[2]), sliceId: "later", t: T0 + 3 * 3600 };
+    writeFileSync(join(dir, "ledger.jsonl"), [...lines, JSON.stringify(later)].join("\n") + "\n");
+    const v = verifyStore(m, new DeskStore(dir));
+    expect(v.problems.some((p) => p.includes(`hour ${hour}: 2 decision(s) not covered`))).toBe(true);
+    writeFileSync(join(dir, "ledger.jsonl"), lines.join("\n") + "\n");
+    unlinkSync(join(dir, "roots.json"));
+  });
+
   it("catches a doctored day ledger (spent rewritten) in the stored context", () => {
     const lines = ledgerLines();
     const rec = JSON.parse(lines[1]);
