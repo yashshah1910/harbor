@@ -57,6 +57,26 @@ Dropped pools are listed in the results with that reason. Nothing else is droppe
 
 Seed: `harbor-2026-12-11`.
 
+### Amendment 2 (11 Dec 2026, after the first selection, before any backtest candle was fetched)
+
+The first keyless selection (`prereg/universe-v1.json`, kept unchanged) found **3 eligible pools in 800
+listing rows**. The dex listings are sorted by today's volume and transaction count, and nearly every row
+is a pool created in the last day or two, so almost none has the 28-day warm-up. No backtest data had been
+fetched and no result had been computed.
+
+Added source, same eligibility rule, same bands, same seed and hash order:
+
+1. The network-wide listing `/networks/solana/pools`, `sort ∈ {h24_volume_usd_desc, h24_tx_count_desc}`,
+   pages 1–10. Its rows on PumpSwap or DAMM v2 are candidates too.
+2. Its base tokens (excluding SOL, USDC, USDT), ordered by `sha256(seed + ":" + mint)`, first 150.
+3. For each, `/networks/solana/tokens/{mint}/pools` (first page). Rows on PumpSwap or DAMM v2 are candidates.
+
+This reaches established tokens' PumpSwap and DAMM v2 pools, including ones whose liquidity has since
+collapsed, which today's volume-sorted listings never show. The dex-listing rows from the first selection
+are reused as fetched (their hash is in `universe-v1.json`). The result is `prereg/universe.json`.
+The remaining bias, stated with the results: every candidate is reached through a token that some pool
+still trades actively today.
+
 ## Strategies
 
 Identical total USDC per pool.

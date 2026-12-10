@@ -9,6 +9,8 @@ export interface Plan {
   dexes: string[];
   listingSorts: string[];
   listingPages: number;
+  /** Amendment 2: established tokens' pools, found through the network-wide listing and /tokens/{mint}/pools. */
+  tokenPools?: { networkListingSorts: string[]; networkListingPages: number; maxTokens: number };
   quoteMints: string[];
   excludedBaseMints: string[];
   bands: { name: string; min: number; max: number | null; count: number; forced?: string[]; dead?: boolean }[];
@@ -82,21 +84,72 @@ export function candidateFromApi(d: any, source: string): Candidate {
 }
 
 /** Fetches the keyless candidate listings, plus megafilter dead pools when an Analyst key is set. */
-export async function fetchCandidates(c: GeckoClient, p: Plan, log: (s: string) => void): Promise<{ candidates: Candidate[]; provs: Provenance[] }> {
+export async function fetchCandidates(
+  c: GeckoClient,
+  p: Plan,
+  log: (s: string) => void,
+  prior?: { candidates: Candidate[]; provs: Provenance[] },
+): Promise<{ candidates: Candidate[]; provs: Provenance[] }> {
   const out: Candidate[] = [];
   const provs: Provenance[] = [];
-  for (const dex of p.dexes)
-    for (const sort of p.listingSorts)
-      for (let page = 1; page <= p.listingPages; page++) {
-        const f = await c.get(`/networks/solana/dexes/${dex}/pools`, { sort, page });
-        provs.push(f.prov);
-        const rows = f.data.data ?? [];
-        for (const d of rows) out.push(candidateFromApi(d, `${dex}/${sort}/p${page}`));
-        log(`listing ${dex} ${sort} page ${page}: ${rows.length}`);
-        if (!rows.length) break;
-      }
+  if (prior) {
+    // The dex listings fetched for the first selection (amendment 2 keeps them as they were).
+    out.push(...prior.candidates.filter((x) => !x.source.startsWith("network/") && !x.source.startsWith("token/")));
+    provs.push(...prior.provs.filter((x) => x.endpoint.includes("/dexes/")));
+    log(`reusing ${out.length} dex-listing rows from the first selection`);
+  } else
+    for (const dex of p.dexes)
+      for (const sort of p.listingSorts)
+        for (let page = 1; page <= p.listingPages; page++) {
+          const f = await c.get(`/networks/solana/dexes/${dex}/pools`, { sort, page });
+          provs.push(f.prov);
+          const rows = f.data.data ?? [];
+          for (const d of rows) out.push(candidateFromApi(d, `${dex}/${sort}/p${page}`));
+          log(`listing ${dex} ${sort} page ${page}: ${rows.length}`);
+          if (!rows.length) break;
+        }
   // The base listing has no relationships for dex on some rows; fill from the path.
   for (const x of out) if (!x.dex) x.dex = x.source.split("/")[0];
+
+  if (p.tokenPools) {
+    // Amendment 2: today's busiest pools are days old, so the dex listings alone hold almost no pool
+    // with a warm-up. Take base tokens from the network-wide listing (any dex), then list each token's
+    // pools; its PumpSwap / DAMM v2 pools enter as candidates under the same eligibility rule.
+    const mints = new Set<string>();
+    for (const sort of p.tokenPools.networkListingSorts)
+      for (let page = 1; page <= p.tokenPools.networkListingPages; page++) {
+        const f = await c.get(`/networks/solana/pools`, { sort, page, include: "base_token,quote_token,dex" });
+        provs.push(f.prov);
+        const rows = f.data.data ?? [];
+        for (const d of rows) {
+          const cand = candidateFromApi(d, `network/${sort}/p${page}`);
+          out.push(cand);
+          if (cand.baseMint && !p.excludedBaseMints.includes(cand.baseMint)) mints.add(cand.baseMint);
+        }
+        log(`network listing ${sort} page ${page}: ${rows.length}`);
+        if (!rows.length) break;
+      }
+    const order = [...mints].sort((a, b) => (sha256Hex(`${p.seed}:${a}`) < sha256Hex(`${p.seed}:${b}`) ? -1 : 1)).slice(0, p.tokenPools.maxTokens);
+    for (const [i, mint] of order.entries()) {
+      try {
+        const f = await c.get(`/networks/solana/tokens/${mint}/pools`, { include: "base_token,quote_token,dex" });
+        provs.push(f.prov);
+        const rows = f.data.data ?? [];
+        let kept = 0;
+        for (const d of rows) {
+          const cand = candidateFromApi(d, `token/${mint}`);
+          if (p.dexes.includes(cand.dex)) {
+            out.push(cand);
+            kept++;
+          }
+        }
+        log(`token ${i + 1}/${order.length} ${mint.slice(0, 6)}…: ${rows.length} pools, ${kept} on ${p.dexes.join("/")}`);
+      } catch (e) {
+        log(`token ${mint}: ${(e as Error).message.slice(0, 120)}`);
+      }
+    }
+  }
+
   if (c.hasAnalyst) {
     const hours = Math.floor((Date.now() - Date.parse(p.createdBefore)) / 3.6e6);
     for (const dex of p.dexes)

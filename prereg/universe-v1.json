@@ -1,0 +1,413 @@
+{
+ "selectedAt": "2026-12-10T19:51:42.122Z",
+ "tier": "keyless",
+ "seed": "harbor-2026-12-11",
+ "candidates": 800,
+ "candidatesSha256": "9fa98181f2b21a3f87d64a2c15edb8d1c2ecf5319b126228ea4db5eb92f89652",
+ "listingProvenance": [
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "1"
+   },
+   "fetchedAt": 1796931818,
+   "sha256": "36fcd4157b69c785d1fc8de632c7235aaffb78694d8d3be0028892f28b2e8078"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "2"
+   },
+   "fetchedAt": 1796931821,
+   "sha256": "69611a4908b9c63b6df73a04f6673bc69c73efcaa7a3f7e13ada4b2dfd2f2dbf"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "3"
+   },
+   "fetchedAt": 1796931823,
+   "sha256": "1aca889901b5dbbeaf3bf400265063b8c9ca30918d16ff51b6da235cdcba0ff7"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "4"
+   },
+   "fetchedAt": 1796931830,
+   "sha256": "878a35347b26a5e5f40ac6cc3d40937f65d8eb0050fc2dc72a99f5c01bfe177b"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "5"
+   },
+   "fetchedAt": 1796931845,
+   "sha256": "d6aaeced4e280a9f05902976b243bc654f688beaa5b165b55e58ca8daa16220f"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "6"
+   },
+   "fetchedAt": 1796931859,
+   "sha256": "a1b81db62f92a27472713cba66d0110e55b3390089db5bb5b20037eb673ef8bf"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "7"
+   },
+   "fetchedAt": 1796931866,
+   "sha256": "310fd811bd1df5af4bffe46e776ff7bd5bf09641c6d5ff172e39c93412199a55"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "8"
+   },
+   "fetchedAt": 1796931880,
+   "sha256": "d3e70af895b5cbbcaee6a9d20f384858d7520ec83f37e293603459634f09f605"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "9"
+   },
+   "fetchedAt": 1796931894,
+   "sha256": "bd1d64c5683be952e4aaeb6a0bb60e97b133feca8d24c9cc19703a5a9f363522"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "10"
+   },
+   "fetchedAt": 1796931901,
+   "sha256": "fac67fee7aab175526755d845ef3364c99e37838da1eb2b9806f5697681442e4"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "1"
+   },
+   "fetchedAt": 1796931915,
+   "sha256": "ac914bb08b8f531e603a30870de5088bb60bb4edddf7cd5f7c0d2b5dfe4ed1df"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "2"
+   },
+   "fetchedAt": 1796931930,
+   "sha256": "f3785a3cd465e06c1e92cba3feebacd0f3b8ccf11ecb01d03963da1ff83a4eb4"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "3"
+   },
+   "fetchedAt": 1796931944,
+   "sha256": "e62e3168c86f585b05a5e59f3ba73e1c21cece18e66226c856e5e85ddb7a6b3c"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "4"
+   },
+   "fetchedAt": 1796931951,
+   "sha256": "906ec0143e46cf44cd8b0f83306d72f8a610749ec0fb16a8eec235b7e9a5e1cb"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "5"
+   },
+   "fetchedAt": 1796931966,
+   "sha256": "e4fe6a547929ae7e3a4d249b26e61b5043df4124cbf191f822115a900a9210a3"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "6"
+   },
+   "fetchedAt": 1796931996,
+   "sha256": "2d9210df1829df6ccc916562db2b8cf3212200951ab531913a5724edc2033158"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "7"
+   },
+   "fetchedAt": 1796931999,
+   "sha256": "fd461df23ece2410443e03869d3533157536bca63056f5259faa495360dcc39a"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "8"
+   },
+   "fetchedAt": 1796932014,
+   "sha256": "0267a5f985368f0ed7229da5dd2fe9bcffc67252fb77b5145c75fa2d34a67d38"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "9"
+   },
+   "fetchedAt": 1796932028,
+   "sha256": "0d30a0297c245ab6bb758b4d5a76046f65558bf861bd0ced496ce9685e8b1de8"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/pumpswap/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "10"
+   },
+   "fetchedAt": 1796932058,
+   "sha256": "4e5c706ffc4228918d01f77fa3d338f9d4ddc06b52f8f0357227c099150fe836"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "1"
+   },
+   "fetchedAt": 1796932073,
+   "sha256": "b606ffffcc26d0e73ddb7b93112676f9d2dce1fa6724c473fe1c62b01f981cc1"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "2"
+   },
+   "fetchedAt": 1796932088,
+   "sha256": "ba05beb4aa3a546f7da46b69bf7824947c930cca95cd822024094f843fd38382"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "3"
+   },
+   "fetchedAt": 1796932094,
+   "sha256": "49ea8852cc011845af786f46913dd33ded6edd1c403f2e9f9597528bef0dcb90"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "4"
+   },
+   "fetchedAt": 1796932109,
+   "sha256": "03ed4e088d84b9267ca259f526f1338634bdb27b347d51d1c6d115b7ff9732ef"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "5"
+   },
+   "fetchedAt": 1796932124,
+   "sha256": "5f605c5d2ec05ab6c3a3adf37baffe3df098221e9fa3e4ea3d7b6b60bceae0dc"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "6"
+   },
+   "fetchedAt": 1796932130,
+   "sha256": "e276d2da61c2b2bebdf38936c15a8d80bf60d4098b916b8ff797d9ab256c42ec"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "7"
+   },
+   "fetchedAt": 1796932145,
+   "sha256": "c01d72314094418d7ef4f9298232d0b73ffd634d00aed0d362ac6729cdd98f52"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "8"
+   },
+   "fetchedAt": 1796932159,
+   "sha256": "378e607732c39c7b46008faa474b778cb0700a7a0b595bf6e34e6b44cc1267cc"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "9"
+   },
+   "fetchedAt": 1796932166,
+   "sha256": "e4ebebe112669230c1e7e4ec6f8f64c8fb80cbc6098750e305c9b55d84c208ca"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_volume_usd_desc",
+    "page": "10"
+   },
+   "fetchedAt": 1796932181,
+   "sha256": "4302978bc55eb1d6459c4f3e769bd4e4832565355421f09b21bc35de7d1224a1"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "1"
+   },
+   "fetchedAt": 1796932195,
+   "sha256": "9f23d7dcfc9adff99c4af90f768e483669acd09a909fbea743f05c1450375846"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "2"
+   },
+   "fetchedAt": 1796932201,
+   "sha256": "80eb698d4d26a218d1286a599a9c86cfcd69c7ef3b9385795473be78c054fa20"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "3"
+   },
+   "fetchedAt": 1796932216,
+   "sha256": "c6c04ce14e97ebf6d31d3398a4d96e599cd9e2034edd601cf22fd7b86dfe3355"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "4"
+   },
+   "fetchedAt": 1796932231,
+   "sha256": "1310909564de573a6d2ad49aa5ebc6196223a6541266b3f4a81bff5548a541a3"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "5"
+   },
+   "fetchedAt": 1796932245,
+   "sha256": "ba88ea198aaec778594ef171630efabbe3645c5d8fbc68e2de7613c17057d3c8"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "6"
+   },
+   "fetchedAt": 1796932251,
+   "sha256": "b6c6f64c9d328cc4db0d812db14e45a192730713014474b6d7b6ea5f066c6952"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "7"
+   },
+   "fetchedAt": 1796932266,
+   "sha256": "b7abbd30707868938ce08a2cc15034fe93bb00a9365416c7f0ff7faeb9ca99ff"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "8"
+   },
+   "fetchedAt": 1796932280,
+   "sha256": "1e88d52bd2e5b209213094a3e635175c4970d206244f030728b061b81978f388"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "9"
+   },
+   "fetchedAt": 1796932287,
+   "sha256": "47a16fc97e18460c73b1293f51af10a28b19230a751a97d982690c2c0c9af9d0"
+  },
+  {
+   "endpoint": "/networks/solana/dexes/meteora-damm-v2/pools",
+   "params": {
+    "sort": "h24_tx_count_desc",
+    "page": "10"
+   },
+   "fetchedAt": 1796932302,
+   "sha256": "e5c087673e39f56374aab09a46dc6416d954e0f8f26ac9cebef52aee7ad65060"
+  }
+ ],
+ "selected": [
+  {
+   "address": "9B8xXGabWeEfCLzwHAwwbjZjQamiFsh7WC8Y5bkvPbqP",
+   "name": "RIV / SOL",
+   "dex": "meteora-damm-v2",
+   "baseMint": "2bpT3ksMdwdZ6DuHyq3FDUr7HDwvZ5DRZoT1fUPALJaH",
+   "quoteMint": "So11111111111111111111111111111111111111112",
+   "createdAt": "2026-03-23T14:30:29Z",
+   "reserveUsd": 217594.3266,
+   "volume24h": 354485.187837968,
+   "source": "meteora-damm-v2/h24_volume_usd_desc/p5",
+   "band": "$50k-250k",
+   "dead": false,
+   "rank": "fad18f166709b972f96efb09985701d636a240796c29687b721a6315dd39fa93"
+  },
+  {
+   "address": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+   "name": "PUMP / USDC",
+   "dex": "pumpswap",
+   "baseMint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+   "quoteMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "createdAt": "2026-05-01T00:00:00Z",
+   "reserveUsd": 17894426.3873,
+   "volume24h": 2072680.01392199,
+   "source": "pumpswap/h24_volume_usd_desc/p9",
+   "band": "$5M+",
+   "dead": false,
+   "rank": "5ff6efb5a3ac61eb5ed36e0943322b5d578b1f5522c791ab604a7206b1a9e737"
+  },
+  {
+   "address": "EgwPpoNB4ZAnTUDPPLKpiuUUwWoLReFyrh9L22FoAmqg",
+   "name": "WBTC / SOL",
+   "dex": "meteora-damm-v2",
+   "baseMint": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+   "quoteMint": "So11111111111111111111111111111111111111112",
+   "createdAt": "2026-05-01T02:49:44Z",
+   "reserveUsd": 10788.9834,
+   "volume24h": 13957.385779841,
+   "source": "meteora-damm-v2/h24_tx_count_desc/p10",
+   "band": "collapsed (<$50k today)",
+   "dead": true,
+   "rank": "6fa677c2247be4a783b5642fe357fa3f85afb73e257cb080692d16f89c71c1be"
+  }
+ ]
+}
