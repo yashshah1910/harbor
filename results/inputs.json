@@ -1,0 +1,225 @@
+{
+ "note": "reserve snapshots used by the depth model, and candle hashes, pinned at the first run",
+ "pools": {
+  "4yFioXwUAiVqUN6c9VRiz8aM6zUA4eoB52Nv4Git1bAx": {
+   "snapshot": {
+    "y": 1257.362891678,
+    "quotePriceUsd": 59.37445026553222,
+    "basePriceUsd": 0.0022739007187226237,
+    "reserveUsd": 148798.1465,
+    "fetchedAt": 1796934336
+   },
+   "candlesSha256": "faf19d30ec07a868b7c8be5026c0a26e6309fb2629e4dce036c18b27d2710594",
+   "candles": 25859
+  },
+  "AtFKRo6ja43LZJaLwUuCbVTkgLAnweh9kwGopnYMiUpp": {
+   "snapshot": {
+    "y": 444.130920407,
+    "quotePriceUsd": 60.1052782969,
+    "basePriceUsd": 0.007598568858,
+    "reserveUsd": 53240.0333,
+    "fetchedAt": 1796934349
+   },
+   "candlesSha256": "fcea91c86977d4fb276fa4ae2ed87b9212a6357bd9aae8cdcbebde46ce2b766a",
+   "candles": 25501
+  },
+  "H6gcHGx6HrDtwjBLfcRrNvp1yqNnXsYCwaNVhcSSnLdc": {
+   "snapshot": {
+    "y": 1088.656767554,
+    "quotePriceUsd": 59.56600399305882,
+    "basePriceUsd": 0.0030562345195388786,
+    "reserveUsd": 129200.5393,
+    "fetchedAt": 1796934362
+   },
+   "candlesSha256": "3a7ac7c359a4971aa456536518307423bd254cb10ef563220b1bc3de809122a7",
+   "candles": 25808
+  },
+  "HH4D2z7SkBtoS2DAwzs1XCwSRWYbk14KNueU1KhmZcEV": {
+   "snapshot": {
+    "y": 1556.014354918,
+    "quotePriceUsd": 59.41072674205248,
+    "basePriceUsd": 0.002595249783221725,
+    "reserveUsd": 183836.8987,
+    "fetchedAt": 1796934375
+   },
+   "candlesSha256": "fec92796cbce58ead058302dfde783463976c01718e0b39f3f8e5b1bbd6ebcf7",
+   "candles": 25901
+  },
+  "Fsh341BW29hKREf9tuWqKBXxRSXNV3752E7pgH4LPXqU": {
+   "snapshot": {
+    "y": 1014.637794731,
+    "quotePriceUsd": 59.518778568396094,
+    "basePriceUsd": 0.0031636776913324463,
+    "reserveUsd": 119782.8869,
+    "fetchedAt": 1796934389
+   },
+   "candlesSha256": "a2ffa3de54e0e18cd59056200046546107748e6da7f0a726b67ee36de8b97bd4",
+   "candles": 25877
+  },
+  "NsoQMPMyzegUxy5HVYYjKmGUS7hutRXC1tdopQ1UR7E": {
+   "snapshot": {
+    "y": 121134.417142,
+    "quotePriceUsd": 1.0015997654664661,
+    "basePriceUsd": 0.7149885618193654,
+    "reserveUsd": 603245.8893,
+    "fetchedAt": 1796934403
+   },
+   "candlesSha256": "174ec4acd5aff19783254ecb138e00e5ee084bd8c88a37d659434c3e9c18ed5b",
+   "candles": 25643
+  },
+  "8yzZgcvzk353JqUbTHeHUUA5kJhZb1EimJwCcXLCM4LH": {
+   "snapshot": {
+    "y": 3519.219643403,
+    "quotePriceUsd": 59.2660352028454,
+    "basePriceUsd": 0.010171584402729505,
+    "reserveUsd": 417551.4696,
+    "fetchedAt": 1796934415
+   },
+   "candlesSha256": "456d813a57ca182f76a4be824877d37950388128c8e19920a4c004cf3037b064",
+   "candles": 25810
+  },
+  "FKfRK3WdaGXokysR1fPGgCDEeGkV1b1YYnX9ykVpG3JG": {
+   "snapshot": {
+    "y": 3124.423713433,
+    "quotePriceUsd": 59.2631920714584,
+    "basePriceUsd": 0.013038919245488457,
+    "reserveUsd": 369672.0474,
+    "fetchedAt": 1796934427
+   },
+   "candlesSha256": "5ba41d7c05f05b1bbea0906ca84540bdff14378cbef9e006c120c5f51eb07b06",
+   "candles": 25903
+  },
+  "8EDy9QEA8rcV3i96mvQ1foNXhfNQm1KJSZn3fxU46s1f": {
+   "snapshot": {
+    "y": 0.733607649,
+    "quotePriceUsd": 59.32240436111867,
+    "basePriceUsd": 0.007120438534262894,
+    "reserveUsd": 357461.3243,
+    "fetchedAt": 1796934441
+   },
+   "candlesSha256": "d1774d3b6a032458d6679dc288da8ebeb7a6349bae23f1e76ee8d1e3fc1ea9d3",
+   "candles": 24739
+  },
+  "3KFCgJ5R3zshW8hTDbzjSrrKSRYmKvsMfhc4Vo4iddxD": {
+   "snapshot": {
+    "y": 2318.667214121,
+    "quotePriceUsd": 59.2285756572839,
+    "basePriceUsd": 0.0022544473586534413,
+    "reserveUsd": 271756.0877,
+    "fetchedAt": 1796934464
+   },
+   "candlesSha256": "fb0cf4fa990daa52ef75367b77c54773d4d7558d6f8f9e04946e3b740c50c7da",
+   "candles": 25920
+  },
+  "HMzvsEEmtzHhvZNw9uwbaG85HCTmFnkbhzUx16cy7ca3": {
+   "snapshot": {
+    "y": 10486.020291573,
+    "quotePriceUsd": 59.245693971917625,
+    "basePriceUsd": 0.019015777917100435,
+    "reserveUsd": 1243570.9295,
+    "fetchedAt": 1796934488
+   },
+   "candlesSha256": "77b5c7354b161219c57328cd05d7841202b66d7857a126392222d6fa8372fc8a",
+   "candles": 25920
+  },
+  "BnztueWcXv93mgW7yJe8WYpnCxpz34nujPhfjQT6SLu1": {
+   "snapshot": {
+    "y": 876028.888653,
+    "quotePriceUsd": 1.0016060529612243,
+    "basePriceUsd": 0.17049714848499406,
+    "reserveUsd": 2125613.0691,
+    "fetchedAt": 1796934502
+   },
+   "candlesSha256": "e238aa081a65e4cc5835bf12c2575d9b66c5043138ebca50995473468301a962",
+   "candles": 25803
+  },
+  "5wNu5QhdpRGrL37ffcd6TMMqZugQgxwafgz477rShtHy": {
+   "snapshot": {
+    "y": 9300.222490991,
+    "quotePriceUsd": 59.31249114127645,
+    "basePriceUsd": 0.019322647862392836,
+    "reserveUsd": 1101273.121,
+    "fetchedAt": 1796934514
+   },
+   "candlesSha256": "4eba086437e726cc09f84c4b751bf6e31fb9631b1b60671978487fe87a28c008",
+   "candles": 25920
+  },
+  "4w2cysotX6czaUGmmWg13hDpY4QEMG2CzeKYEQyK9Ama": {
+   "snapshot": {
+    "y": 13743.554596621,
+    "quotePriceUsd": 59.33471985619298,
+    "basePriceUsd": 0.020230166146429588,
+    "reserveUsd": 1631055.3997,
+    "fetchedAt": 1796934527
+   },
+   "candlesSha256": "402fcd44198874386dd774b0fe673eff85b95bdef2820608ddac4faee6dc1b6e",
+   "candles": 25920
+  },
+  "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd": {
+   "snapshot": {
+    "y": 8911947.565231,
+    "quotePriceUsd": 1.001806165062485,
+    "basePriceUsd": 0.002437514947897257,
+    "reserveUsd": 17838646.7633,
+    "fetchedAt": 1796934215
+   },
+   "candlesSha256": "bed9538faaf3a00a3342a04457aeb2c5bc6984a2cb5337fc292a726b44731b80",
+   "candles": 25920
+  },
+  "FmdCqzoDnF6TJhBWCfS1Ps17RqZm14U4r3YasL7UGHPW": {
+   "snapshot": {
+    "y": 27.731443821,
+    "quotePriceUsd": 60.3494983075,
+    "basePriceUsd": 0.000002419920835,
+    "reserveUsd": 3458.226,
+    "fetchedAt": 1796934229
+   },
+   "candlesSha256": "ba8683906d26eb578b37a514c275e051d9935b69de0be3942fc3152752bcabae",
+   "candles": 15564
+  },
+  "GsubXWu4DMas9AcTNMsNSUQPBVRwxB27QcqxEgWVEjKe": {
+   "snapshot": {
+    "y": 0.160176554,
+    "quotePriceUsd": 59.295362516148074,
+    "basePriceUsd": 0.011650101980227838,
+    "reserveUsd": 20.4444,
+    "fetchedAt": 1796934238
+   },
+   "candlesSha256": "a1867a4599fd6610142c2c9681d78f9a1fe8c7e8d85bf2b77baac882ed542416",
+   "candles": 20469
+  },
+  "6mb1JRJgrFa4NFZjfpS81py5G4QzvW2hX5TiFrHJtH7o": {
+   "snapshot": {
+    "y": 846.144142,
+    "quotePriceUsd": 1.0018052484,
+    "basePriceUsd": 0.06900586031,
+    "reserveUsd": 1774.8994,
+    "fetchedAt": 1796934553
+   },
+   "candlesSha256": "f346a75704374395609fe08859bdf0ea9da2e50f0e824bd16223df56bd5be44c",
+   "candles": 17341
+  },
+  "D631NgdEifGuxfHMAhQiJiKfLcjZPNK8eRCkghzJE3LZ": {
+   "snapshot": {
+    "y": 32.082953205,
+    "quotePriceUsd": 59.8159679148,
+    "basePriceUsd": 0.000002457899556,
+    "reserveUsd": 3809.6355,
+    "fetchedAt": 1796934563
+   },
+   "candlesSha256": "ab19af60336cf5d3ba6da32a60e06e4515689ba8d3c98f7a9ecc0005bb7139aa",
+   "candles": 16635
+  },
+  "8o6xnJsYoRvD751e969vapxhwQTfT7s4UtkcuPTnUxwQ": {
+   "snapshot": {
+    "y": 29.230821668,
+    "quotePriceUsd": 59.9979001372,
+    "basePriceUsd": 0.00000217136638,
+    "reserveUsd": 3617.8905,
+    "fetchedAt": 1796934584
+   },
+   "candlesSha256": "44968526b663c4b8c3d4a3e5101d00de8966c28be94c825a62301ca34600c482",
+   "candles": 15147
+  }
+ }
+}
