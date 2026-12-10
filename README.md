@@ -147,10 +147,10 @@ Full tables in [`results/RESULTS.md`](results/RESULTS.md) and the Backtest tab.
 
 - **Preregistered headline:** Harbor paid less than TWAP in 14 of 20 pools, median −526 bps of average price. Don't read much into that number, for two reasons.
 - **Six pools never tested Harbor.** The five collapsed pools and CRUSH traded too little before the window ($111/day at most). Their $10/day budget never cleared Harbor's caps, so all of it was bought in the day after the window. On the **14 pools where Harbor did buy**: cheaper than TWAP in 10, median −385 bps, only 1 significantly better and 0 worse.
-- **The market fell.** The median pool fell 48%, and Harbor's caps and premium rule defer spending, so spending later won. On the 14 tested pools the mean gap (−371 bps) splits into caps and deferral −266, premium rule −101, guards −4.
-- **What survives the drift (exploratory, not preregistered):** compare Harbor's in-window fills with a TWAP that spends exactly the same dollars on the same days. Harbor is cheaper in **14 of 14** pools, median **−62 bps** (11 significant), and −90 bps with each pool's trend removed. That is timing within the day: the premium rule buys when the price sits below its 7-day VWAP, without looking ahead.
+- **The market fell.** The median pool fell 48%, and Harbor's caps and premium rule defer spending, so spending later won. On the 14 tested pools the gap (mean −371, median −341 bps) splits into caps and deferral −266 (median −12), premium rule −101 (median −170) and guards −4 (median −1). The premium rule's step is itself largely drift: it spends less when the price is above its 7-day VWAP.
+- **No evidence of timing skill.** An exploratory comparison with a TWAP spending the same dollars on the same days looked good (Harbor cheaper in 14 of 14, median −62 bps). But it gives Harbor the same edge or more on price paths with every return's sign flipped at random (medians −64 to −105 bps), so the benchmark favours Harbor by construction. We report it and the null side by side, and claim nothing from it.
 - **At treasury scale the caps cost money.** At a fixed $10k/day Harbor is cheaper than TWAP in only 8 of 20 (median +1,274 bps, 4 significantly worse). The caps push most of the budget past the window, and the preregistered one-day forced completion then moves thin pools hard. A live desk doesn't force completion, and `npm run mandate` flags such a budget as not feasible before anyone signs.
-- **Also:** Harbor spent 2.3% of its tested-pool dollars in reverted spikes, vs 4.6% for TWAP and one-shot. It never planned a slice above its participation, impact or premium limits.
+- **What the backtest does support is about risk, not price.** Harbor never planned a slice above its participation, impact or premium limits, and spent 2.3% of its tested-pool dollars in reverted spikes vs 4.6% for TWAP and one-shot. The guards add about nothing to price, and R1 (LP pulls) and R2 (wash) can't be replayed from candles. Their case is the refusals the live desk records, not a backtest number.
 - **Disclosed in Deviations:** the live bands are survivors (picked by today's volume and reserves). The plan was committed after the window closed but before this repo fetched its data. The analyses above were added after the first run, following an independent review, without changing any preregistered number.
 
 Limits: R1 and R2 need liquidity events and per-trade wallets for past months, which candles don't carry, so the backtest tests only PX, R3 and R6. Depth is reconstructed from today's reserves (constant L), and collapsed pools use a turnover floor. Each pool's reserve snapshot is pinned in [`results/inputs.json`](results/inputs.json), so a re-fetch reproduces the depth and reports any candle drift.
@@ -282,7 +282,7 @@ web/          dashboard (static; served by src/cli/web.ts)
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
 - Read the warning card first. The headline (cheaper than TWAP in 14/20) is mostly a 48% falling market, and 6 pools never let Harbor buy at all (the Forced column at 100%).
-- What survives: on the same dollars on the same days, Harbor's timing beat TWAP in 14 of 14 tested pools, median −62 bps (exploratory). At $10k/day the caps cost money, which is why `npm run mandate` checks feasibility first.
+- What it does support: no slice past Harbor's own limits, and half the spend in reverted spikes. A same-dollars timing comparison looked good but wins just as much on random paths, so we show the null and claim nothing. At $10k/day the caps cost money, which is why `npm run mandate` checks feasibility first.
 - "We preregistered it, ran it, and report what it says, including where it doesn't flatter us."
 
 **2:35–3:00 · Kill switch and close.**
@@ -300,7 +300,7 @@ web/          dashboard (static; served by src/cli/web.ts)
 - **The onchain cap reading is taken as recorded.** `verify` re-derives every decision from the cap reading stored with it and checks the reading never exceeds H, but in local mode it cannot re-read the spending limit afterwards. On devnet the limit account is public and can be checked against the explorer.
 - **R0's snapshot age is our own fetch time.** The pool endpoint carries no update time, so R0's freshness test really rests on the newest candle's age.
 - **An R5 pause doesn't lift itself.** If the mint or freeze authority changes, the desk pauses. It resumes only when the multisig approves a new mandate with the new authorities (a new mandate hash, so a new state and ledger).
-- **The backtest's favourable headline is mostly drift.** What survives is a within-day timing edge on the same dollars (exploratory), and at large budgets the caps cost money. See "What it found" above.
+- **The backtest shows no price edge.** Its favourable headline is mostly drift, it finds no timing skill, and at large budgets the caps cost money. What Harbor offers is control and an audit trail: limits it can't exceed, refusals with evidence, and every decision re-derivable. See "What it found" above.
 - **No price support.** A buyback desk can't make a token go up. Harbor measures and constrains how the money is spent.
 
 ## Data attribution

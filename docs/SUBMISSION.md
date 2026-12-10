@@ -19,15 +19,18 @@ hourly OHLCV, recent trades and token info from the CoinGecko onchain API. From 
   budget;
 - **refuses** when liquidity was just pulled (`liquidity_events` with the Analyst key, reserve history
   without), when volume looks washed (round-trips, one dominant buyer, few effective traders, volume without
-  people), into price spikes, when the token's mint or freeze authority changes, or when the data is stale;
+  people), into price spikes, when the token's mint or freeze authority changes, or when the data is stale.
+  These refusals are a risk control, not a price edge: the backtest can't replay the LP-pull and wash checks,
+  and the ones it can replay add about nothing to the average price;
 - **records the evidence**: the raw responses each decision was made from are hashed into its onchain memo, so
   `npm run verify` can re-derive every decision, including the refusals.
 
 The same data drives a preregistered backtest on 20 PumpSwap and Meteora DAMM v2 pools, collapsed ones
 included. Its headline (Harbor cheaper than TWAP in 14 of 20) is mostly a falling market, and six thin pools
-never let Harbor buy at all; the results say both. What survives the drift (exploratory): on the same dollars
-on the same days, Harbor's timing beat TWAP in 14 of 14 tested pools, median −62 bps. At $10k/day the caps
-cost money, which is what the pre-trade check is for. The same data also drives a pre-trade check (`npm run mandate`) that tells a treasury whether its budget can be spent in
+never let Harbor buy at all; the results say both. It finds no timing skill either: a same-dollars comparison
+that looked favourable wins just as much on randomized price paths, and we publish that null next to it. At
+$10k/day the caps cost money, which is what the pre-trade check is for. What the backtest supports is risk
+control: no slice past Harbor's own limits, and half as much spent in reverted spikes. The same data also drives a pre-trade check (`npm run mandate`) that tells a treasury whether its budget can be spent in
 its pool at all.
 
 ## How does your project use Solana?
