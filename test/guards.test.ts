@@ -151,6 +151,14 @@ describe("decide", () => {
     expect(d.rules.map((r) => r.rule)).toEqual(["R0", "R1", "R2", "R3", "PX", "R5", "R6"]);
     expect(d.slippageBps).toBe(26);
   });
+  it("the demo mandate ($20/day) can buy once its backlog clears the $1 minimum", () => {
+    const demo = demoMandate();
+    // Mid-morning with nothing spent: backlog of the schedule so far, price at its 7d VWAP.
+    const d = decide(input({ mandate: demo, ledger: { day: Math.floor(T / 86400), carryIn: 0, spent: 0 }, onchain: { exists: true, remainingUsd: demo.hardCapUsd } }));
+    expect(d.action).toBe("BUY");
+    expect(d.sizing!.size).toBeGreaterThanOrEqual(1);
+    expect(d.sizing!.terms.catchup).toBeGreaterThanOrEqual(1);
+  });
   it("logs every rule even after the first refusal", () => {
     const d = decide(input({ view: calmView({ price: 1.2, price1hAgo: 1.0, twap30m: 1.19, vwap7d: 1.0 }) }));
     expect(d.action).toBe("SKIP");
@@ -179,8 +187,10 @@ describe("decide", () => {
     const p = nextState(EMPTY_STATE, decide(input({ view: calmView({ safety: { mintAuthority: "X", freezeAuthority: "no", isHoneypot: "no" } }) })));
     expect(decide(input({ t: T + 900, state: p })).action).toBe("PAUSE");
   });
-  it("waits (backlog) when the slice is under the minimum", () => {
-    const d = decide(input({ mandate: m, ledger: { day: Math.floor(T / 86400), carryIn: 0, spent: 0 }, onchain: { exists: true, remainingUsd: 30 } }));
+  it("waits (backlog) when what is owed so far is under the minimum", () => {
+    // The desk starts at this slot, so nothing is owed yet but this slot's $0.21.
+    const k = Math.floor((T % 86400) / 900);
+    const d = decide(input({ mandate: m, ledger: { day: Math.floor(T / 86400), carryIn: 0, spent: 0, startSlot: k }, onchain: { exists: true, remainingUsd: 30 } }));
     expect(d.action).toBe("WAIT");
     expect(d.reason).toMatch(/below the \$1\.00 minimum/);
   });

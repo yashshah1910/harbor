@@ -215,3 +215,25 @@ describe("mid-day start", () => {
     expect(r2.schedule.backlog).toBeCloseTo((4 * 20) / 96, 9);
   });
 });
+
+describe("small budgets", () => {
+  it("the $20/day demo buys $1 slices about every 5 slots and spends the day's budget", () => {
+    const m = demoMandate();
+    const flat = new Array(96).fill(1 / 96);
+    const mk = { profile: flat, adtv28: 2_000_000, volumeTrailSlot: 20_000, yEff: 8_886_000, premium: 0 };
+    let l = rollLedger(m, null, 5, 0);
+    const buys: number[] = [];
+    for (let k = 0; k < 96; k++) {
+      const r = sizeSlice(m, k, mk, l, m.hardCapUsd - l.spent);
+      if (!r.belowMin) {
+        buys.push(k);
+        l = { ...l, spent: l.spent + r.size };
+      }
+    }
+    expect(buys.length).toBeGreaterThanOrEqual(18);
+    expect(buys.length).toBeLessThanOrEqual(21);
+    expect(buys[0]).toBeLessThanOrEqual(5);
+    expect(l.spent).toBeGreaterThanOrEqual(19); // the last sub-$1 remainder carries into tomorrow
+    expect(l.spent).toBeLessThanOrEqual(20 + 1e-9);
+  });
+});

@@ -86,13 +86,21 @@ export function sizeSlice(
   const start = Math.min(ledger.startSlot ?? 0, k);
   const backlog = Math.max(0, ledger.carryIn + plannedBefore(mk.profile, k, Bd, start) - ledger.spent);
   const slotsLeft = n - k;
-  const sched = base * mult + backlog / slotsLeft;
+  // Spread the backlog over the rest of the day. When that is below the minimum slice but what is owed
+  // so far (this slot + backlog) has reached it, fire one minimum slice: small budgets then buy about
+  // every s_min / (B_d·h) slots instead of waiting for the evening, when the spread finally clears s_min.
+  const spread = base * mult + backlog / slotsLeft;
+  const owed = base * mult + backlog;
+  const sMinSched = minSlice(m);
+  const sched = spread < sMinSched && owed >= sMinSched ? sMinSched : spread;
 
   const expectedSlotVol = mk.adtv28 * h;
   const part = m.participation * Math.max(0, Math.min(expectedSlotVol, mk.volumeTrailSlot));
   const partDay = Math.max(0, m.participationDay * mk.adtv28 - ledger.spent);
   const imp = impactCap(mk.yEff, m.impactMaxBps, m.poolFeeBps);
-  const catchup = (m.catchupKappa * Bd) / n;
+  // κ·B_d/n stops a backlog turning into one big dump. It never sits below the minimum slice:
+  // with a small budget (the demo's $20/day gives κ·B_d/96 = $0.83 < $1) the desk could otherwise never buy.
+  const catchup = Math.max((m.catchupKappa * Bd) / n, minSlice(m));
   const budgetDay = Math.max(0, Bd * dayShare(mk.profile, start) + ledger.carryIn - ledger.spent);
   const cap = Math.max(0, onchainRemainingUsd);
 
