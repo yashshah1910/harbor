@@ -61,6 +61,26 @@ if (exec !== "paper") {
     }
   }
   signer = treasury!.keys.executor;
+  const lim = await readSpendingLimit(chain, treasury!);
+  mkdirSync(store.dir, { recursive: true });
+  writeFileSync(
+    `${store.dir}/treasury.json`,
+    JSON.stringify(
+      {
+        chain: chain.name,
+        multisig: treasury!.multisigPda.toBase58(),
+        vault: treasury!.vaultPda.toBase58(),
+        spendingLimit: treasury!.spendingLimitPda.toBase58(),
+        executor: treasury!.keys.executor.publicKey.toBase58(),
+        mockUsdcMint: treasury!.usdcMint.toBase58(),
+        mockTokenMint: treasury!.tokenMint.toBase58(),
+        limit: lim,
+        note: chain.name === "local" ? "LiteSVM running the real Squads v4 bytecode; state lives in this process" : "Solana devnet",
+      },
+      null,
+      1,
+    ),
+  );
   console.log(dim(`treasury ${treasury!.multisigPda.toBase58()} on ${chain.name} · spending limit ${treasury!.spendingLimitPda.toBase58()}`));
 }
 

@@ -33,21 +33,31 @@ export interface RawInputs {
   provs: Provenance[];
 }
 
+/** Slow-moving inputs (15-min and hourly candles, token info) are reused for up to an hour. */
+const slowCache = new Map<string, { at: number; value: any }>();
+async function cached<T>(key: string, ttlSec: number, now: number, f: () => Promise<T>): Promise<T> {
+  const hit = slowCache.get(key);
+  if (hit && now - hit.at < ttlSec) return hit.value as T;
+  const value = await f();
+  slowCache.set(key, { at: now, value });
+  return value;
+}
+
 export async function fetchRaw(c: GeckoClient, m: Mandate, asOf: number, prevL: LSnapshot[], log: (s: string) => void = () => {}): Promise<RawInputs> {
   const provs: Provenance[] = [];
   const pool = await fetchPool(c, m.pool);
   provs.push(pool.prov);
   const m1 = await fetchCandles(c, m.pool, "minute", 1, { limit: 1000 });
   provs.push(m1.prov);
-  const m15 = await fetchCandleRange(c, m.pool, "minute", 15, asOf - 15 * 86400, asOf + 60);
+  const m15 = await cached(`m15:${m.pool}`, 3600, asOf, () => fetchCandleRange(c, m.pool, "minute", 15, asOf - 15 * 86400, asOf + 60));
   provs.push(...m15.provs);
-  const h1 = await fetchCandles(c, m.pool, "hour", 1, { limit: 1000 });
+  const h1 = await cached(`h1:${m.pool}`, 1800, asOf, () => fetchCandles(c, m.pool, "hour", 1, { limit: 1000 }));
   provs.push(h1.prov);
   const tr = await fetchTrades(c, m.pool, m.token.mint);
   provs.push(tr.prov);
   let token: SafetyView | null = null;
   try {
-    const ti = await fetchTokenInfo(c, m.token.mint);
+    const ti = await cached(`ti:${m.token.mint}`, 6 * 3600, asOf, () => fetchTokenInfo(c, m.token.mint));
     token = { mintAuthority: ti.info.mintAuthority, freezeAuthority: ti.info.freezeAuthority, isHoneypot: ti.info.isHoneypot };
     provs.push(ti.prov);
   } catch (e) {
