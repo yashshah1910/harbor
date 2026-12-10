@@ -58,8 +58,8 @@ export function reasonFor(r: Omit<PoolResult, "winner" | "reason">): { winner: P
   if (winner === "harbor") {
     if (r.oneshot.costBps - r.c2.costBps > 25) parts.push(`one-shot paid ${(r.oneshot.costBps - r.c2.costBps).toFixed(0)} bps more in modeled impact`);
     if (r.twap.spikeShare - r.c2.spikeShare > 0.005) parts.push(`TWAP spent ${(r.twap.spikeShare * 100).toFixed(1)}% in reverted spikes vs Harbor ${(r.c2.spikeShare * 100).toFixed(1)}%`);
-    if (r.c1.avgPrice < r.c0.avgPrice) parts.push("the premium rule bought more below VWAP");
-    if (!parts.length) parts.push("lower average price from timing (premium multiplier)");
+    if (r.c1.avgPrice < r.c0.avgPrice) parts.push("the premium rule deferred spending into lower prices (in a falling market this is largely drift)");
+    if (!parts.length) parts.push("lower average price, mostly from spending later");
   } else {
     if (r.c2.costBps < 40 && Math.abs(d) < 30) parts.push("deep pool: impact ≈ 0, so pacing adds little");
     if (r.skipEfficacy.usdWeightedBps < 0) parts.push(`Harbor's skipped dollars were spent later at a higher market price (${r.skipEfficacy.usdWeightedBps.toFixed(0)} bps $-weighted)`);

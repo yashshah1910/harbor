@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { demoMandate, mandateHash } from "../core/mandate.js";
 import { adtv, median } from "../core/stats.js";
 import { btConfig, runPool, summarize, type PoolResult } from "../backtest/report.js";
-import type { PoolSeries } from "../backtest/engine.js";
+import { rng, type PoolSeries } from "../backtest/engine.js";
 import { bold, dim, flag, green, yellow } from "./common.js";
 import { canonicalJson, sha256Hex } from "../core/hash.js";
 import { execSync } from "node:child_process";
@@ -25,7 +25,8 @@ function printSummary(res: any) {
     const t = dr.testedSummary;
     console.log(`${dr.untested.length} pools never tested Harbor (no in-window buy). On the ${t.pools} tested: ahead of TWAP in ${t.harborAheadOfTwap} (median ${t.medianC2VsTwapBps.toFixed(1)} bps).`);
     console.log(`Median pool moved ${(dr.medianWindowReturn * 100).toFixed(1)}%. Steps (mean bps): caps/deferral ${dr.steps.mean.capsAndDeferral.toFixed(0)}, premium ${dr.steps.mean.premiumRule.toFixed(0)}, guards ${dr.steps.mean.guards.toFixed(0)}.`);
-    console.log(`Exploratory, same dollars same days: Harbor ahead in ${dr.matched.harborAhead}/${dr.matched.pools} (median ${dr.matched.medianBps.toFixed(1)} bps).`);
+    const nm = res.exploratoryDetrended.drivers.nullMatched;
+    console.log(`Same-dollars comparison ${dr.matched.medianBps.toFixed(1)} bps vs sign-flip null ${nm.map((x: any) => x.medianBps.toFixed(0)).join("/")} bps: no evidence of timing skill.`);
   }
   console.log(dim(`results: ${OUT} · details: results/RESULTS.md · Data by CoinGecko API`));
 }
@@ -180,11 +181,46 @@ function detrended(l: Loaded): Loaded {
   return { ...l, series: { ...l.series, candles } };
 }
 const flat = runSet({}, scaled, [W0, W1], loaded.map(detrended));
+
+// ---- Null check for the matched comparison (added after review 4) ----
+// Each in-window 5-minute log return's sign is flipped at random, giving a path with the same volatility and
+// volumes but nothing to predict. If Harbor still "beats" the same-dollars TWAP there, the edge is built into
+// the benchmark (it is handed Harbor's realized daily dollars, which depend on the path), not timing skill.
+function signFlipped(l: Loaded, seed: number): Loaded {
+  const r = rng(seed);
+  const c = l.series.candles;
+  const out = c.map((x) => ({ ...x }));
+  let factor = 1; // new price / original price, carried after W1
+  for (let i = 1; i < c.length; i++) {
+    const t = c[i].t;
+    if (t < W0) continue;
+    if (t < W1) {
+      const ret = Math.log(c[i].c / c[i - 1].c);
+      const newC = out[i - 1].c * Math.exp(r() < 0.5 ? -ret : ret);
+      factor = newC / c[i].c;
+      out[i].o = out[i - 1].c;
+      out[i].c = newC;
+    } else {
+      out[i].o = c[i].o * factor;
+      out[i].c = c[i].c * factor;
+    }
+    out[i].h = Math.max(out[i].o, out[i].c);
+    out[i].l = Math.min(out[i].o, out[i].c);
+  }
+  return { ...l, series: { ...l.series, candles: out } };
+}
+const NULL_SEEDS = [1, 2, 3, 4, 5];
+const nullMatched = NULL_SEEDS.map((sd) => {
+  const rs = runSet({}, scaled, [W0, W1], loaded.map((l, i) => signFlipped(l, sd * 1000 + i))).filter((p) => p.tested);
+  return { seed: sd, pools: rs.length, harborAhead: rs.filter((p) => p.matched && p.matched.diffBps < 0).length, medianBps: median(rs.map((p) => p.matched?.diffBps ?? NaN).filter((x) => Number.isFinite(x))) };
+});
+console.log(green("sign-flip null done"));
 const flatTested = flat.filter((p) => p.tested);
 const flatSummary = summarize(flatTested);
 const flatDrivers = {
   steps: steps(flatTested),
   matchedMedianBps: med(flatTested.map((p) => p.matched?.diffBps ?? NaN)),
+  nullMatched,
   matchedHarborAhead: flatTested.filter((p) => p.matched && p.matched.diffBps < 0).length,
   medianC2InWindowVsVwapBps: med(flatTested.map((p) => p.c2.inWindowVsVwapBps ?? NaN)),
   medianC2ForcedVsVwapBps: med(flatTested.map((p) => p.c2.forcedVsVwapBps ?? NaN)),
@@ -218,6 +254,8 @@ const res = {
     "Survivorship: amendment 4's live pools come from megafilter sorted by today's 24h volume with reserves of at least $50k today, so the live bands are pools that survived the window. The collapsed band is the only counterweight, and its five pools were too thin for Harbor to buy at all.",
     "Timing: the plan was committed on 10 Dec 2026, after the window (Oct-Nov 2026) had closed and its market moves were public, but before this repo fetched any window data.",
     "After the first run (reported in the git history), an independent review found the headline misleading; these were added without changing any preregistered number: the tested/untested split, CIs marked not estimable when one side spends on too few days, modeled impact including Harbor's own displacement, the additive ablation, the same-dollars matched TWAP, and a detrend limited to the window.",
+    "A second review showed the same-dollars matched TWAP favours Harbor by construction (it wins as much on sign-flipped paths with nothing to predict); the sign-flip null was added and the matched comparison is no longer presented as evidence.",
+    "Candles for six pools, three of them later selected, were fetched during the first selection attempt (before amendment 4 was committed); no strategy had been simulated on them.",
   ],
   headline: { summary: summarize(headline), pools: headline },
   drivers,
@@ -280,11 +318,11 @@ ${sum(r.headline.summary)}
 | Guards R3, R6 (c2 − c1) | ${f(r.drivers.steps.mean.guards)} | ${f(r.drivers.steps.median.guards)} |
 | Total (c2 − TWAP) | ${f(r.drivers.steps.mean.total)} | ${f(r.drivers.steps.median.total)} |
 
-The premium rule spends less when the price is above its 7-day VWAP, so in a falling market it also defers; part of its step is drift too.
+Means and medians disagree: by the mean, caps and deferral carry most of the gap; by the median, the premium rule does. The premium rule spends less when the price is above its 7-day VWAP, so in a falling market it also defers, and its step is largely drift too. The guards (R3, R6) add about nothing to price; R1 and R2 can't be replayed from candles.
 
-**Exploratory, not preregistered: timing within the day.** Harbor's in-window fills compared with a TWAP that spends exactly the same dollars on the same days (so deferral across days and forced completion are taken out): Harbor cheaper in ${r.drivers.matched.harborAhead} of ${r.drivers.matched.pools}, median ${f(r.drivers.matched.medianBps)} bps (significantly better ${r.drivers.matched.significantlyBetter}, significantly worse ${r.drivers.matched.significantlyWorse}). With the in-window trend removed: cheaper in ${r.exploratoryDetrended.drivers.matchedHarborAhead} of ${r.drivers.matched.pools}, median ${f(r.exploratoryDetrended.drivers.matchedMedianBps)} bps.
+**Exploratory, not preregistered, and not evidence of skill: timing within the day.** Harbor's in-window fills compared with a TWAP that spends exactly the same dollars on the same days: Harbor cheaper in ${r.drivers.matched.harborAhead} of ${r.drivers.matched.pools}, median ${f(r.drivers.matched.medianBps)} bps. **The same comparison on price paths with every 5-minute return's sign flipped at random** (nothing to predict) gives medians of ${r.exploratoryDetrended.drivers.nullMatched.map((x: any) => f(x.medianBps)).join(", ")} bps over ${r.exploratoryDetrended.drivers.nullMatched.length} seeds, with Harbor "cheaper" in ${r.exploratoryDetrended.drivers.nullMatched.map((x: any) => `${x.harborAhead}/${x.pools}`).join(", ")}. The benchmark is handed Harbor's realized daily dollars, which already depend on the path, so it favours Harbor by construction. Harbor's real-data figure is no better than this null: **the backtest shows no timing skill.**
 
-**Exploratory, not preregistered: the whole comparison with each pool's in-window trend removed** (tested pools): ${sum(r.exploratoryDetrended.summary)} Steps (mean): caps and deferral ${f(r.exploratoryDetrended.drivers.steps.mean.capsAndDeferral)}, premium rule ${f(r.exploratoryDetrended.drivers.steps.mean.premiumRule)}, guards ${f(r.exploratoryDetrended.drivers.steps.mean.guards)}. Harbor's in-window fills there averaged ${f(r.exploratoryDetrended.drivers.medianC2InWindowVsVwapBps)} bps vs the window VWAP and its forced fills ${f(r.exploratoryDetrended.drivers.medianC2ForcedVsVwapBps)} bps (medians). Removing a fitted trend from a crash leaves a residual at the window end that the one-day forced completion absorbs, so treat this as inconclusive, not as "Harbor loses".
+**Exploratory, not preregistered: the whole comparison with each pool's in-window trend removed** (tested pools): ${sum(r.exploratoryDetrended.summary)} (The same-dollars comparison on these paths: ${f(r.exploratoryDetrended.drivers.matchedMedianBps)} bps median, subject to the same built-in bias.) Steps (mean): caps and deferral ${f(r.exploratoryDetrended.drivers.steps.mean.capsAndDeferral)}, premium rule ${f(r.exploratoryDetrended.drivers.steps.mean.premiumRule)}, guards ${f(r.exploratoryDetrended.drivers.steps.mean.guards)}. Harbor's in-window fills there averaged ${f(r.exploratoryDetrended.drivers.medianC2InWindowVsVwapBps)} bps vs the window VWAP and its forced fills ${f(r.exploratoryDetrended.drivers.medianC2ForcedVsVwapBps)} bps (medians). Removing a fitted trend from a crash leaves a residual at the window end that the one-day forced completion absorbs, so treat this as inconclusive, not as "Harbor loses".
 
 Execution cost against each fill's own arrival price (tested pools, median bps; includes Harbor's own displacement): one-shot ${f(r.drivers.medianIsBps.oneshot)}, TWAP ${f(r.drivers.medianIsBps.twap)}, Harbor ${f(r.drivers.medianIsBps.c2)}.
 

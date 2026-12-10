@@ -378,7 +378,9 @@ export interface Metrics {
   isP95Bps: number;
   spikeShare: number;
   spikeExcessBps: number;
+  /** Largest slice / realized slot volume among slots that traded at all; fills into slots with no other volume are counted apart. */
   maxParticipation: number;
+  fillsIntoZeroVolume: number;
   p95Participation: number;
   slicesOver5pct: number;
   slices: number;
@@ -422,7 +424,8 @@ export function metrics(r: RunResult, vwapWindow: number): Metrics {
     isP95Bps: pctile(isList, 0.95),
     spikeShare: usd > 0 ? spikeUsd / usd : 0,
     spikeExcessBps: spikeTok > 0 ? (spikeUsd / spikeTok / vwapWindow - 1) * 1e4 : 0,
-    maxParticipation: part.length ? Math.max(...part) : 0,
+    maxParticipation: part.some(Number.isFinite) ? Math.max(...part.filter(Number.isFinite)) : 0,
+    fillsIntoZeroVolume: part.filter((x) => !Number.isFinite(x)).length,
     p95Participation: pctile(part, 0.95),
     slicesOver5pct: part.filter((x) => x > 0.05).length,
     slices: r.fills.length,

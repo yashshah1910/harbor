@@ -82,8 +82,9 @@ export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
   let rootsOk = 0;
   let rootsChecked = 0;
   const rootsPath = `${store.dir}/roots.json`;
-  if (existsSync(rootsPath)) {
-    const roots: { hour: string; root: string; decisions: number }[] = JSON.parse(readFileSync(rootsPath, "utf8"));
+  // A missing roots file is not a pass: every closed hour below then counts as uncommitted.
+  const roots: { hour: string; root: string; decisions: number }[] = existsSync(rootsPath) ? JSON.parse(readFileSync(rootsPath, "utf8")) : [];
+  {
     for (const h of roots) {
       // A root covers the hour's first `decisions` records (a desk restarted mid-hour commits the hour again, longer).
       const hourRecs = recs.filter((r) => new Date(r.t * 1000).toISOString().slice(0, 13) === h.hour).map((r) => r.evidenceHash);

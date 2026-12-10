@@ -165,3 +165,7 @@ already stopped trading before the warm-up (one had no candle at all), so they w
    before the window start; it does not look at any outcome inside the window.
 
 The first selection's output was not committed and no simulation was run on it.
+
+*Note added after review (11 Dec 2026):* the first selection attempt had already fetched 5-minute candles for
+six pools (three of which amendment 4 later selected) before amendment 4 was committed. No strategy had been
+simulated on them, and the replacement rule uses only the 28 days before the window.
