@@ -132,22 +132,27 @@ s = min( schedule (below),                        tilted down when price is abov
 
 The rules were fixed before any data was seen:
 
-- **Plan:** [`prereg/PREREGISTRATION.md`](prereg/PREREGISTRATION.md) and [`prereg/plan.json`](prereg/plan.json). It fixes the window, the train/test split, the universe rule and seed, the budget rule, the fill model, the metrics and the sensitivity grid, committed before the first data fetch. Three dated amendments (numbered 2–4), each written before any strategy was simulated, are at the end of the plan and listed under "Deviations" in the results. The git history shows the order.
-- **Universe:** PumpSwap and Meteora DAMM v2 pools across volume bands. It deliberately includes collapsed pools, whose reserves fell below $50k, and the PUMP/USDC pool.
-- **Strategies:**
-  - **one-shot**: the whole budget at one hour, averaged over all 24 start hours
-  - **TWAP**: equal slices every slot
-  - **Harbor c0**: sizing only
-  - **Harbor c1**: sizing plus the PX premium tilt
-  - **Harbor c2**: c1 plus the guards that historical candles can support (R3 and R6)
+- **Plan:** [`prereg/PREREGISTRATION.md`](prereg/PREREGISTRATION.md) and [`prereg/plan.json`](prereg/plan.json). It fixes the window (Oct–Nov 2026, November held out), the universe rule and seed, the budget rule, the fill model, the metrics and the sensitivity grid, committed before the first data fetch. Three dated amendments (numbered 2–4), each written before any strategy was simulated, are at the end of the plan and listed under "Deviations" in the results. The git history shows the order.
+- **Universe:** 20 PumpSwap and Meteora DAMM v2 pools ([`prereg/universe.json`](prereg/universe.json), every draw listed): 5 each in the $50k–250k and $250k–1M reserve bands, 4 in $1M–5M, PUMP/USDC, and 5 pools that were live at the window start and have since collapsed below $50k.
+- **Strategies**, all spending the same USDC (whatever Harbor hasn't spent by the window end is bought over the next day: "forced completion"):
+  - **one-shot**: each day's budget at one hour, averaged over all 24 start hours
+  - **TWAP**: equal slices every 15-minute slot
+  - **Harbor c0**: sizing and caps only
+  - **Harbor c1**: c0 plus the PX premium rule
+  - **Harbor c2**: c1 plus the guards that candles can support (R3, R6)
 
-  Every strategy spends the same USDC by the end of each day, with forced completion.
-- **Results:** [`results/RESULTS.md`](results/RESULTS.md) and the Backtest tab of the dashboard.
-  - Each strategy is reported in tokens per $1k against TWAP, with day-block bootstrap confidence intervals.
-  - The out-of-sample month is reported separately.
-  - Rows where TWAP wins are reported too.
+### What it found
 
-Limits are stated in the results file. The main one: R1 and R2 need trade-level and liquidity-event history, which the keyless tier doesn't give for past months. So the backtest only tests guards that can be checked from candles.
+Full tables in [`results/RESULTS.md`](results/RESULTS.md) and the Backtest tab.
+
+- **Preregistered headline:** Harbor paid less than TWAP in 14 of 20 pools, median −526 bps of average price (5 significantly better, 2 significantly worse).
+- **That number is mostly a falling market.** The median pool fell 48% over the window. Harbor's caps kept it out of thin pools, so a median 46% of its budget went to forced completion after the window, when prices were lower. The ablation shows it: the caps alone (c0 − TWAP) account for −37 bps at the median; the premium rule and the guards add about 0 at the median.
+- **With each pool's trend removed (exploratory, not preregistered), Harbor loses:** cheaper than TWAP in 5 of 20, median +364 bps. Its in-window buys averaged −575 bps vs the window VWAP, but the forced completion averaged +471 bps.
+- **What holds up:** Harbor spent half as much in reverted spikes (1.6% of spend vs 3.2% for TWAP and one-shot). It never planned a slice above its participation, impact or premium limits. And in a thin pool it refuses to be the market, which in this window meant much of the budget was left unspent.
+
+So the backtest does not show that Harbor buys cheaper. It shows that Harbor's limits bind hard in long-tail pools at 0.5% of daily volume, and that the right response to a pool too thin for its budget is the pre-trade check (`npm run mandate`), not forcing the buy. A live desk forces nothing: unspent budget beyond the carry cap stays in the treasury.
+
+Limits: R1 and R2 need liquidity events and per-trade wallets for past months, which candles don't carry, so the backtest tests only PX, R3 and R6. Depth is reconstructed from today's reserves (constant L), and collapsed pools use a turnover floor. Each pool's reserve snapshot is pinned in [`results/inputs.json`](results/inputs.json), so a re-fetch reproduces the depth and reports any candle drift.
 
 ## Run it
 
@@ -225,7 +230,7 @@ npm run web
 npm run backtest:run -- --cached
 ```
 
-Or recompute everything. With the keyless tier, the fetch takes a while because of rate limits:
+Or recompute everything. The universe is committed, so the fetch only downloads the 20 pools' candles (keyless works but takes a while under rate limits; with a key it takes about a minute). The run uses the reserve snapshots pinned in `results/inputs.json` and reports any candle drift:
 
 ```bash
 npm run backtest:fetch && npm run backtest:run
@@ -275,9 +280,9 @@ web/          dashboard (static; served by src/cli/web.ts)
 2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. "Even with the executor key stolen, it can only push at most the cap to the venue, never to itself." (In this build the venue is a stand-in the desk also signs for; see the blast radius.)
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
-- The preregistered universe includes collapsed pools, with the same USDC for every strategy.
-- Compare tokens per $1k for one-shot, TWAP and Harbor, with confidence intervals, and the out-of-sample November.
-- Point at a row where TWAP wins and read why.
+- Read the warning card first: the headline (Harbor cheaper than TWAP in 14/20) is mostly a 48% falling market plus Harbor's caps deferring the spend. With the trend removed, Harbor loses in 15 of 20.
+- What holds up: half the spend in reverted spikes, and no slice above its own limits. Point at the Forced column: in thin pools the caps refuse to buy, which is why `npm run mandate` checks feasibility first.
+- "We preregistered it, ran it once, and report what it says, including that it doesn't show Harbor buys cheaper."
 
 **2:35–3:00 · Kill switch and close.**
 - In the controls run, a member removes the spending limit, and the desk's next decision is `HALT`.

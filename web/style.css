@@ -61,6 +61,8 @@ h3 { font-size: 14px; margin: 16px 0 8px; color: var(--muted); font-weight: 500;
 .kpi .v { font: 500 22px var(--mono); }
 .kpi .l { color: var(--muted); font-size: 12.5px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 12px; }
+.card.warn { border-left: 4px solid var(--wait); background: var(--wait-bg); }
+.card.warn .reason { color: var(--ink); }
 .row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .pill { display: inline-block; font: 500 11.5px var(--mono); padding: 2px 7px; border-radius: 4px; letter-spacing: 0.03em; }
 .BUY, .PASS { background: var(--pass-bg); color: var(--pass); }

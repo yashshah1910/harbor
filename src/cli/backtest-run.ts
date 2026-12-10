@@ -268,7 +268,7 @@ What the preregistered numbers do support: Harbor kept its own participation and
 - Fixed $10k/day: ${sum(r.fixedBudgets["$10000/day"])}
 
 Average share of spend in reverted spikes: one-shot ${f(r.headline.summary.spikeShare.oneshot * 100, 2)}%, TWAP ${f(r.headline.summary.spikeShare.twap * 100, 2)}%, Harbor ${f(r.headline.summary.spikeShare.c2 * 100, 2)}%.
-Slices above 5% of their slot's volume: Harbor ${r.headline.summary.slicesOver5pctHarbor}, TWAP ${r.headline.summary.slicesOver5pctTwap}, one-shot ${r.headline.summary.slicesOver5pctOneshot}.
+Slices above 5% of their slot's realized volume (Harbor's cap is on expected and trailing volume, which it can't see ahead): Harbor ${r.headline.summary.slicesOver5pctHarbor}, TWAP ${r.headline.summary.slicesOver5pctTwap}, one-shot ${r.headline.summary.slicesOver5pctOneshot}.
 
 Guards that ran in c2: ${r.guardsInC2.join(", ")}. Not run: ${Object.entries(r.guardsNotRun).map(([k, v]) => `${k} (${v})`).join("; ")}.
 
