@@ -78,6 +78,8 @@ export interface RunResult {
   skips: SkipRec[];
   forcedUsd: number;
   forfeitedUsd: number;
+  /** Dollars a strategy meant to spend but could not price (no candle at or before t). Must be 0. */
+  droppedUsd: number;
 }
 
 /** Precomputed series over the candles so each slot costs O(1). */
@@ -90,6 +92,8 @@ export class Series {
   constructor(
     candles: Candle[],
     readonly sec: number,
+    /** Extend the series with flat zero-volume candles up to this time, so a pool that stops trading still has a price. */
+    fillTo?: number,
   ) {
     // Forward-fill gaps so every candle slot exists (empty intervals carry the last close, zero volume).
     const out: Candle[] = [];
@@ -100,6 +104,10 @@ export class Series {
         for (let t = prev.t + sec; t < x.t; t += sec) out.push({ t, o: prev.c, h: prev.c, l: prev.c, c: prev.c, v: 0 });
       }
       out.push(x);
+    }
+    if (fillTo !== undefined && out.length) {
+      const last = out[out.length - 1];
+      for (let t = last.t + sec; t < fillTo; t += sec) out.push({ t, o: last.c, h: last.c, l: last.c, c: last.c, v: 0 });
     }
     this.c = out;
     out.forEach((x, i) => this.idx.set(x.t, i));
@@ -246,8 +254,15 @@ const SLOT = 900;
 const DAY = 86400;
 
 export function runStrategy(pool: PoolSeries, cfg: BtConfig, strategy: StrategyId, hour = 14): RunResult {
-  const s = new Series(pool.candles, cfg.candleSec);
-  const st: ExecState = { displacement: [], firstBuy: true, adtvAt: adtvByDay(s) };
+  // Forced completion runs through the day after the window; a pool that died keeps its last price there.
+  const s = new Series(pool.candles, cfg.candleSec, cfg.windowEnd + 2 * DAY);
+  const st0: ExecState = { displacement: [], firstBuy: true, adtvAt: adtvByDay(s) };
+  let dropped = 0;
+  const run = (t: number, usd: number, forced: boolean): Fill | null => {
+    const f = execute(pool, s, cfg, st0, t, usd, forced);
+    if (!f && usd > 0) dropped += usd;
+    return f;
+  };
   const fills: Fill[] = [];
   const skips: SkipRec[] = [];
   const days = Math.round((cfg.windowEnd - cfg.windowStart) / DAY);
@@ -257,12 +272,12 @@ export function runStrategy(pool: PoolSeries, cfg: BtConfig, strategy: StrategyI
 
   if (strategy === "oneshot") {
     for (let d = 0; d < days; d++) {
-      const f = execute(pool, s, cfg, st, cfg.windowStart + d * DAY + hour * 3600, cfg.dailyBudget, false);
+      const f = run(cfg.windowStart + d * DAY + hour * 3600, cfg.dailyBudget, false);
       if (f) fills.push(f);
     }
   } else if (strategy === "twap") {
     for (let t = cfg.windowStart; t < cfg.windowEnd; t += SLOT) {
-      const f = execute(pool, s, cfg, st, t, cfg.dailyBudget / nSlots, false);
+      const f = run(t, cfg.dailyBudget / nSlots, false);
       if (f) fills.push(f);
     }
   } else {
@@ -296,7 +311,7 @@ export function runStrategy(pool: PoolSeries, cfg: BtConfig, strategy: StrategyI
       const li = s.lastClosed(t - cfg.lagSec);
       const per = Math.round(3600 / s.sec);
       const vol1h = li - per >= 0 ? s.vol(li - per, li) : 0;
-      const yEff = depthAt(pool, view.price!, cfg.depthMult, st.adtvAt(t));
+      const yEff = depthAt(pool, view.price!, cfg.depthMult, st0.adtvAt(t));
       const d = decide({
         mandate: m,
         t,
@@ -309,7 +324,7 @@ export function runStrategy(pool: PoolSeries, cfg: BtConfig, strategy: StrategyI
       });
       state = nextState(state, d);
       if (d.action === "BUY" && d.sizing) {
-        const f = execute(pool, s, cfg, st, t, d.sizing.size, false);
+        const f = run(t, d.sizing.size, false);
         if (f) {
           fills.push(f);
           ledger = { ...ledger!, spent: ledger!.spent + f.usd };
@@ -322,15 +337,15 @@ export function runStrategy(pool: PoolSeries, cfg: BtConfig, strategy: StrategyI
     const left = total - spent;
     if (left > 1e-6) {
       for (let k = 0; k < nSlots; k++) {
-        const f = execute(pool, s, cfg, st, cfg.windowEnd + k * SLOT, left / nSlots, true);
+        const f = run(cfg.windowEnd + k * SLOT, left / nSlots, true);
         if (f) fills.push(f);
       }
     }
     markSpikes(s, fills);
-    return { strategy, fills, skips, forcedUsd: Math.max(0, left), forfeitedUsd: forfeited };
+    return { strategy, fills, skips, forcedUsd: Math.max(0, left), forfeitedUsd: forfeited, droppedUsd: dropped };
   }
   markSpikes(s, fills);
-  return { strategy, hour: strategy === "oneshot" ? hour : undefined, fills, skips, forcedUsd: 0, forfeitedUsd: 0 };
+  return { strategy, hour: strategy === "oneshot" ? hour : undefined, fills, skips, forcedUsd: 0, forfeitedUsd: 0, droppedUsd: dropped };
 }
 
 /** A buy is in a "reverted spike" when P >= 1.05 x VWAP_24h and the low over the next 24 h is <= 0.95 P. */
@@ -370,7 +385,7 @@ export interface Metrics {
 }
 
 export function windowVwap(pool: PoolSeries, cfg: BtConfig): number {
-  const s = new Series(pool.candles, cfg.candleSec);
+  const s = new Series(pool.candles, cfg.candleSec, cfg.windowEnd + 2 * DAY);
   const a = s.at(cfg.windowStart) - 1;
   const b = s.at(cfg.windowEnd + DAY - 1);
   return s.vwap(a, b < 0 ? s.c.length - 1 : b) ?? NaN;
@@ -476,11 +491,12 @@ export function skipEfficacy(r: RunResult): { skips: number; saved: number; cost
   let w = 0;
   for (const sk of r.skips) {
     // The next 24h of Harbor buying after the skip (including forced completion if that's where it went).
+    // Compared mid to mid (USD-weighted): the later fills' fee, impact and fixed cost would have been paid
+    // at the skip too, so they must not count as a cost of skipping.
     const later = buys.filter((f) => f.t > sk.t && f.t <= sk.t + DAY);
     const u = later.reduce((a, f) => a + f.usd, 0);
-    const k = later.reduce((a, f) => a + f.tokens, 0);
-    if (!(k > 0)) continue;
-    const pLater = u / k;
+    if (!(u > 0)) continue;
+    const pLater = later.reduce((a, f) => a + f.mid * f.usd, 0) / u;
     const bps = (sk.price / pLater - 1) * 1e4; // positive = the skipped price was higher, so skipping saved
     if (bps > 0) saved++;
     else cost++;

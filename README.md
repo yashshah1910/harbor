@@ -132,7 +132,7 @@ s = min( schedule (below),                        tilted down when price is abov
 
 The rules were fixed before any data was seen:
 
-- **Plan:** [`prereg/PREREGISTRATION.md`](prereg/PREREGISTRATION.md) and [`prereg/plan.json`](prereg/plan.json). It fixes the window, the train/test split, the universe rule and seed, the budget rule, the fill model, the metrics and the sensitivity grid, committed before the first data fetch. Four dated amendments, each written before any strategy was simulated, are at the end of the plan and listed under "Deviations" in the results. The git history shows the order.
+- **Plan:** [`prereg/PREREGISTRATION.md`](prereg/PREREGISTRATION.md) and [`prereg/plan.json`](prereg/plan.json). It fixes the window, the train/test split, the universe rule and seed, the budget rule, the fill model, the metrics and the sensitivity grid, committed before the first data fetch. Three dated amendments (numbered 2–4), each written before any strategy was simulated, are at the end of the plan and listed under "Deviations" in the results. The git history shows the order.
 - **Universe:** PumpSwap and Meteora DAMM v2 pools across volume bands. It deliberately includes collapsed pools, whose reserves fell below $50k, and the PUMP/USDC pool.
 - **Strategies:**
   - **one-shot**: the whole budget at one hour, averaged over all 24 start hours

@@ -7,7 +7,8 @@ import { demoMandate, mandateHash } from "../core/mandate.js";
 import { adtv, median } from "../core/stats.js";
 import { btConfig, runPool, summarize, type PoolResult } from "../backtest/report.js";
 import type { PoolSeries } from "../backtest/engine.js";
-import { bold, dim, flag, green } from "./common.js";
+import { bold, dim, flag, green, yellow } from "./common.js";
+import { canonicalJson, sha256Hex } from "../core/hash.js";
 import { execSync } from "node:child_process";
 
 const plan = JSON.parse(readFileSync("prereg/plan.json", "utf8"));
@@ -41,6 +42,14 @@ interface Loaded {
   preMedian: number;
   dropped?: string;
 }
+// Pinned inputs: the depth model needs each pool's reserve snapshot, which changes every block. The first run
+// writes results/inputs.json (committed) with each snapshot and a hash of the candles; later runs use those
+// snapshots, so a fresh clone that re-fetches reproduces the published depth, and any drift in the candles
+// themselves is reported instead of silently changing the numbers.
+const INPUTS = "results/inputs.json";
+const pinned: Record<string, { snapshot: any; candlesSha256: string; candles: number }> | null = existsSync(INPUTS) ? JSON.parse(readFileSync(INPUTS, "utf8")).pools : null;
+const inputs: Record<string, { snapshot: any; candlesSha256: string; candles: number }> = {};
+const drift: string[] = [];
 const loaded: Loaded[] = [];
 const dropped: { address: string; name: string; reason: string }[] = [];
 for (const sel of uni.selected) {
@@ -56,7 +65,11 @@ for (const sel of uni.selected) {
     dropped.push({ address: sel.address, name: sel.name, reason: "no candles before the window start (no warm-up)" });
     continue;
   }
-  const snap = j.snapshot;
+  const pin = pinned?.[sel.address];
+  const candlesSha256 = sha256Hex(canonicalJson(candles));
+  if (pin && pin.candlesSha256 !== candlesSha256) drift.push(`${sel.name} (${pin.candles} → ${candles.length} candles)`);
+  const snap = pin?.snapshot ?? { y: j.snapshot.y, quotePriceUsd: j.snapshot.quotePriceUsd, basePriceUsd: j.snapshot.basePriceUsd, reserveUsd: j.snapshot.reserveUsd, fetchedAt: j.snapshot.prov?.fetchedAt ?? null };
+  inputs[sel.address] = { snapshot: snap, candlesSha256, candles: candles.length };
   const yNowUsd = snap.y * (Number.isFinite(snap.quotePriceUsd) ? snap.quotePriceUsd : 1);
   // P_now must be the price at the moment y_now was read (the snapshot), not the last candle of the window.
   const priceNow = Number.isFinite(snap.basePriceUsd) && snap.basePriceUsd > 0 ? snap.basePriceUsd : candles[candles.length - 1].c;
@@ -87,6 +100,8 @@ const runSet = (over: any, budget: (l: Loaded) => number, window: [number, numbe
   });
 const scaled = (l: Loaded) => Math.max(10, plan.budgetShareOfPreWindowMedianVolume * l.preMedian);
 
+if (pinned) console.log(dim(`using the pinned reserve snapshots in ${INPUTS}`));
+if (drift.length) console.log(yellow(`candles differ from the published run for ${drift.length} pool(s): ${drift.join(", ")}`));
 console.log(`Running ${loaded.length} pools (dropped ${dropped.length}); turnover k = ${turnoverK.toFixed(2)}`);
 const headline = runSet({}, scaled);
 console.log(green("headline done"));
@@ -119,9 +134,17 @@ const res = {
   window: `${plan.windowStart.slice(0, 10)} → ${plan.windowEnd.slice(0, 10)}`,
   dataTier: uni.tier,
   guardsInC2: ["PX", "R3", "R6"],
-  guardsNotRun: { R1: "needs liquidity_events (Analyst key)", R2: "needs trades/range (Analyst key)", R4: "needs a historical route quote; not reconstructible", R0: "historical data is never stale", R5: "token authorities unchanged in window" },
+  guardsNotRun: { R1: "needs a liquidity-event history for the window; depth is reconstructed from candles instead", R2: "needs per-trade data for the window; candles carry no wallets", R4: "needs a historical route quote; not reconstructible", R0: "historical data is never stale", R5: "token authorities unchanged in window" },
   turnoverK,
   dropped,
+  inputs: { pinned: !!pinned, candleDrift: drift },
+  deviations: [
+    "Amendment 2: the keyless dex listings held almost no pool old enough for a warm-up; base tokens from the network listing and their pools were added as candidates.",
+    "Amendment 3: B_d floor of $10/day; drop rule as written (no warm-up data only); empty days count as zero volume; depth inputs from one moment; small budgets fire minimum slices.",
+    "Amendment 4: with the Analyst key, live established pools from megafilter were added, and a drawn pool must have traded on at least 14 of the 28 warm-up days (17 draws skipped, all listed in prereg/universe.json).",
+    "Skip efficacy compares mid prices (the later fills' fee and impact would have been paid at the skip too); fixed before any run, after review.",
+    "Price series are extended flat after a pool's last trade so every strategy spends its whole budget; fixed before any run, after review.",
+  ],
   headline: { summary: summarize(headline), pools: headline },
   october: { summary: summarize(october), pools: october },
   november: { summary: summarize(november), pools: november },
@@ -138,6 +161,7 @@ const res = {
 };
 mkdirSync("results", { recursive: true });
 writeFileSync(OUT, JSON.stringify(res, null, 1));
+if (!pinned) writeFileSync(INPUTS, JSON.stringify({ note: "reserve snapshots used by the depth model, and candle hashes, pinned at the first run", pools: inputs }, null, 1));
 mkdirSync("web/data", { recursive: true });
 writeFileSync("web/data/backtest.json", JSON.stringify(res));
 writeFileSync("results/RESULTS.md", renderMarkdown(res));
@@ -158,7 +182,7 @@ function renderMarkdown(r: typeof res): string {
   return `# Harbor backtest results
 
 Generated ${r.generatedAt} from commit \`${r.codeCommit}\` · data tier: ${r.dataTier} · window ${r.window} · mandate \`${r.mandateHash.slice(0, 8)}\`.
-Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed before the universe was selected).
+Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed before the first data fetch; the amendments below were each written before any strategy was simulated).
 Data by CoinGecko API (onchain pool OHLCV, reserves).
 
 ## Headline
@@ -185,7 +209,13 @@ ${rows}
 
 ${r.dropped.length ? `Dropped (pre-registered rule: no warm-up data): ${r.dropped.map((d: any) => `${d.name} (${d.reason})`).join("; ")}.` : "No pool was dropped."}
 
+## Deviations from the plan
+
+${r.deviations.map((d: string) => `- ${d}`).join("\n")}
+${r.inputs.candleDrift.length ? `\n**Candle drift:** this run's candles differ from the pinned run for ${r.inputs.candleDrift.join(", ")}.\n` : ""}
 ## Ablation and skip efficacy
+
+Skip efficacy compares the mid price at each skip with the USD-weighted mid of Harbor's fills over the next 24 hours.
 
 | Pool | c0 sizing only | c1 + premium | c2 + guards | Skips | Saved / cost | $-weighted saving (bps) |
 |---|---|---|---|---|---|---|

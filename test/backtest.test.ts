@@ -37,6 +37,14 @@ describe("backtest engine", () => {
       expect(usd).toBeCloseTo(5000, 4);
     }
   });
+  it("a pool that stops trading mid-window still prices every slice at its last close (nothing dropped)", () => {
+    const stopped: PoolSeries = { ...thin, address: "stopped", candles: thin.candles.filter((c) => c.t < W0 + 4 * DAY) };
+    for (const s of ["oneshot", "twap", "c0", "c1", "c2"] as const) {
+      const r = runStrategy(stopped, cfg(), s, 14);
+      expect(r.droppedUsd).toBe(0);
+      expect(r.fills.reduce((a, f) => a + f.usd, 0)).toBeCloseTo(5000, 4);
+    }
+  });
   it("in a thin pool one-shot pays far more impact than TWAP; Harbor's slices stay within 5% of slot volume", () => {
     const v = windowVwap(thin, cfg());
     const one = metrics(runStrategy(thin, cfg(), "oneshot", 14), v);

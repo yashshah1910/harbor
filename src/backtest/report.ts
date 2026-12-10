@@ -33,7 +33,8 @@ const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 function oneshotAll(pool: PoolSeries, cfg: BtConfig): { pooled: RunResult; perHour: RunResult[] } {
   const perHour = Array.from({ length: 24 }, (_, h) => runStrategy(pool, cfg, "oneshot", h));
   const fills = perHour.flatMap((r) => r.fills.map((f) => ({ ...f, usd: f.usd / 24, tokens: f.tokens / 24, feeUsd: f.feeUsd / 24, fixedUsd: f.fixedUsd / 24 })));
-  return { pooled: { strategy: "oneshot", fills, skips: [], forcedUsd: 0, forfeitedUsd: 0 }, perHour };
+  const droppedUsd = perHour.reduce((a, r) => a + r.droppedUsd, 0) / 24;
+  return { pooled: { strategy: "oneshot", fills, skips: [], forcedUsd: 0, forfeitedUsd: 0, droppedUsd }, perHour };
 }
 
 export function reasonFor(r: Omit<PoolResult, "winner" | "reason">): { winner: PoolResult["winner"]; reason: string } {
@@ -50,7 +51,7 @@ export function reasonFor(r: Omit<PoolResult, "winner" | "reason">): { winner: P
     if (!parts.length) parts.push("lower average price from timing (premium multiplier)");
   } else {
     if (r.c2.costBps < 40 && Math.abs(d) < 30) parts.push("deep pool: impact ≈ 0, so pacing adds little");
-    if (r.skipEfficacy.usdWeightedBps < 0) parts.push(`Harbor's skipped dollars were spent later at a higher price (${r.skipEfficacy.usdWeightedBps.toFixed(0)} bps $-weighted)`);
+    if (r.skipEfficacy.usdWeightedBps < 0) parts.push(`Harbor's skipped dollars were spent later at a higher market price (${r.skipEfficacy.usdWeightedBps.toFixed(0)} bps $-weighted)`);
     if (forcedShare > 0.05) parts.push(`${(forcedShare * 100).toFixed(0)}% of the budget went to forced completion after the window`);
     if (r.c1.avgPrice > r.c0.avgPrice) parts.push("the premium rule deferred buying into a rising market");
     if (!parts.length) parts.push("price drifted up while Harbor waited");
@@ -66,6 +67,9 @@ export function runPool(pool: PoolSeries, cfg: BtConfig, seed: number): PoolResu
   const c0 = runStrategy(pool, cfg, "c0");
   const c1 = runStrategy(pool, cfg, "c1");
   const c2 = runStrategy(pool, cfg, "c2");
+  // Every strategy must spend its whole budget; a dollar that could not be priced would bias the comparison.
+  for (const r of [os.pooled, tw, c0, c1, c2])
+    if (r.droppedUsd > 0.01) throw new Error(`${pool.name}: ${r.strategy} could not price ${r.droppedUsd.toFixed(2)} USD of slices`);
   const hourPrices = os.perHour.map((r) => metrics(r, v).vsVwapBps);
   const skipsByRule: Record<string, number> = {};
   for (const s of c2.skips) for (const r of s.rules) skipsByRule[r] = (skipsByRule[r] ?? 0) + 1;
