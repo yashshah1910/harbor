@@ -19,9 +19,11 @@ export async function jupiterQuote(
   slippageBps: number,
   apiKey?: string,
   fetchImpl: typeof fetch = fetch,
+  /** Optional route limits, e.g. { onlyDirectRoutes: "true", dexes: "Pump.fun Amm" } for calibration. */
+  extra: Record<string, string> = {},
 ): Promise<JupQuote | null> {
   const base = apiKey ? "https://api.jup.ag/swap/v1/quote" : "https://lite-api.jup.ag/swap/v1/quote";
-  const params = { inputMint, outputMint, amount: amountAtomic.toString(), slippageBps: String(slippageBps) };
+  const params: Record<string, string> = { inputMint, outputMint, amount: amountAtomic.toString(), slippageBps: String(slippageBps), ...extra };
   const url = `${base}?${new URLSearchParams(params)}`;
   try {
     const res = await fetchImpl(url, { headers: apiKey ? { "x-api-key": apiKey } : {}, signal: AbortSignal.timeout(15_000) });

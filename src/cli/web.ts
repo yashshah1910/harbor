@@ -31,6 +31,18 @@ function desks() {
     });
 }
 
+function watch() {
+  const root = join("state", "watch");
+  if (!existsSync(root)) return [];
+  return readdirSync(root)
+    .filter((d) => existsSync(join(root, d, "ledger.jsonl")))
+    .map((pool) => {
+      const store = new DeskStore(join(root, pool));
+      const records = store.records().slice(-96);
+      return { pool, mandate: readJson(join(root, pool, "mandate.json")), memory: store.loadMemory(), records };
+    });
+}
+
 function state() {
   const live = desks();
   const snapshot = readJson("web/data/snapshot.json");
@@ -39,6 +51,10 @@ function state() {
     mandate: m,
     mandateHash: mandateHash(m),
     desks: live.length ? live : snapshot?.desks ?? [],
+    watch: (() => {
+      const w = watch();
+      return w.length ? w : snapshot?.watch ?? [];
+    })(),
     source: live.length ? "live state/" : snapshot ? `snapshot ${snapshot.generatedAt}` : "none",
     controls: readJson("web/data/controls-devnet.json") ?? readJson("web/data/controls-local.json"),
     controlsLocal: readJson("web/data/controls-local.json"),
@@ -50,8 +66,8 @@ function state() {
 if (flag("export")) {
   mkdirSync("web/data", { recursive: true });
   const s = state();
-  writeFileSync("web/data/snapshot.json", JSON.stringify({ generatedAt: s.generatedAt, desks: s.desks }));
-  console.log(`wrote web/data/snapshot.json (${s.desks.map((d: any) => `${d.name}: ${d.records.length} decisions`).join(", ")})`);
+  writeFileSync("web/data/snapshot.json", JSON.stringify({ generatedAt: s.generatedAt, desks: s.desks, watch: s.watch }));
+  console.log(`wrote web/data/snapshot.json (${s.desks.map((d: any) => `${d.name}: ${d.records.length} decisions`).join(", ")}; watchlist: ${s.watch.length} pools)`);
   process.exit(0);
 }
 

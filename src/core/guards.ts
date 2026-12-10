@@ -95,7 +95,8 @@ export function r0Freshness(v: MarketView, g: GuardParams): RuleResult {
   Object.assign(ev, { candleAgeSec: candleAge, snapshotAgeSec: snapAge, maxAgeSec: maxAge });
   if (candleAge > maxAge || snapAge > maxAge)
     return result("R0", "CANT_CHECK", `data is stale: newest candle ${Math.round(candleAge)}s old, snapshot ${Math.round(snapAge)}s old (limit ${maxAge}s)`, ev);
-  return pass("R0", `data fresh (candle ${Math.round(candleAge)}s, snapshot ${Math.round(snapAge)}s)`, ev);
+  // A negative age is clock skew between our clock and the API's timestamp; shown as 0 (the evidence keeps the raw value).
+  return pass("R0", `data fresh (candle ${Math.max(0, Math.round(candleAge))}s, snapshot ${Math.max(0, Math.round(snapAge))}s)`, ev);
 }
 
 /** R1: liquidity providers pulled the pool. */

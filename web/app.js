@@ -24,7 +24,7 @@ async function load() {
     // Static hosting: read the committed snapshot files directly.
     const get = async (p) => { try { const r = await fetch(p); return r.ok ? r.json() : null; } catch { return null; } };
     const snap = await get("data/snapshot.json");
-    S = { mandate: null, desks: snap?.desks ?? [], source: snap ? `snapshot ${snap.generatedAt}` : "none", controls: await get("data/controls-local.json"), backtest: await get("data/backtest.json") };
+    S = { mandate: null, desks: snap?.desks ?? [], watch: snap?.watch ?? [], source: snap ? `snapshot ${snap.generatedAt}` : "none", controls: await get("data/controls-local.json"), backtest: await get("data/backtest.json"), calibration: await get("data/calibration.json") };
   }
   render();
 }
@@ -39,6 +39,7 @@ function render() {
   $("#meta").innerHTML = `${S.mandateHash ? `mandate <b>${short(S.mandateHash, 8)}</b> · ` : ""}source <b>${esc(S.source)}</b>${d ? ` · desk <b>${esc(d.name)}</b>` : ""}`;
   renderDesk(d);
   renderLedger(d);
+  renderWatch();
   renderControls();
   renderBacktest();
   renderMethod();
@@ -127,6 +128,38 @@ function renderLedger(d) {
   );
 }
 
+function renderWatch() {
+  const el = $("#watch");
+  const w = S.watch ?? [];
+  if (!w.length) {
+    el.innerHTML = `<div class="empty">The shadow watchlist has not run yet. Start it with <code>npm run watch</code>, then reload.</div>`;
+    return;
+  }
+  const rows = w
+    .map((p) => {
+      const recs = p.records ?? [];
+      const last = recs[recs.length - 1];
+      const n = recs.reduce((a, r) => ((a[r.action] = (a[r.action] ?? 0) + 1), a), {});
+      const blocking = (last?.decision?.rules ?? []).filter((r) => r.status === "SKIP" || r.status === "PAUSE" || r.status === "CANT_CHECK");
+      const sym = p.mandate?.token?.symbol ?? short(p.pool, 6);
+      return `<tr>
+        <td><b>${esc(sym)}</b><div class="muted mono">${short(p.pool, 10)}</div></td>
+        <td>${last ? pill(last.action) : ""}</td>
+        <td>${last ? `<div>${esc(last.reason)}</div>${blocking.map((r) => `<div class="reason">${esc(r.rule)} ${pill(r.status)} ${esc(r.reason)}</div>`).join("")}` : ""}</td>
+        <td class="mono">${usd(last?.market?.reserveUsd)}</td>
+        <td class="mono">${pct(last?.market?.premium, 2)}</td>
+        <td class="mono">${n.BUY ?? 0} / ${n.SKIP ?? 0} / ${(n.WAIT ?? 0) + (n.PAUSE ?? 0)}</td>
+        <td class="mono">${last ? time(last.t) : ""}<div class="muted">${last ? short(last.evidenceHash, 10) : ""}</div></td>
+      </tr>`;
+    })
+    .join("");
+  el.innerHTML = `<p class="note">The same rules as the desk, run in paper mode on several pools at once. Nothing is bought. Every decision is stored with the raw CoinGecko responses it was made from, and its evidence hash, so each refusal was on record before anyone knew whether it was right.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Token</th><th>Latest</th><th>Why</th><th>Reserve</th><th>Premium vs 7d VWAP</th><th>Buy / refuse / wait</th><th>Decided · evidence</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
 function renderControls() {
   const el = $("#controls");
   const c = S.controls;
@@ -152,7 +185,7 @@ function renderBacktest() {
   const el = $("#backtest");
   const b = S.backtest;
   if (!b) {
-    el.innerHTML = `<div class="empty">No backtest results yet. <code>npm run backtest:fetch && npm run backtest:run</code>.</div>`;
+    el.innerHTML = `<div class="empty">No backtest results yet. <code>npm run backtest:fetch && npm run backtest:run</code>.</div>${calibrationHtml()}`;
     return;
   }
   const s = b.headline.summary;
@@ -172,7 +205,19 @@ function renderBacktest() {
   <h2>Sensitivity</h2>
   <div class="table-wrap"><table><thead><tr><th>Parameter</th><th>Value</th><th class="num">Median Harbor − TWAP</th><th class="num">Pools ahead of TWAP</th><th class="num">Median Harbor − one-shot</th></tr></thead>
   <tbody>${b.sensitivity.map((r) => `<tr><td>${esc(r.param)}</td><td class="mono">${esc(r.value)}</td><td class="num">${bps(r.medianC2VsTwapBps)}</td><td class="num">${r.harborAheadOfTwap}</td><td class="num">${bps(r.medianC2VsOneshotBps)}</td></tr>`).join("")}</tbody></table></div>
-  <p class="note">Fill model: ${esc(b.assumptions.fill)}. Depth: ${esc(b.assumptions.depth)}. Limits: ${esc(b.assumptions.caveats.join("; "))}. Generated ${esc(b.generatedAt)} from commit ${esc(b.codeCommit)}.</p>`;
+  <p class="note">Fill model: ${esc(b.assumptions.fill)}. Depth: ${esc(b.assumptions.depth)}. Limits: ${esc(b.assumptions.caveats.join("; "))}. Generated ${esc(b.generatedAt)} from commit ${esc(b.codeCommit)}.</p>
+  ${calibrationHtml()}`;
+}
+
+function calibrationHtml() {
+  const c = S.calibration;
+  if (!c?.rows?.length) return "";
+  const f = (x) => (x === null || x === undefined ? "n/a" : x.toFixed(1));
+  return `<h2>Is the impact model right? Model vs Jupiter quotes</h2>
+  <p class="note">Premium over the pool mid (fee included) that Harbor's constant-product model predicts from CoinGecko reserves, against Jupiter quotes at the same moment: the pool's own venue only (direct), and Jupiter's best route. Median |model − direct| <b>${f(c.medianAbsErrDirectBps)} bps</b> over ${c.n} sizes. Quotes taken ${esc(c.generatedAt)}; read-only.</p>
+  <div class="table-wrap"><table><thead><tr><th>Pool</th><th class="num">Size</th><th class="num">Depth</th><th class="num">Model (bps)</th><th class="num">Jupiter direct</th><th class="num">Model − direct</th><th class="num">Jupiter best route</th><th>Best route</th></tr></thead>
+  <tbody>${c.rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${usd(r.sizeUsd, 0)}</td><td class="num">${usd(r.depthUsd, 0)}</td><td class="num">${f(r.modelBps)}</td><td class="num">${f(r.directBps)}</td><td class="num">${f(r.errDirectBps)}</td><td class="num">${f(r.bestBps)}</td><td class="reason">${esc(r.bestRoute ?? "")}</td></tr>`).join("")}</tbody></table></div>
+  <p class="note">A negative best-route premium means another venue was cheaper than this pool's own mid. That gap is what a mainnet desk gains by routing through Jupiter instead of trading only on the pool it measures.</p>`;
 }
 
 function renderMethod() {

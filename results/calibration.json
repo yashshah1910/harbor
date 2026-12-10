@@ -1,0 +1,67 @@
+{
+ "generatedAt": "2026-12-10T19:58:25.753Z",
+ "note": "premium = average price paid / pool mid − 1, fee included. err = model − Jupiter (positive: the model is more pessimistic than the quote).",
+ "feeBpsAssumed": 30,
+ "n": 4,
+ "medianAbsErrDirectBps": 1.1898238189977928,
+ "medianAbsErrBestBps": 57.691834799458164,
+ "medianErrDirectBps": 1.1898238189977928,
+ "rows": [
+  {
+   "pool": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+   "name": "PUMP / USDC",
+   "dex": "pumpswap",
+   "sizeUsd": 10,
+   "depthUsd": 8937158.121176237,
+   "modelBps": 30.10146005163916,
+   "directBps": 28.91298464088088,
+   "bestBps": -29.66310558731866,
+   "errDirectBps": 1.188475410758283,
+   "errBestBps": 59.76456563895782,
+   "directRoute": "Pump.fun Amm 100%",
+   "bestRoute": "Meteora DLMM Pro 100%"
+  },
+  {
+   "pool": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+   "name": "PUMP / USDC",
+   "dex": "pumpswap",
+   "sizeUsd": 100,
+   "depthUsd": 8937158.121176237,
+   "modelBps": 30.20216320445579,
+   "directBps": 29.012472340423923,
+   "bestBps": -25.792442205216926,
+   "errDirectBps": 1.189690864031867,
+   "errBestBps": 55.994605409672715,
+   "directRoute": "Pump.fun Amm 100%",
+   "bestRoute": "Scorch 100%"
+  },
+  {
+   "pool": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+   "name": "PUMP / USDC",
+   "dex": "pumpswap",
+   "sizeUsd": 1000,
+   "depthUsd": 8937158.121176237,
+   "modelBps": 31.209194732590984,
+   "directBps": 30.019237958627265,
+   "bestBps": -25.283858647739965,
+   "errDirectBps": 1.1899567739637185,
+   "errBestBps": 56.49305338033095,
+   "directRoute": "Pump.fun Amm 100%",
+   "bestRoute": "Scorch 100%"
+  },
+  {
+   "pool": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+   "name": "PUMP / USDC",
+   "dex": "pumpswap",
+   "sizeUsd": 10000,
+   "depthUsd": 8937158.121176237,
+   "modelBps": 41.27951001399843,
+   "directBps": 40.089092306943016,
+   "bestBps": -17.611106204586946,
+   "errDirectBps": 1.190417707055417,
+   "errBestBps": 58.89061621858538,
+   "directRoute": "Pump.fun Amm 100%",
+   "bestRoute": "Scorch 99% + BisonFi 1% + PancakeSwap 100%"
+  }
+ ]
+}
