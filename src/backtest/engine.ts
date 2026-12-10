@@ -382,6 +382,9 @@ export interface Metrics {
   slicesOver5pct: number;
   slices: number;
   forcedUsd: number;
+  /** Average price vs the window VWAP (bps) of the fills inside the window, and of the forced-completion fills. */
+  inWindowVsVwapBps: number | null;
+  forcedVsVwapBps: number | null;
 }
 
 export function windowVwap(pool: PoolSeries, cfg: BtConfig): number {
@@ -423,7 +426,15 @@ export function metrics(r: RunResult, vwapWindow: number): Metrics {
     slicesOver5pct: part.filter((x) => x > 0.05).length,
     slices: r.fills.length,
     forcedUsd: r.forcedUsd,
+    inWindowVsVwapBps: vsV(r.fills.filter((f) => !f.forced), vwapWindow),
+    forcedVsVwapBps: vsV(r.fills.filter((f) => f.forced), vwapWindow),
   };
+}
+
+function vsV(fs: Fill[], vwapWindow: number): number | null {
+  const u = fs.reduce((a, f) => a + f.usd, 0);
+  const k = fs.reduce((a, f) => a + f.tokens, 0);
+  return u > 0 && k > 0 ? (u / k / vwapWindow - 1) * 1e4 : null;
 }
 
 /** Per-UTC-day spend and tokens, for the day-block bootstrap. */
