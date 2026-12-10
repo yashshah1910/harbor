@@ -426,7 +426,7 @@ export function metrics(r: RunResult, vwapWindow: number): Metrics {
     spikeExcessBps: spikeTok > 0 ? (spikeUsd / spikeTok / vwapWindow - 1) * 1e4 : 0,
     maxParticipation: part.some(Number.isFinite) ? Math.max(...part.filter(Number.isFinite)) : 0,
     fillsIntoZeroVolume: part.filter((x) => !Number.isFinite(x)).length,
-    p95Participation: pctile(part, 0.95),
+    p95Participation: part.some(Number.isFinite) ? pctile(part.filter(Number.isFinite), 0.95) : 0,
     slicesOver5pct: part.filter((x) => x > 0.05).length,
     slices: r.fills.length,
     forcedUsd: r.forcedUsd,

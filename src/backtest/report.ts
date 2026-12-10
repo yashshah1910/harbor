@@ -129,6 +129,12 @@ export interface Summary {
   slicesOver5pctTwap: number;
   slicesOver5pctOneshot: number;
   spikeShare: { oneshot: number; twap: number; c2: number };
+  /** Harbor's spike share after each ablation step: sizing only (c0), + premium rule (c1), + guards (c2). */
+  spikeShareSteps: { c0: number; c1: number; c2: number };
+  /** Median over pools of the 95th-percentile realized participation (slice / slot volume, slots with volume). */
+  medianP95ParticipationHarbor: number;
+  /** Fills into slots with no other recorded volume (participation undefined). */
+  zeroVolumeFills: { c2: number; twap: number };
 }
 
 export function summarize(rs: PoolResult[]): Summary {
@@ -146,6 +152,9 @@ export function summarize(rs: PoolResult[]): Summary {
     slicesOver5pctTwap: rs.reduce((a, r) => a + r.twap.slicesOver5pct, 0),
     slicesOver5pctOneshot: rs.reduce((a, r) => a + r.oneshot.slicesOver5pct, 0),
     spikeShare: { oneshot: avg(rs.map((r) => r.oneshot.spikeShare)), twap: avg(rs.map((r) => r.twap.spikeShare)), c2: avg(rs.map((r) => r.c2.spikeShare)) },
+    spikeShareSteps: { c0: avg(rs.map((r) => r.c0.spikeShare)), c1: avg(rs.map((r) => r.c1.spikeShare)), c2: avg(rs.map((r) => r.c2.spikeShare)) },
+    medianP95ParticipationHarbor: median(rs.map((r) => r.c2.p95Participation)),
+    zeroVolumeFills: { c2: rs.reduce((a, r) => a + r.c2.fillsIntoZeroVolume, 0), twap: rs.reduce((a, r) => a + r.twap.fillsIntoZeroVolume, 0) },
   };
 }
 

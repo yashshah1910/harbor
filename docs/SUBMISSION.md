@@ -29,8 +29,10 @@ The same data drives a preregistered backtest on 20 PumpSwap and Meteora DAMM v2
 included. Its headline (Harbor cheaper than TWAP in 14 of 20) is mostly a falling market, and six thin pools
 never let Harbor buy at all; the results say both. It finds no timing skill either: a same-dollars comparison
 that looked favourable wins just as much on randomized price paths, and we publish that null next to it. At
-$10k/day the caps cost money, which is what the pre-trade check is for. What the backtest supports is risk
-control: no slice past Harbor's own limits, and half as much spent in reverted spikes. The same data also drives a pre-trade check (`npm run mandate`) that tells a treasury whether its budget can be spent in
+$10k/day the caps cost money, which is what the pre-trade check is for. With each pool's trend removed, Harbor is
+cheaper than TWAP in only 4 of 14 tested pools (median +152 bps). What the backtest supports is narrow: the
+premium rule halves the spend in reverted spikes, by design and at about 57 bps on detrended paths. The case
+for the other guards is the refusals the live desk records. The same data also drives a pre-trade check (`npm run mandate`) that tells a treasury whether its budget can be spent in
 its pool at all.
 
 ## How does your project use Solana?
