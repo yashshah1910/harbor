@@ -294,8 +294,12 @@ web/          dashboard (static; served by src/cli/web.ts)
 - **Simulated swap leg.** The local and devnet swap uses a stand-in venue priced from live mainnet reserves, not a real AMM. Fill prices in the desk ledger are modeled.
 - **Backtest fills are modeled too.** Fills are at the next candle open, plus the CPMM premium, plus decaying displacement from our own buys. Pool depth is reconstructed from the current snapshot under a constant-L assumption, with a turnover floor for collapsed pools. Results are only as good as that model; the sensitivity grid in RESULTS.md shows how much they move.
 - **Keyless R1 is weaker.** Without the Analyst key, LP pulls are inferred from reserve snapshots rather than read from liquidity events.
-- **Keyless R2 sees a short window on busy pools.** The public trades endpoint returns the last 300 trades, which on PUMP is a few minutes. The pass reason says how many minutes it judged on.
+- **R2 sees at most the last 300 trades.** On a busy pool that can be well under an hour. The pass reason says how many minutes it judged on, and under 10 minutes R2 can't check (so the slice is skipped).
 - **Local memos are not checkable later.** In local mode the chain lives inside the desk process, so `verify` can check that each memo text carries its evidence hash but not that it landed. On devnet every memo has an explorer link.
+- **The onchain cap reading is taken as recorded.** `verify` re-derives every decision from the cap reading stored with it and checks the reading never exceeds H, but in local mode it cannot re-read the spending limit afterwards. On devnet the limit account is public and can be checked against the explorer.
+- **R0's snapshot age is our own fetch time.** The pool endpoint carries no update time, so R0's freshness test really rests on the newest candle's age.
+- **An R5 pause doesn't lift itself.** If the mint or freeze authority changes, the desk pauses. It resumes only when the multisig approves a new mandate with the new authorities (a new mandate hash, so a new state and ledger).
+- **The backtest does not show Harbor buys cheaper.** See "What it found" above.
 - **No price support.** A buyback desk can't make a token go up. Harbor measures and constrains how the money is spent.
 
 ## Data attribution
