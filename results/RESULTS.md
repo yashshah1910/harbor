@@ -1,6 +1,6 @@
 # Harbor backtest results
 
-Generated 2026-12-10T20:40:47.104Z from commit `a610afd` · data tier: pro · window 2026-10-01 → 2026-12-01 · mandate `bd84a306`.
+Generated 2026-12-10T20:42:45.266Z from commit `bb6e303` · data tier: pro · window 2026-10-01 → 2026-12-01 · mandate `bd84a306`.
 Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed before the first data fetch; the amendments below were each written before any strategy was simulated).
 Data by CoinGecko API (onchain pool OHLCV, reserves).
 
@@ -24,7 +24,7 @@ What the preregistered numbers do support: Harbor kept its own participation and
 - Fixed $10k/day: Harbor cheaper than TWAP in **8 of 20** pools (median 1274.0 bps; significantly better 2, significantly worse 10); cheaper than one-shot in **8 of 20** (median 357.3 bps).
 
 Average share of spend in reverted spikes: one-shot 3.27%, TWAP 3.21%, Harbor 1.61%.
-Slices above 5% of their slot's volume: Harbor 16694, TWAP 77395, one-shot 23342.
+Slices above 5% of their slot's realized volume (Harbor's cap is on expected and trailing volume, which it can't see ahead): Harbor 16694, TWAP 77395, one-shot 23342.
 
 Guards that ran in c2: PX, R3, R6. Not run: R1 (needs a liquidity-event history for the window; depth is reconstructed from candles instead); R2 (needs per-trade data for the window; candles carry no wallets); R4 (needs a historical route quote; not reconstructible); R0 (historical data is never stale); R5 (token authorities unchanged in window).
 
