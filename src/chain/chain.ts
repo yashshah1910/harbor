@@ -25,7 +25,8 @@ export interface SendResult {
   signature: string;
   logs: string[];
   error: string | null;
-  /** Token balances after the tx, by token account, when the backend can report them. */
+  /** Devnet only: sent but neither confirmed nor rejected by the time we stopped asking; it may still have landed. */
+  unconfirmed?: boolean;
 }
 
 export interface Chain {
@@ -161,16 +162,33 @@ export function devnetChain(payer: Keypair, rpc = process.env.SOLANA_DEVNET_RPC 
     tx.feePayer = signers[0].publicKey;
     tx.add(...ixs);
     tx.sign(...signers);
+    let sig: string;
     try {
-      const sig = await conn.sendRawTransaction(tx.serialize(), { skipPreflight, preflightCommitment: "confirmed" });
+      sig = await conn.sendRawTransaction(tx.serialize(), { skipPreflight, preflightCommitment: "confirmed" });
+    } catch (e: any) {
+      // Rejected before it reached the cluster (preflight): nothing landed.
+      const logs: string[] = e?.logs ?? e?.transactionLogs ?? [];
+      return { ok: false, signature: "", logs, error: String(e?.message ?? e) };
+    }
+    try {
       const conf = await conn.confirmTransaction({ signature: sig, ...bh }, "confirmed");
       const got = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
       const logs = got?.meta?.logMessages ?? [];
       const err = conf.value.err ? JSON.stringify(conf.value.err) : null;
       return { ok: !err, signature: sig, logs, error: err };
     } catch (e: any) {
-      const logs: string[] = e?.logs ?? e?.transactionLogs ?? [];
-      return { ok: false, signature: "", logs, error: String(e?.message ?? e) };
+      // Sent, but confirmation timed out or the blockhash expired: the transaction may still have landed.
+      // Ask the cluster before calling it a failure.
+      for (let i = 0; i < 6; i++) {
+        const st = (await conn.getSignatureStatus(sig, { searchTransactionHistory: true })).value;
+        if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) {
+          const got = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+          const err = st.err ? JSON.stringify(st.err) : null;
+          return { ok: !err, signature: sig, logs: got?.meta?.logMessages ?? [], error: err };
+        }
+        await new Promise((r) => setTimeout(r, 5000));
+      }
+      return { ok: false, signature: sig, logs: [], error: `unconfirmed after timeout: ${String(e?.message ?? e)}`, unconfirmed: true };
     }
   };
   return {

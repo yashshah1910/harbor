@@ -201,6 +201,11 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
             const memo = `harbor:v1|m=${mHash.slice(0, 8)}|s=${r.sliceId}|a=BUY|usd=${size.toFixed(2)}|e=${r.evidenceHash}`;
             writeFileSync(pendingPath, JSON.stringify({ sliceId: r.sliceId, at: new Date().toISOString(), usd: size }));
             const ex = await executeSlice(chain, treasury, size, tokens, memo);
+            if (ex.result.unconfirmed) {
+              // It may have landed: keep the write-ahead marker (with the signature) and stop, rather than book it as a skip.
+              writeFileSync(pendingPath, JSON.stringify({ sliceId: r.sliceId, at: new Date().toISOString(), usd: size, signature: ex.result.signature }));
+              throw new Error(`slice ${ex.result.signature} sent but not confirmed; check it on the explorer`);
+            }
             if (!ex.result.ok) {
               console.log(red(`  slice transaction failed: ${ex.result.error}`));
               r.action = "SKIP";
