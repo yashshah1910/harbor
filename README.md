@@ -1,0 +1,257 @@
+# Harbor
+
+**A buyback desk for Solana project treasuries that runs on fixed rules.** A Squads spending limit caps its daily USDC onchain. CoinGecko volume and VWAP set the size of every slice. It won't buy right after liquidity is pulled, into wash-traded volume, or into a price spike. It burns what it buys and records every buy and every refusal onchain.
+
+Entry for the CoinGecko × Superteam *Long Tail* hackathon, Trading & Financial Markets track.
+
+> Harbor promises **execution quality you can check**, not price support. Each slice comes with what you paid against the market, how much supply you removed, and what the desk refused to buy and why.
+
+---
+
+## Who it is for
+
+This is for the treasury or ops lead at a small-to-mid Solana project that has publicly committed to buy back its token. Today they do one of three things:
+
+- click "swap" from the multisig once a day,
+- hand USDC to an opaque market maker, or
+- run an ad-hoc bot that holds a hot key and has no cap.
+
+Harbor gives them three things in place of that:
+
+1. **A hard cap the bot cannot exceed.** The executor key is not a multisig member. It can only call `spendingLimitUse` on a Squads v4 spending limit: one USDC mint, one destination, a daily period. Even a fully compromised desk can lose at most one day's cap.
+2. **Rules that decide when and how much.**
+   - Seven guards run before every slice (R0–R6 and PX) and fail closed.
+   - Each slice is sized as the smallest of seven caps: schedule, participation, day participation, impact, catch-up, day budget, and the onchain remaining.
+3. **A record anyone can check.**
+   - Every decision, including SKIP, WAIT and PAUSE, gets a memo carrying the sha256 of its evidence.
+   - Every hour a Merkle root of that hour's decisions goes onchain.
+   - `npm run verify` re-derives every decision from the stored raw CoinGecko responses.
+
+## How CoinGecko API is used
+
+The data layer is [`src/data`](src/data). It runs on three tiers:
+
+- Pro (`x-cg-pro-api-key`)
+- Demo (`x-cg-demo-api-key`)
+- keyless GeckoTerminal at 30 calls/min
+
+Every response is wrapped with its endpoint, tier and fetch time. Every decision stores those raw responses, and it is their hash that goes onchain.
+
+| Endpoint (onchain API) | Used for |
+|---|---|
+| `GET /networks/solana/pools/{pool}?include=base_token,quote_token&include_composition=true` | Reserves (y, the executing pool's quote side), price, base/quote USD, 1h/24h volume and buys/sells; feeds R0, R1 (stored L snapshots) and impact |
+| `GET /networks/solana/pools/{pool}/ohlcv/minute?aggregate=1` and `…/minute?aggregate=15`, `…/hour` | Arrival price, 30-min TWAP for R3, slot VWAP, intraday volume profile h(k), ADTV |
+| `GET /networks/solana/pools/{pool}/trades` | Wash stats for R2: round-trip share, top-buyer share, effective counterparties; same-minute VWAP for the receipt |
+| `GET /networks/solana/tokens/{mint}/info` | Mint and freeze authority for R5 |
+| `GET /networks/solana/tokens/{mint}/pools` | Venues for the token; R4 compares the quote against them |
+| `GET /networks/solana/pools/{pool}/liquidity_events` (Analyst) | R1 LP-pull: adds/removes over the last 60 min, relative to the L before that window |
+| `GET /networks/solana/dexes/{dex}/pools`, `/pools/megafilter` (megafilter needs a key) | Backtest universe: PumpSwap and Meteora DAMM v2 pools, live and collapsed |
+| `GET /networks/solana/pools/{pool}/ohlcv/minute?aggregate=5&before_timestamp=…` | Backtest history: 5-minute candles over the preregistered window |
+
+**Without a key**, the desk runs on GeckoTerminal at 30 calls/min, and caches slow inputs (15-min and hourly candles, token info). R1 then works from stored reserve snapshots, so it reports `CANT_CHECK` until the desk has a 15–75 minute old snapshot, and `CANT_CHECK` blocks. **With the Analyst key**, R1 reads `liquidity_events` directly.
+
+## How Solana is used
+
+The chain layer is [`src/chain`](src/chain). It uses Squads v4 (`@sqds/multisig`), SPL Token and the Memo program.
+
+1. **Treasury.** A 2-of-2 autonomous Squads multisig. Its vault holds USDC.
+2. **Mandate.** A config transaction adds a spending limit. It is proposed, approved 2/2 and executed, and carries the memo `harbor:mandate:<sha256 of the mandate>`. The limit covers:
+   - amount = H (the daily hard cap)
+   - period = Day
+   - mint = USDC
+   - members = [executor]
+   - destinations = [the venue]
+3. **One slice is one atomic transaction:**
+   - `spendingLimitUse` (vault → venue USDC)
+   - the swap leg
+   - `burnChecked` of everything bought
+   - `memo` with `harbor:<sliceId>:<evidenceHash>`
+
+   If any step fails, nothing moves.
+4. **Refusals are onchain too.** SKIP, WAIT and PAUSE get a memo of their own. Each hour, a memo commits the Merkle root of every decision in that hour.
+5. **Proven guarantees,** run against the real Squads v4 program bytecode:
+   - an overspend by the executor fails with `SpendingLimitExceeded`;
+   - a transfer to any other destination fails with `InvalidDestination`;
+   - `RemoveSpendingLimit` stops the desk on its next tick (`HALT`);
+   - the limit resets after a day.
+
+   See [`test/controls.test.ts`](test/controls.test.ts) and [`web/data/controls-local.json`](web/data/controls-local.json).
+
+**Where it runs.** It runs on devnet when a payer is funded (`--devnet`). Otherwise it runs in **LiteSVM**, which loads the exact Squads v4 program bytes, copied from devnet and cached with their sha256. Real signatures, real program errors, no network. **Nothing here signs a mainnet transaction or touches real funds.** The swap leg on local and devnet is a stand-in venue priced by the constant-product formula on live mainnet reserves. Mainnet would use a Jupiter route, which the desk already quotes read-only for R4.
+
+## The rules
+
+All rules fail closed: if the data to check a rule is missing or stale, the rule returns `CANT_CHECK` and the slice is skipped.
+
+| Rule | Refuses when | Default |
+|---|---|---|
+| R0 freshness | the newest 1-min candle or pool snapshot is too old | 5 min (1 h in quiet pools) |
+| R1 LP pull | net liquidity removed over the last 60 min is a large share of L; one big removal pauses | skip at 10%, pause 24h at a single 25% removal |
+| R2 wash | round-trip share of volume, one wallet's share of buys, too few effective traders, or volume up 3x with no new traders | 40% / 35% / 5 |
+| R3 spike | the 1h return and the premium over VWAP are both high, or price is far from its 30-min TWAP | 8% and 3%; 3% from TWAP; 2h cooldown |
+| PX premium | price is above the 24h VWAP by more than π_max (below that, the premium shrinks the slice) | 4% |
+| R5 safety | the mint or freeze authority is set when the mandate says it must not be | both must be revoked |
+| R6 slippage | this slice needs more slippage than the ceiling (model impact + 25 bps pad) | 100 bps |
+| R4 quote gap | the Jupiter quote is more than 50 bps worse, or 100 bps better, than the CoinGecko-modeled price | 50 / −100 bps |
+
+The thresholds live in [`src/core/mandate.ts`](src/core/mandate.ts). The rule code is in [`src/core/guards.ts`](src/core/guards.ts), and [`src/core/decide.ts`](src/core/decide.ts) combines it with sizing.
+
+## Slice sizing
+
+Sizing is in [`src/core/sizing.ts`](src/core/sizing.ts). With daily budget B_d, slot k of the day, intraday volume profile h(k), price premium π against VWAP, and pool depth y:
+
+```
+s = min( B_d·h(k)·m(π) + backlog/slotsLeft,     schedule, tilted down when price is above VWAP
+         ρ · min(ADTV·h(k), trailing slot volume),   participation, wash volume removed
+         ρ_day · ADTV − spent today,
+         I · y / (1 − f),                         impact cap (I = 50 bps) from constant-product math
+         κ · B_d / 96 + scheduled,                catch-up limit
+         B_d + carry − spent,                     day budget
+         remaining on the Squads limit )          onchain cap
+```
+
+- A slice smaller than `s_min = max($1, fixed cost / 10 bps)` waits, and its dollars roll into the backlog.
+- The constant-product premium for a buy of q' USD into a pool with quote depth y and fee f is `(1 + q'/y)/(1 − f) − 1`.
+
+## Backtest (preregistered)
+
+The rules were fixed before any data was seen:
+
+- **Plan:** [`prereg/PREREGISTRATION.md`](prereg/PREREGISTRATION.md) and [`prereg/plan.json`](prereg/plan.json). It fixes the window, the train/test split, the universe rule and seed, the budget rule, the fill model, the metrics and the sensitivity grid, all committed before the first data fetch. The git history shows the order.
+- **Universe:** PumpSwap and Meteora DAMM v2 pools across volume bands. It deliberately includes collapsed pools, whose reserves fell below $50k, and the PUMP/USDC pool.
+- **Strategies:**
+  - **one-shot**: the whole budget at one hour, averaged over all 24 start hours
+  - **TWAP**: equal slices every slot
+  - **Harbor c0**: sizing only
+  - **Harbor c1**: sizing plus the PX premium tilt
+  - **Harbor c2**: c1 plus the guards that historical candles can support (R3 and R6)
+
+  Every strategy spends the same USDC by the end of each day, with forced completion.
+- **Results:** [`results/RESULTS.md`](results/RESULTS.md) and the Backtest tab of the dashboard.
+  - Each strategy is reported in tokens per $1k against TWAP, with day-block bootstrap confidence intervals.
+  - The out-of-sample month is reported separately.
+  - Rows where TWAP wins are reported too.
+
+Limits are stated in the results file. The main one: R1 and R2 need trade-level and liquidity-event history, which the keyless tier doesn't give for past months. So the backtest only tests guards that can be checked from candles.
+
+## Run it
+
+Requires Node 20+. Everything below works **without any API key**.
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+**One live decision on PUMP/USDC (paper):**
+
+```bash
+npm run tick
+```
+
+**Prove the onchain controls**, locally in LiteSVM with the real Squads v4 program:
+
+```bash
+npm run devnet:controls
+```
+
+**The desk.** Each tick it makes a live decision, runs an atomic slice through Squads in LiteSVM, and writes a memo for every decision plus an hourly Merkle root:
+
+```bash
+npm run desk -- --exec local --ticks 8
+```
+
+**Re-derive every decision** from the stored inputs and check hashes, memos and roots:
+
+```bash
+npm run verify -- --state state/desk-local
+```
+
+**Dashboard** at http://localhost:4173:
+
+```bash
+npm run web
+```
+
+**Backtest.** Print the committed results:
+
+```bash
+npm run backtest:run -- --cached
+```
+
+Or recompute everything. With the keyless tier, the fetch takes a while because of rate limits:
+
+```bash
+npm run backtest:fetch && npm run backtest:run
+```
+
+### Optional keys and devnet
+
+Copy `.env.example` to `.env`. The file is gitignored.
+
+- `COINGECKO_PRO_API_KEY` (Analyst plan) turns on `liquidity_events` for R1 and megafilter for the universe. `COINGECKO_DEMO_API_KEY` also works.
+- `SOLANA_DEVNET_RPC` is optional; the public devnet RPC is the default.
+- `npm run devnet:controls -- --devnet` and `npm run desk -- --exec devnet` need about 0.3 devnet SOL in the payer whose address the command prints. Fund it at https://faucet.solana.com. Keypairs are generated into `.keys/`, which is gitignored.
+
+## Layout
+
+```
+src/core      mandate, guards, sizing, decide, impact math, stats, hashing      (pure, unit-tested)
+src/data      CoinGecko / GeckoTerminal client and parsers, Jupiter quotes (read-only)
+src/desk      view assembly from raw responses, tick, local store
+src/chain     LiteSVM / devnet chain, Squads treasury, atomic slice, probes, kill switch
+src/backtest  universe selection, replay engine, report
+src/cli       tick, desk, devnet-controls, verify, backtest-fetch, backtest-run, web
+prereg/       preregistration (committed before data)
+results/      backtest output
+web/          dashboard (static; served by src/cli/web.ts)
+```
+
+## Three-minute demo script
+
+**0:00–0:20 · Hook.**
+- Pump.fun spends half its revenue buying PUMP. CoinGecko Research counted about $1.4B of buybacks in 2025.
+- Someone clicks those buttons, and Jupiter's co-founder publicly asked whether its buybacks did anything.
+- Harbor runs a buyback on rules anyone can check, and it cannot overspend even if it is hacked.
+
+**0:20–0:50 · The mandate and the cap.** Open the dashboard's **Onchain controls** tab.
+- The mandate: $20/day, $30 hard cap, 5% participation, 4% premium limit, burn.
+- The multisig, the vault, and the spending limit: amount, remaining, executor and destination.
+- The config transaction's memo carries the mandate hash. "The multisig approved exactly these rules."
+
+**0:50–1:25 · A live slice.** Run `npm run tick`, or show the **Desk** tab.
+- The sizing chain shows each cap and which one binds.
+- The guards show green or red, each with its evidence.
+- The local-exec ledger row shows the atomic transaction: spend, swap, burn, memo. Read out the burned amount and the premium vs arrival.
+
+**1:25–1:55 · Refusals.**
+1. **Data refusal.** In the **Ledger** tab, filter to SKIP or WAIT and open a refusal with its reason (e.g. R2 "round-trip 34%" or PX "premium 4.0%"). Its evidence hash is in that hour's Merkle root, onchain.
+2. **Onchain refusal.** In the controls run, the executor tries to spend $31 against a $30 cap. Squads rejects it with `SpendingLimitExceeded`. A transfer to another wallet fails with `InvalidDestination`. "Even with our server, code and key compromised, today's loss is capped at $30."
+
+**1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
+- The preregistered universe includes collapsed pools, with the same USDC for every strategy.
+- Compare tokens per $1k for one-shot, TWAP and Harbor, with confidence intervals, and the out-of-sample November.
+- Point at a row where TWAP wins and read why.
+
+**2:35–3:00 · Kill switch and close.**
+- In the controls run, a member removes the spending limit, and the desk's next decision is `HALT`.
+- `npm run verify` re-derives every decision from stored CoinGecko data.
+- "CoinGecko data decides every slice, and Squads caps every dollar onchain. Every buy and every refusal gets a receipt."
+
+## Limits (read before trusting it)
+
+- **Simulated swap leg.** The local and devnet swap uses a stand-in venue priced from live mainnet reserves, not a real AMM. Fill prices in the desk ledger are modeled.
+- **Backtest fills are modeled too.** Fills are at the next candle open, plus the CPMM premium, plus decaying displacement from our own buys. Pool depth is reconstructed from the current snapshot under a constant-L assumption, with a turnover floor for collapsed pools. Results are only as good as that model; the sensitivity grid in RESULTS.md shows how much they move.
+- **Keyless R1 is weaker.** Without the Analyst key, LP pulls are inferred from reserve snapshots rather than read from liquidity events.
+- **No price support.** A buyback desk can't make a token go up. Harbor measures and constrains how the money is spent.
+
+## Data attribution
+
+Market data from [CoinGecko](https://www.coingecko.com/) and [GeckoTerminal](https://www.geckoterminal.com/).
+
+## License
+
+MIT
