@@ -82,6 +82,10 @@ Also reported: fixed budgets of $1k/day and $10k/day for every pool.
 - Fill at the open of the 5-minute candle containing t, plus the CPMM premium for the slice on depth
   reconstructed as `y_t = y_now · sqrt(P_t / P_now)` (constant-L), plus the strategy's own transient
   impact decaying with τ = 30 min.
+- Collapsed pools: today's reserve says nothing about their depth during the window, so their depth is
+  `max(constant-L estimate, ADTV_28d(t) × k)`, where k is the median of `y_now / ADTV_28d(now)` over the
+  non-collapsed pools in the universe (a turnover model). With an Analyst key, depth comes instead from
+  `liquidity_events` (L walked back from today). Added before any data was fetched.
 - Fee: 30 bps. Fixed cost per slice: $0.0006 (10,000 lamports); token-account rent $0.12 once.
 - Limits stated with results: SOL-quoted depth ignores SOL/USD moves within the window; no arbitrage
   refill between slices; no feedback from other traders reacting to the buys.
