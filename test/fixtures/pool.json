@@ -1,0 +1,153 @@
+{
+ "data": {
+  "data": {
+   "id": "solana_2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.002450950251045611589988817348033717443243620880007621389258345",
+    "base_token_price_native_currency": "0.0000413103824503475",
+    "base_token_balance": "3655178281.80979",
+    "base_token_liquidity_usd": "8963218.2781282829133990236460548935539519233711920964736",
+    "quote_token_price_usd": "1.0018212009777841157703054805747541439236878044497438075175624",
+    "quote_token_price_native_currency": "0.0168855393705372",
+    "quote_token_balance": "8913214.993707",
+    "quote_token_liquidity_usd": "8933991.0370717472028382674260631383986353450280869115008",
+    "base_token_price_quote_token": "0.002446494693",
+    "quote_token_price_base_token": "408.7480766084",
+    "address": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+    "name": "PUMP / USDC",
+    "pool_name": "PUMP / USDC",
+    "pool_fee_percentage": null,
+    "pool_created_at": "2026-05-01T00:00:00Z",
+    "fdv_usd": "2004294946.38067",
+    "market_cap_usd": "857594526.348416",
+    "price_change_percentage": {
+     "m5": "0.147",
+     "m15": "0.242",
+     "m30": "0.111",
+     "h1": "0.145",
+     "h6": "-3.555",
+     "h24": "1.72"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 35,
+      "sells": 8,
+      "buyers": 25,
+      "sellers": 8,
+      "unique_traders": 33
+     },
+     "m15": {
+      "buys": 53,
+      "sells": 37,
+      "buyers": 37,
+      "sellers": 21,
+      "unique_traders": 55
+     },
+     "m30": {
+      "buys": 64,
+      "sells": 88,
+      "buyers": 46,
+      "sellers": 53,
+      "unique_traders": 88
+     },
+     "h1": {
+      "buys": 95,
+      "sells": 272,
+      "buyers": 57,
+      "sellers": 141,
+      "unique_traders": 172
+     },
+     "h6": {
+      "buys": 1574,
+      "sells": 3101,
+      "buyers": 491,
+      "sellers": 804,
+      "unique_traders": 1018
+     },
+     "h24": {
+      "buys": 3644,
+      "sells": 5285,
+      "buyers": 788,
+      "sellers": 1249,
+      "unique_traders": 1655
+     }
+    },
+    "volume_usd": {
+     "m5": "1657.6625449049",
+     "m15": "7009.2438713293",
+     "m30": "12809.4155594455",
+     "h1": "39764.943487316",
+     "h6": "853056.529921445",
+     "h24": "2159269.19324685"
+    },
+    "reserve_in_usd": "17897209.3152",
+    "locked_liquidity_percentage": "0.00000212547526003495"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "pumpswap",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  "included": [
+   {
+    "id": "solana_pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+    "type": "token",
+    "attributes": {
+     "address": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+     "name": "Pump",
+     "symbol": "PUMP",
+     "decimals": 6,
+     "image_url": "https://coin-images.coingecko.com/coins/images/67164/large/pump.jpg?1751949376",
+     "coingecko_coin_id": "pump-fun"
+    }
+   },
+   {
+    "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "type": "token",
+    "attributes": {
+     "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "name": "USD Coin",
+     "symbol": "USDC",
+     "decimals": 6,
+     "image_url": "https://coin-images.coingecko.com/coins/images/6319/large/USDC.png?1769615602",
+     "coingecko_coin_id": "usd-coin"
+    }
+   },
+   {
+    "id": "pumpswap",
+    "type": "dex",
+    "attributes": {
+     "name": "PumpSwap"
+    }
+   }
+  ]
+ },
+ "prov": {
+  "source": "CoinGecko onchain API (GeckoTerminal)",
+  "tier": "keyless",
+  "endpoint": "/networks/solana/pools/2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+  "params": {
+   "include": "base_token,quote_token,dex",
+   "include_composition": "true"
+  },
+  "fetchedAt": 1796930926,
+  "sha256": "f7d8e9223358587c784fb4fd3ee4d68f4d9b49f8c30cd7356251b5d82d53013a"
+ }
+}

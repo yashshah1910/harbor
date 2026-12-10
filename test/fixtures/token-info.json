@@ -1,0 +1,76 @@
+{
+ "data": {
+  "data": {
+   "id": "solana_pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+   "type": "token",
+   "attributes": {
+    "address": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+    "name": "Pump",
+    "symbol": "PUMP",
+    "decimals": 6,
+    "image_url": "https://coin-images.coingecko.com/coins/images/67164/large/pump.jpg?1751949376",
+    "image": {
+     "thumb": "https://coin-images.coingecko.com/coins/images/67164/thumb/pump.jpg?1751949376",
+     "small": "https://coin-images.coingecko.com/coins/images/67164/small/pump.jpg?1751949376",
+     "large": "https://coin-images.coingecko.com/coins/images/67164/large/pump.jpg?1751949376"
+    },
+    "banner_image_url": null,
+    "coingecko_coin_id": "pump-fun",
+    "websites": [
+     "https://pump.fun/board"
+    ],
+    "discord_url": null,
+    "farcaster_url": null,
+    "zora_url": null,
+    "telegram_handle": null,
+    "twitter_handle": "pumpdotfun",
+    "description": "",
+    "gt_score": 94.8051948051948,
+    "gt_score_details": {
+     "pool": 100,
+     "transaction": 100,
+     "creation": 100,
+     "info": 100,
+     "holders": 87.5
+    },
+    "gt_verified": true,
+    "categories": [
+     "Urban Dictionary"
+    ],
+    "gt_category_ids": [
+     "urban-dictionary"
+    ],
+    "holders": {
+     "count": 470991,
+     "distribution_percentage": {
+      "top_10": "59.7179",
+      "11_20": "10.6186",
+      "21_40": "8.3532",
+      "rest": "21.3103"
+     },
+     "last_updated": "2026-12-10T19:26:40Z"
+    },
+    "mint_authority": "no",
+    "freeze_authority": "no",
+    "is_honeypot": "unknown",
+    "is_nsfw": false,
+    "developer_address": "6YUF9bvmbYSVopieXE7boHvByDP9U5ERJoUP6NfcpP9t",
+    "developer_holding_percentage": "0.0",
+    "launchpad_details": {
+     "graduation_percentage": null,
+     "completed": false,
+     "completed_at": null,
+     "migrated_destination_pool_address": null
+    }
+   }
+  }
+ },
+ "prov": {
+  "source": "CoinGecko onchain API (GeckoTerminal)",
+  "tier": "keyless",
+  "endpoint": "/networks/solana/tokens/pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn/info",
+  "params": {},
+  "fetchedAt": 1796930934,
+  "sha256": "a30be0dce7593778e77dfa315fb6cb6799ecc0aa46ae9c655c284d44acd2bef1"
+ }
+}

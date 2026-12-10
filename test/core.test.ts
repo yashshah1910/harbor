@@ -200,3 +200,18 @@ describe("hashing", () => {
     }
   });
 });
+
+describe("mid-day start", () => {
+  it("a desk that starts at slot 48 gets half a day's budget and no backlog from before it started", () => {
+    const m = demoMandate();
+    const flat = new Array(96).fill(1 / 96);
+    const mk = { profile: flat, adtv28: 2_000_000, volumeTrailSlot: 20_000, yEff: 8_886_000, premium: 0 };
+    const l = rollLedger(m, null, 5, 48);
+    expect(l.startSlot).toBe(48);
+    const r = sizeSlice(m, 48, mk, l, 30);
+    expect(r.schedule.backlog).toBe(0);
+    expect(r.terms.budget_day).toBeCloseTo(10, 9);
+    const r2 = sizeSlice(m, 52, mk, l, 30);
+    expect(r2.schedule.backlog).toBeCloseTo((4 * 20) / 96, 9);
+  });
+});

@@ -172,8 +172,8 @@ export function pxPremium(v: MarketView, premiumMax: number): RuleResult {
   if (v.price === null || v.vwap7d === null) return result("PX", "CANT_CHECK", "missing price or 7d VWAP", ev);
   const prem = v.price / v.vwap7d - 1;
   ev.premium = round4(prem);
-  if (prem >= premiumMax) return result("PX", "SKIP", `price ${pct(prem)} above 7d VWAP (cap ${pct(premiumMax)})`, ev);
-  return pass("PX", `price ${prem >= 0 ? "+" : ""}${pct(prem)} vs 7d VWAP`, ev);
+  if (prem >= premiumMax) return result("PX", "SKIP", `price ${pct(prem, 2)} above 7d VWAP (cap ${pct(premiumMax)})`, ev);
+  return pass("PX", `price ${prem >= 0 ? "+" : ""}${pct(prem, 2)} vs 7d VWAP (cap ${pct(premiumMax)})`, ev);
 }
 
 /** R5: the token's mint/freeze authority must match what the multisig approved. */

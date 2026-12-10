@@ -1,0 +1,182 @@
+// One decision on the 15-minute grid: fetch -> assemble -> decide -> quote (R4) -> record.
+import type { Mandate } from "../core/mandate.js";
+import { mandateHash } from "../core/mandate.js";
+import { applyQuote, decide, evidenceHash, nextState, slotOf, type Decision, type DecisionInput, type DeskState, type OnchainCap } from "../core/decide.js";
+import { rollLedger, type DayLedger } from "../core/sizing.js";
+import { cpmmBuy, liquidityL } from "../core/impact.js";
+import { canonicalJson, sha256Hex } from "../core/hash.js";
+import type { GeckoClient } from "../data/gecko.js";
+import { jupiterQuote, type JupQuote } from "../data/jupiter.js";
+import { assembleView, fetchRaw, type LSnapshot, type RawInputs } from "./view.js";
+
+export interface DeskMemory {
+  mandateHash: string;
+  ledger: DayLedger | null;
+  state: DeskState;
+  /** Rolling L snapshots for the keyless R1 fallback. */
+  lHistory: LSnapshot[];
+  /** Totals since the desk started. */
+  totals: { spentUsd: number; tokensBought: number; tokensBurned: number; buys: number; skips: number; waits: number; pauses: number; forfeitedUsd: number };
+}
+
+export function freshMemory(m: Mandate): DeskMemory {
+  return {
+    mandateHash: mandateHash(m),
+    ledger: null,
+    state: { cooldowns: [], pausedUntil: null, pauseReason: null },
+    lHistory: [],
+    totals: { spentUsd: 0, tokensBought: 0, tokensBurned: 0, buys: 0, skips: 0, waits: 0, pauses: 0, forfeitedUsd: 0 },
+  };
+}
+
+export interface TickRecord {
+  sliceId: string;
+  t: number;
+  iso: string;
+  action: Decision["action"];
+  reason: string;
+  decision: Decision;
+  evidenceHash: string;
+  /** Hash of the raw CoinGecko inputs file, stored separately. */
+  rawHash: string;
+  quote: { route: string; outAmount: string; priceImpactPct: number } | null;
+  market: { price: number | null; vwap7d: number | null; premium: number | null; reserveUsd: number; volume24h: number; adtv28: number; yEff: number };
+  notes: string[];
+  /** Filled in by the executor. */
+  fill?: FillRecord;
+  memo?: { signature: string; cluster: string; text: string };
+}
+
+export interface FillRecord {
+  mode: "paper" | "devnet";
+  spentUsd: number;
+  tokensOut: number;
+  fillPrice: number;
+  arrivalPrice: number;
+  /** Implementation shortfall vs the arrival price, bps (positive = paid more). */
+  isBps: number;
+  modeledPremiumBps: number;
+  burned: number;
+  signature?: string;
+}
+
+export interface TickResult {
+  record: TickRecord;
+  raw: RawInputs;
+  input: DecisionInput;
+  memory: DeskMemory;
+}
+
+export interface TickDeps {
+  gecko: GeckoClient;
+  /** Reads the onchain cap. Paper mode passes a function over the simulated ledger. */
+  readCap: (ledger: DayLedger) => Promise<OnchainCap>;
+  jupiterKey?: string;
+  /** Override quoting (tests, devnet). Returns null when no quote can be had. */
+  quote?: (m: Mandate, sizeUsd: number, slippageBps: number) => Promise<JupQuote | null>;
+  log?: (s: string) => void;
+}
+
+export async function runTick(m: Mandate, mem: DeskMemory, t: number, deps: TickDeps): Promise<TickResult> {
+  const log = deps.log ?? (() => {});
+  const { day, k } = slotOf(t, m.slotMinutes);
+  const prevLedger = mem.ledger;
+  const ledger = rollLedger(m, mem.ledger, day, k);
+  let forfeited = 0;
+  if (prevLedger && prevLedger.day < day) {
+    // Work out what the roll forfeited (budget above the carry cap).
+    let cur = prevLedger;
+    while (cur.day < day) {
+      const unspent = Math.max(0, m.dailyBudgetUsd + cur.carryIn - cur.spent);
+      const carry = Math.min(unspent, m.carryCap * m.dailyBudgetUsd);
+      forfeited += unspent - carry;
+      cur = { day: cur.day + 1, carryIn: carry, spent: 0 };
+    }
+  }
+
+  const raw = await fetchRaw(deps.gecko, m, t, mem.lHistory, log);
+  const { view, market, notes } = assembleView(raw, m);
+  const onchain = await deps.readCap(ledger);
+  const input: DecisionInput = { mandate: m, t, view, market, ledger, onchain, state: mem.state };
+  let d = decide(input);
+
+  let quote: JupQuote | null = null;
+  if (d.action === "BUY" && d.sizing) {
+    const q = deps.quote ?? ((mm: Mandate, s: number, slip: number) => jupiterQuote(mm.quote.mint, mm.token.mint, BigInt(Math.floor(s * 10 ** mm.quote.decimals)), slip, deps.jupiterKey));
+    quote = await q(m, d.sizing.size, d.slippageBps ?? 50);
+    const out = quote ? Number(quote.outAmount) / 10 ** m.token.decimals : null;
+    d = applyQuote(d, m, market.yEff, view.price, out, quote?.route);
+  }
+
+  const rawHash = sha256Hex(canonicalJson(raw));
+  const record: TickRecord = {
+    sliceId: d.sliceId,
+    t,
+    iso: new Date(t * 1000).toISOString(),
+    action: d.action,
+    reason: d.reason,
+    decision: d,
+    evidenceHash: evidenceHash(input, d),
+    rawHash,
+    quote: quote ? { route: quote.route, outAmount: quote.outAmount.toString(), priceImpactPct: quote.priceImpactPct } : null,
+    market: {
+      price: view.price,
+      vwap7d: view.vwap7d,
+      premium: view.price !== null && view.vwap7d !== null ? view.price / view.vwap7d - 1 : null,
+      reserveUsd: raw.pool.reserveUsd,
+      volume24h: raw.pool.volumeUsd.h24,
+      adtv28: market.adtv28,
+      yEff: market.yEff,
+    },
+    notes,
+  };
+
+  const L = liquidityL(raw.pool.x, raw.pool.y);
+  const memory: DeskMemory = {
+    ...mem,
+    ledger,
+    state: nextState(mem.state, d),
+    lHistory: [...mem.lHistory.filter((s) => t - s.t <= 3 * 3600), { t: raw.pool.prov.fetchedAt, L }],
+    totals: {
+      ...mem.totals,
+      skips: mem.totals.skips + (d.action === "SKIP" ? 1 : 0),
+      waits: mem.totals.waits + (d.action === "WAIT" ? 1 : 0),
+      pauses: mem.totals.pauses + (d.action === "PAUSE" || d.action === "HALT" ? 1 : 0),
+      forfeitedUsd: mem.totals.forfeitedUsd + forfeited,
+    },
+  };
+  return { record, raw, input, memory };
+}
+
+/** Paper fill: the CPMM on the live reserves at decision time. Used when not executing onchain. */
+export function paperFill(raw: RawInputs, sizeUsd: number, feeBps: number, arrivalPrice: number): FillRecord {
+  const qUsd = Number.isFinite(raw.pool.quotePriceUsd) ? raw.pool.quotePriceUsd : 1;
+  const b = cpmmBuy(sizeUsd / qUsd, raw.pool.x, raw.pool.y, feeBps);
+  const fillPrice = sizeUsd / b.tokensOut;
+  return {
+    mode: "paper",
+    spentUsd: sizeUsd,
+    tokensOut: b.tokensOut,
+    fillPrice,
+    arrivalPrice,
+    isBps: (fillPrice / arrivalPrice - 1) * 1e4,
+    modeledPremiumBps: b.premiumAllIn * 1e4,
+    burned: b.tokensOut,
+  };
+}
+
+/** Books a fill into memory. */
+export function bookFill(mem: DeskMemory, f: FillRecord): DeskMemory {
+  if (!mem.ledger) throw new Error("bookFill before any tick");
+  return {
+    ...mem,
+    ledger: { ...mem.ledger, spent: mem.ledger.spent + f.spentUsd },
+    totals: {
+      ...mem.totals,
+      spentUsd: mem.totals.spentUsd + f.spentUsd,
+      tokensBought: mem.totals.tokensBought + f.tokensOut,
+      tokensBurned: mem.totals.tokensBurned + f.burned,
+      buys: mem.totals.buys + 1,
+    },
+  };
+}

@@ -12,6 +12,8 @@ export interface DayLedger {
   carryIn: number;
   /** USD spent so far today. */
   spent: number;
+  /** First slot the desk ran on this day (a desk that starts mid-day gets a pro-rated budget). */
+  startSlot?: number;
 }
 
 export interface SizingMarket {
@@ -48,11 +50,18 @@ export function premiumMultiplier(premium: number, premiumMax: number): number {
   return Math.min(Math.max(1 - premium / premiumMax, 0), 1.5);
 }
 
-/** Σ_{j<k} B_d h(j): what the schedule planned before slot k. */
-export function plannedBefore(profile: number[], k: number, dailyBudget: number): number {
+/** Σ_{start<=j<k} B_d h(j): what the schedule planned before slot k. */
+export function plannedBefore(profile: number[], k: number, dailyBudget: number, start = 0): number {
   let s = 0;
-  for (let j = 0; j < k; j++) s += profile[j];
+  for (let j = start; j < k; j++) s += profile[j];
   return s * dailyBudget;
+}
+
+/** Share of today's schedule from the desk's first slot on: 1 for a full day. */
+export function dayShare(profile: number[], start = 0): number {
+  let s = 0;
+  for (let j = start; j < profile.length; j++) s += profile[j];
+  return Math.min(1, s);
 }
 
 /** The effective economic minimum: max(minSliceUsd, fixed cost / 10 bps). */
@@ -74,7 +83,8 @@ export function sizeSlice(
 
   const base = Bd * h;
   const mult = premiumMultiplier(mk.premium, m.premiumMax);
-  const backlog = Math.max(0, ledger.carryIn + plannedBefore(mk.profile, k, Bd) - ledger.spent);
+  const start = Math.min(ledger.startSlot ?? 0, k);
+  const backlog = Math.max(0, ledger.carryIn + plannedBefore(mk.profile, k, Bd, start) - ledger.spent);
   const slotsLeft = n - k;
   const sched = base * mult + backlog / slotsLeft;
 
@@ -83,7 +93,7 @@ export function sizeSlice(
   const partDay = Math.max(0, m.participationDay * mk.adtv28 - ledger.spent);
   const imp = impactCap(mk.yEff, m.impactMaxBps, m.poolFeeBps);
   const catchup = (m.catchupKappa * Bd) / n;
-  const budgetDay = Math.max(0, Bd + ledger.carryIn - ledger.spent);
+  const budgetDay = Math.max(0, Bd * dayShare(mk.profile, start) + ledger.carryIn - ledger.spent);
   const cap = Math.max(0, onchainRemainingUsd);
 
   const terms: Record<SizingTerm, number> = {
@@ -127,8 +137,8 @@ export function closeDay(m: Mandate, ledger: DayLedger): { carryOut: number; for
 }
 
 /** Rolls the ledger to `day`, carrying over across any skipped days. */
-export function rollLedger(m: Mandate, ledger: DayLedger | null, day: number): DayLedger {
-  if (!ledger) return { day, carryIn: 0, spent: 0 };
+export function rollLedger(m: Mandate, ledger: DayLedger | null, day: number, firstSlot = 0): DayLedger {
+  if (!ledger) return { day, carryIn: 0, spent: 0, startSlot: firstSlot };
   if (ledger.day === day) return ledger;
   let cur = ledger;
   while (cur.day < day) {
