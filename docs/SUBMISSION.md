@@ -24,9 +24,10 @@ hourly OHLCV, recent trades and token info from the CoinGecko onchain API. From 
   `npm run verify` can re-derive every decision, including the refusals.
 
 The same data drives a preregistered backtest on 20 PumpSwap and Meteora DAMM v2 pools, collapsed ones
-included. Its headline (Harbor cheaper than TWAP in 14 of 20) is mostly a falling market: with each pool's
-trend removed Harbor loses in 15 of 20, and the results say so. What holds up is that Harbor spent half as
-much in reverted spikes and never planned a slice past its own limits. The same data also drives a pre-trade check (`npm run mandate`) that tells a treasury whether its budget can be spent in
+included. Its headline (Harbor cheaper than TWAP in 14 of 20) is mostly a falling market, and six thin pools
+never let Harbor buy at all; the results say both. What survives the drift (exploratory): on the same dollars
+on the same days, Harbor's timing beat TWAP in 14 of 14 tested pools, median −62 bps. At $10k/day the caps
+cost money, which is what the pre-trade check is for. The same data also drives a pre-trade check (`npm run mandate`) that tells a treasury whether its budget can be spent in
 its pool at all.
 
 ## How does your project use Solana?

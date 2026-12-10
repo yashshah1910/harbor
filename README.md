@@ -18,7 +18,7 @@ This is for the treasury or ops lead at a small-to-mid Solana project that has p
 
 Harbor gives them three things in place of that:
 
-1. **A hard cap the bot cannot exceed.** The executor key is not a multisig member. It can only call `spendingLimitUse` on a Squads v4 spending limit: one USDC mint, a daily period, and one destination, the venue, never the executor itself. A fully compromised desk can only push the remaining cap to the venue. The worst case is 2 × H minutes apart, across a period boundary (see [the blast radius](#blast-radius)).
+1. **A hard cap the bot cannot exceed.** The executor key is not a multisig member. It can only call `spendingLimitUse` on a Squads v4 spending limit: one USDC mint, a daily period, and one destination, the venue, never the executor itself. A fully compromised desk can only push the remaining cap to the venue. The worst case is 2 × H: the rest of one period and all of the next, a few minutes apart across the boundary (see [the blast radius](#blast-radius)).
 2. **Rules that decide when and how much.**
    - Eight rules (R0–R6 and PX) check every slice and fail closed.
    - Each slice is sized as the smallest of seven caps: schedule, participation, day participation, impact, catch-up, day budget, and the onchain remaining.
@@ -89,7 +89,7 @@ The swap leg on local and devnet is a stand-in venue priced by the constant-prod
 
 What a stolen executor key can do:
 
-- Squads resets a daily limit on its own clock: one day after `lastReset`, not at midnight UTC. A thief who drains the remaining cap just before a reset and the fresh H just after can therefore move **2 × H within minutes**. The destination rule only bounds where it goes.
+- Squads resets a daily limit on its own clock: one day after `lastReset`, not at midnight UTC. A thief who drains the remaining cap just before a reset and the fresh H just after can therefore move **2 × H within a few minutes**. The destination rule only bounds where it goes.
 - In this build the destination is the venue, which pays out tokens that are burned in the same transaction. The venue here is a stand-in: a keypair holding mock tokens, which the desk process also signs for, because there is no real pool for mock USDC on LiteSVM or devnet. So a compromised desk *server* in this build could also take what reaches the venue; the Squads limit still caps that at 2 × H. On mainnet the destination must likewise be an account the executor cannot drain: an RFQ counterparty, or a small swap-and-burn program that takes the USDC and returns nothing to the executor.
 - Routing through Jupiter from the executor's own wallet would mean naming the executor as the destination. That is simpler, but then a thief can keep up to 2 × H. Harbor does not do that.
 
@@ -130,7 +130,7 @@ s = min( schedule (below),                        tilted down when price is abov
 
 ## Backtest (preregistered)
 
-The rules were fixed before any data was seen:
+The plan was committed before this repo fetched any data from the window (but after the window, Oct–Nov 2026, had closed):
 
 - **Plan:** [`prereg/PREREGISTRATION.md`](prereg/PREREGISTRATION.md) and [`prereg/plan.json`](prereg/plan.json). It fixes the window (Oct–Nov 2026, November held out), the universe rule and seed, the budget rule, the fill model, the metrics and the sensitivity grid, committed before the first data fetch. Three dated amendments (numbered 2–4), each written before any strategy was simulated, are at the end of the plan and listed under "Deviations" in the results. The git history shows the order.
 - **Universe:** 20 PumpSwap and Meteora DAMM v2 pools ([`prereg/universe.json`](prereg/universe.json), every draw listed): 5 each in the $50k–250k and $250k–1M reserve bands, 4 in $1M–5M, PUMP/USDC, and 5 pools that were live at the window start and have since collapsed below $50k.
@@ -145,12 +145,13 @@ The rules were fixed before any data was seen:
 
 Full tables in [`results/RESULTS.md`](results/RESULTS.md) and the Backtest tab.
 
-- **Preregistered headline:** Harbor paid less than TWAP in 14 of 20 pools, median −526 bps of average price (5 significantly better, 2 significantly worse).
-- **That number is mostly a falling market.** The median pool fell 48% over the window. Harbor's caps kept it out of thin pools, so a median 46% of its budget went to forced completion after the window, when prices were lower. The ablation shows it: the caps alone (c0 − TWAP) account for −37 bps at the median; the premium rule and the guards add about 0 at the median.
-- **With each pool's trend removed (exploratory, not preregistered), Harbor loses:** cheaper than TWAP in 5 of 20, median +364 bps. Its in-window buys averaged −575 bps vs the window VWAP, but the forced completion averaged +471 bps.
-- **What holds up:** Harbor spent half as much in reverted spikes (1.6% of spend vs 3.2% for TWAP and one-shot). It never planned a slice above its participation, impact or premium limits. And in a thin pool it refuses to be the market, which in this window meant much of the budget was left unspent.
-
-So the backtest does not show that Harbor buys cheaper. It shows that Harbor's limits bind hard in long-tail pools at 0.5% of daily volume, and that the right response to a pool too thin for its budget is the pre-trade check (`npm run mandate`), not forcing the buy. A live desk forces nothing: unspent budget beyond the carry cap stays in the treasury.
+- **Preregistered headline:** Harbor paid less than TWAP in 14 of 20 pools, median −526 bps of average price. Don't read much into that number, for two reasons.
+- **Six pools never tested Harbor.** The five collapsed pools and CRUSH traded too little before the window ($111/day at most). Their $10/day budget never cleared Harbor's caps, so all of it was bought in the day after the window. On the **14 pools where Harbor did buy**: cheaper than TWAP in 10, median −385 bps, only 1 significantly better and 0 worse.
+- **The market fell.** The median pool fell 48%, and Harbor's caps and premium rule defer spending, so spending later won. On the 14 tested pools the mean gap (−371 bps) splits into caps and deferral −266, premium rule −101, guards −4.
+- **What survives the drift (exploratory, not preregistered):** compare Harbor's in-window fills with a TWAP that spends exactly the same dollars on the same days. Harbor is cheaper in **14 of 14** pools, median **−62 bps** (11 significant), and −90 bps with each pool's trend removed. That is timing within the day: the premium rule buys when the price sits below its 7-day VWAP, without looking ahead.
+- **At treasury scale the caps cost money.** At a fixed $10k/day Harbor is cheaper than TWAP in only 8 of 20 (median +1,274 bps, 4 significantly worse). The caps push most of the budget past the window, and the preregistered one-day forced completion then moves thin pools hard. A live desk doesn't force completion, and `npm run mandate` flags such a budget as not feasible before anyone signs.
+- **Also:** Harbor spent 2.3% of its tested-pool dollars in reverted spikes, vs 4.6% for TWAP and one-shot. It never planned a slice above its participation, impact or premium limits.
+- **Disclosed in Deviations:** the live bands are survivors (picked by today's volume and reserves). The plan was committed after the window closed but before this repo fetched its data. The analyses above were added after the first run, following an independent review, without changing any preregistered number.
 
 Limits: R1 and R2 need liquidity events and per-trade wallets for past months, which candles don't carry, so the backtest tests only PX, R3 and R6. Depth is reconstructed from today's reserves (constant L), and collapsed pools use a turnover floor. Each pool's reserve snapshot is pinned in [`results/inputs.json`](results/inputs.json), so a re-fetch reproduces the depth and reports any candle drift.
 
@@ -253,7 +254,7 @@ src/desk      view assembly from raw responses, tick, local store
 src/chain     LiteSVM / devnet chain, Squads treasury, atomic slice, probes, kill switch
 src/backtest  universe selection, replay engine, report
 src/cli       mandate, tick, desk, watchlist, calibrate, doctor, devnet-controls, verify, backtest-fetch, backtest-run, web
-prereg/       preregistration (committed before data; amendments dated)
+prereg/       preregistration (committed before the window data was fetched; amendments dated)
 results/      backtest output
 web/          dashboard (static; served by src/cli/web.ts)
 ```
@@ -280,9 +281,9 @@ web/          dashboard (static; served by src/cli/web.ts)
 2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. "Even with the executor key stolen, it can only push at most the cap to the venue, never to itself." (In this build the venue is a stand-in the desk also signs for; see the blast radius.)
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
-- Read the warning card first: the headline (Harbor cheaper than TWAP in 14/20) is mostly a 48% falling market plus Harbor's caps deferring the spend. With the trend removed, Harbor loses in 15 of 20.
-- What holds up: half the spend in reverted spikes, and no slice above its own limits. Point at the Forced column: in thin pools the caps refuse to buy, which is why `npm run mandate` checks feasibility first.
-- "We preregistered it, ran it once, and report what it says, including that it doesn't show Harbor buys cheaper."
+- Read the warning card first. The headline (cheaper than TWAP in 14/20) is mostly a 48% falling market, and 6 pools never let Harbor buy at all (the Forced column at 100%).
+- What survives: on the same dollars on the same days, Harbor's timing beat TWAP in 14 of 14 tested pools, median −62 bps (exploratory). At $10k/day the caps cost money, which is why `npm run mandate` checks feasibility first.
+- "We preregistered it, ran it, and report what it says, including where it doesn't flatter us."
 
 **2:35–3:00 · Kill switch and close.**
 - In the controls run, a member removes the spending limit, and the desk's next decision is `HALT`.
@@ -299,7 +300,7 @@ web/          dashboard (static; served by src/cli/web.ts)
 - **The onchain cap reading is taken as recorded.** `verify` re-derives every decision from the cap reading stored with it and checks the reading never exceeds H, but in local mode it cannot re-read the spending limit afterwards. On devnet the limit account is public and can be checked against the explorer.
 - **R0's snapshot age is our own fetch time.** The pool endpoint carries no update time, so R0's freshness test really rests on the newest candle's age.
 - **An R5 pause doesn't lift itself.** If the mint or freeze authority changes, the desk pauses. It resumes only when the multisig approves a new mandate with the new authorities (a new mandate hash, so a new state and ledger).
-- **The backtest does not show Harbor buys cheaper.** See "What it found" above.
+- **The backtest's favourable headline is mostly drift.** What survives is a within-day timing edge on the same dollars (exploratory), and at large budgets the caps cost money. See "What it found" above.
 - **No price support.** A buyback desk can't make a token go up. Harbor measures and constrains how the money is spent.
 
 ## Data attribution
