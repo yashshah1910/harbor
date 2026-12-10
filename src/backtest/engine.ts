@@ -25,6 +25,8 @@ export interface PoolSeries {
   /** Today's effective CPMM quote depth in USD and today's price, for reserve reconstruction. */
   yNowUsd: number;
   priceNow: number;
+  /** Collapsed pools only: depth floor = k x ADTV_28d(t) (turnover model, see the pre-registration). */
+  turnoverK?: number;
 }
 
 export interface BtConfig {
@@ -140,13 +142,32 @@ export class Series {
 }
 
 /** Mid price with depth reconstructed from today's L: y_t = y_now sqrt(P_t / P_now) (constant-L CPMM). */
-export function depthAt(pool: PoolSeries, price: number, depthMult: number): number {
-  return pool.yNowUsd * Math.sqrt(price / pool.priceNow) * depthMult;
+export function depthAt(pool: PoolSeries, price: number, depthMult: number, adtvAtT = 0): number {
+  const constL = pool.yNowUsd * Math.sqrt(price / pool.priceNow);
+  const floor = pool.turnoverK ? pool.turnoverK * adtvAtT : 0;
+  return Math.max(constL, floor) * depthMult;
+}
+
+/** ADTV_28d as of each UTC day start, from candles before that day. */
+export function adtvByDay(s: Series): (t: number) => number {
+  const cache = new Map<number, number>();
+  return (t: number) => {
+    const day = Math.floor(t / 86400);
+    let v = cache.get(day);
+    if (v === undefined) {
+      const from = s.at(day * 86400 - 28 * 86400);
+      const to = s.lastClosed(day * 86400);
+      v = to >= 0 ? adtv(s.c.slice(Math.max(0, from), to + 1), s.sec, day * 86400, 28) : 0;
+      cache.set(day, v);
+    }
+    return v;
+  };
 }
 
 interface ExecState {
   displacement: { t: number; bps: number }[];
   firstBuy: boolean;
+  adtvAt: (t: number) => number;
 }
 
 function execute(pool: PoolSeries, s: Series, cfg: BtConfig, st: ExecState, t: number, usd: number, forced: boolean): Fill | null {
@@ -161,7 +182,7 @@ function execute(pool: PoolSeries, s: Series, cfg: BtConfig, st: ExecState, t: n
     disp += cfg.tauSec === Infinity ? d.bps : cfg.tauSec <= 0 ? 0 : d.bps * Math.exp(-age / cfg.tauSec);
   }
   const mid = mid0 * (1 + disp / 1e4);
-  const y = depthAt(pool, mid0, cfg.depthMult);
+  const y = depthAt(pool, mid0, cfg.depthMult, st.adtvAt(t));
   const f = cfg.mandate.poolFeeBps / 1e4;
   const qn = usd * (1 - f);
   const avg = (mid * (1 + qn / y)) / (1 - f);
@@ -226,7 +247,7 @@ const DAY = 86400;
 
 export function runStrategy(pool: PoolSeries, cfg: BtConfig, strategy: StrategyId, hour = 14): RunResult {
   const s = new Series(pool.candles, cfg.candleSec);
-  const st: ExecState = { displacement: [], firstBuy: true };
+  const st: ExecState = { displacement: [], firstBuy: true, adtvAt: adtvByDay(s) };
   const fills: Fill[] = [];
   const skips: SkipRec[] = [];
   const days = Math.round((cfg.windowEnd - cfg.windowStart) / DAY);
@@ -275,7 +296,7 @@ export function runStrategy(pool: PoolSeries, cfg: BtConfig, strategy: StrategyI
       const li = s.lastClosed(t - cfg.lagSec);
       const per = Math.round(3600 / s.sec);
       const vol1h = li - per >= 0 ? s.vol(li - per, li) : 0;
-      const yEff = depthAt(pool, view.price!, cfg.depthMult);
+      const yEff = depthAt(pool, view.price!, cfg.depthMult, st.adtvAt(t));
       const d = decide({
         mandate: m,
         t,
