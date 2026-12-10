@@ -199,7 +199,7 @@ npm run devnet:controls
 npm run desk -- --exec local --ticks 8
 ```
 
-One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` holds a longer run.
+One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` holds a 10-decision run on PUMP (about 2.5 hours on 10–11 Dec 2026, local execution: 2 buys of $1, 3 refusals including a live R2 wash refusal at 55.9% round-trip volume, 5 waits; `verify` re-derives all 10 and the 3 hourly roots) plus the paper watchlist.
 
 **Re-derive every decision** from the stored inputs and check hashes, memos, roots and the context carried between decisions. Tampering tests are in [`test/verify.test.ts`](test/verify.test.ts):
 
@@ -277,7 +277,7 @@ web/          dashboard (static; served by src/cli/web.ts)
 - The local-exec ledger row shows the atomic transaction: spend, swap, burn, memo. Read out the burned amount and the premium vs arrival.
 
 **1:25–1:55 · Refusals.**
-1. **Data refusal.** In the **Ledger** tab, open a SKIP or WAIT row and read its reason (e.g. R2 "round-trip 48.8% of volume" or PX "price 4.03% above 7d VWAP"). Its evidence hash is in that hour's Merkle root, onchain.
+1. **Data refusal.** In the **Ledger** tab, open a SKIP or WAIT row and read its reason (in the checked-in run, R2 "round-trip 55.9% of volume" on PUMP; watchlist pools show R0 "data is stale" refusals). Its evidence hash is in that hour's Merkle root, onchain.
 2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. "Even with the executor key stolen, it can only push at most the cap to the venue, never to itself." (In this build the venue is a stand-in the desk also signs for; see the blast radius.)
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
