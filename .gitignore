@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+# devnet keypairs and local state never leave this machine
+.keys/
+state/
+data/cache/
+*.log
+.DS_Store

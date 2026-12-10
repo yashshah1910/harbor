@@ -1,0 +1,139 @@
+// Slice sizing. For slot k the slice is the minimum of six terms:
+//   s = min(s_sched, s_part, s_imp, s_catchup, B_day_rem, H_onchain_rem); below s_min -> no trade.
+import type { Mandate } from "./mandate.js";
+import { slotsPerDay } from "./mandate.js";
+import { impactCap } from "./impact.js";
+
+/** Per-UTC-day spend accounting. */
+export interface DayLedger {
+  /** UTC day index (unix seconds / 86400, floored). */
+  day: number;
+  /** Unspent budget carried in from yesterday (<= C x B_d). */
+  carryIn: number;
+  /** USD spent so far today. */
+  spent: number;
+}
+
+export interface SizingMarket {
+  /** h(k): intraday volume profile, sums to 1. */
+  profile: number[];
+  /** ADTV_28d in USD (clean volume across the token's pools). */
+  adtv28: number;
+  /** Realized clean volume in the last 60 min, scaled to one slot. */
+  volumeTrailSlot: number;
+  /** Effective CPMM quote depth in USD, Y_eff = Σ y_i. */
+  yEff: number;
+  /** Premium over 7d VWAP, pi = P / VWAP_7d - 1. */
+  premium: number;
+}
+
+export type SizingTerm = "schedule" | "participation" | "participation_day" | "impact" | "catchup" | "budget_day" | "onchain_cap";
+
+export interface SizingResult {
+  slot: number;
+  /** The chosen slice in USD, floored to 1e-6. 0 when below the minimum. */
+  size: number;
+  /** The unrounded minimum of the terms. */
+  raw: number;
+  binding: SizingTerm;
+  terms: Record<SizingTerm, number>;
+  /** Pieces of the schedule term. */
+  schedule: { base: number; multiplier: number; backlog: number; slotsLeft: number };
+  minSlice: number;
+  belowMin: boolean;
+}
+
+/** m(pi) = clip(1 - pi / pi_max, 0, 1.5): 1 at VWAP, up to 1.5x below it, 0 at pi_max. */
+export function premiumMultiplier(premium: number, premiumMax: number): number {
+  return Math.min(Math.max(1 - premium / premiumMax, 0), 1.5);
+}
+
+/** Σ_{j<k} B_d h(j): what the schedule planned before slot k. */
+export function plannedBefore(profile: number[], k: number, dailyBudget: number): number {
+  let s = 0;
+  for (let j = 0; j < k; j++) s += profile[j];
+  return s * dailyBudget;
+}
+
+/** The effective economic minimum: max(minSliceUsd, fixed cost / 10 bps). */
+export function minSlice(m: Mandate): number {
+  return Math.max(m.minSliceUsd, m.fixedCostUsd / 0.001);
+}
+
+export function sizeSlice(
+  m: Mandate,
+  k: number,
+  mk: SizingMarket,
+  ledger: DayLedger,
+  onchainRemainingUsd: number,
+): SizingResult {
+  const n = slotsPerDay(m);
+  if (k < 0 || k >= n) throw new Error(`slot ${k} out of range`);
+  const Bd = m.dailyBudgetUsd;
+  const h = mk.profile[k] ?? 1 / n;
+
+  const base = Bd * h;
+  const mult = premiumMultiplier(mk.premium, m.premiumMax);
+  const backlog = Math.max(0, ledger.carryIn + plannedBefore(mk.profile, k, Bd) - ledger.spent);
+  const slotsLeft = n - k;
+  const sched = base * mult + backlog / slotsLeft;
+
+  const expectedSlotVol = mk.adtv28 * h;
+  const part = m.participation * Math.max(0, Math.min(expectedSlotVol, mk.volumeTrailSlot));
+  const partDay = Math.max(0, m.participationDay * mk.adtv28 - ledger.spent);
+  const imp = impactCap(mk.yEff, m.impactMaxBps, m.poolFeeBps);
+  const catchup = (m.catchupKappa * Bd) / n;
+  const budgetDay = Math.max(0, Bd + ledger.carryIn - ledger.spent);
+  const cap = Math.max(0, onchainRemainingUsd);
+
+  const terms: Record<SizingTerm, number> = {
+    schedule: sched,
+    participation: part,
+    participation_day: partDay,
+    impact: imp,
+    catchup,
+    budget_day: budgetDay,
+    onchain_cap: cap,
+  };
+  let binding: SizingTerm = "schedule";
+  let raw = Infinity;
+  for (const [name, v] of Object.entries(terms) as [SizingTerm, number][]) {
+    const x = Number.isFinite(v) ? v : 0;
+    if (x < raw) {
+      raw = x;
+      binding = name;
+    }
+  }
+  const floor6 = Math.floor(raw * 1e6) / 1e6;
+  const sMin = minSlice(m);
+  const belowMin = floor6 < sMin;
+  return {
+    slot: k,
+    size: belowMin ? 0 : floor6,
+    raw,
+    binding,
+    terms,
+    schedule: { base, multiplier: mult, backlog, slotsLeft },
+    minSlice: sMin,
+    belowMin,
+  };
+}
+
+/** Closes a day: unspent budget carries over up to C x B_d; the rest is reported forfeited. */
+export function closeDay(m: Mandate, ledger: DayLedger): { carryOut: number; forfeited: number } {
+  const unspent = Math.max(0, m.dailyBudgetUsd + ledger.carryIn - ledger.spent);
+  const carryOut = Math.min(unspent, m.carryCap * m.dailyBudgetUsd);
+  return { carryOut, forfeited: unspent - carryOut };
+}
+
+/** Rolls the ledger to `day`, carrying over across any skipped days. */
+export function rollLedger(m: Mandate, ledger: DayLedger | null, day: number): DayLedger {
+  if (!ledger) return { day, carryIn: 0, spent: 0 };
+  if (ledger.day === day) return ledger;
+  let cur = ledger;
+  while (cur.day < day) {
+    const { carryOut } = closeDay(m, cur);
+    cur = { day: cur.day + 1, carryIn: carryOut, spent: 0 };
+  }
+  return cur;
+}

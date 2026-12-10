@@ -1,0 +1,36 @@
+{
+  "name": "harbor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Harbor: a rule-bound buyback desk for Solana project treasuries. CoinGecko data sizes and vetoes every slice; a Squads spending limit caps every dollar onchain.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "tick": "tsx src/cli/tick.ts",
+    "watch": "tsx src/cli/watchlist.ts",
+    "devnet:controls": "tsx src/cli/devnet-controls.ts",
+    "desk": "tsx src/cli/desk.ts",
+    "backtest:fetch": "tsx src/cli/backtest-fetch.ts",
+    "backtest:run": "tsx src/cli/backtest-run.ts",
+    "verify": "tsx src/cli/verify.ts",
+    "web": "tsx src/cli/web.ts"
+  },
+  "dependencies": {
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
+    "@sqds/multisig": "^2.1.4",
+    "bs58": "^6.0.0",
+    "dotenv": "^18.0.10"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
