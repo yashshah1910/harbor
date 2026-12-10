@@ -95,7 +95,7 @@ function renderDesk(d) {
     <div class="row muted mono" style="margin-top:6px">price ${last.market.price?.toPrecision(5) ?? "n/a"} · 7d VWAP ${last.market.vwap7d?.toPrecision(5) ?? "n/a"} · premium ${pct(last.market.premium, 2)} · reserve ${usd(last.market.reserveUsd)} · ADTV28 ${usd(last.market.adtv28)}</div>
     ${rulesGrid(last.decision.rules)}
     ${sizingChain(last.decision.sizing)}
-    ${last.fill ? `<p><b>Filled</b> ${usd(last.fill.spentUsd)} → ${last.fill.tokensOut.toFixed(2)} tokens, burned, at ${last.fill.fillPrice.toPrecision(5)} (IS ${bps(last.fill.isBps)} bps vs arrival) ${txLink(last.memo)}</p>` : last.memo ? `<p class="note">Refusal recorded onchain: ${txLink(last.memo)}</p>` : ""}
+    ${last.fill ? `<p><b>Filled</b> ${usd(last.fill.spentUsd)} → ${last.fill.tokensOut.toFixed(2)} tokens, burned, at ${last.fill.fillPrice.toPrecision(5)} (IS ${bps(last.fill.isBps)} bps vs arrival${last.fill.vsRecentVwapBps != null ? `, ${bps(last.fill.vsRecentVwapBps)} bps vs the last 5 min of trades` : ""}${last.fill.slotParticipation != null ? `, ${pct(last.fill.slotParticipation, 2)} of slot volume` : ""}) ${txLink(last.memo)}</p>` : last.memo ? `<p class="note">Refusal recorded onchain: ${txLink(last.memo)}</p>` : ""}
     <p class="note mono">evidence ${esc(last.evidenceHash)}</p>
   </div>` : ""}`;
 }

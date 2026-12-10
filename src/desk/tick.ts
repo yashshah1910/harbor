@@ -5,6 +5,7 @@ import { applyQuote, decide, evidenceHash, nextState, slotOf, type Decision, typ
 import { rollLedger, type DayLedger } from "../core/sizing.js";
 import { cpmmBuy, liquidityL } from "../core/impact.js";
 import { canonicalJson, sha256Hex } from "../core/hash.js";
+import { volumeBetween } from "../core/stats.js";
 import type { GeckoClient } from "../data/gecko.js";
 import { jupiterQuote, type JupQuote } from "../data/jupiter.js";
 import { assembleView, fetchRaw, type LSnapshot, type RawInputs } from "./view.js";
@@ -58,6 +59,12 @@ export interface FillRecord {
   /** Implementation shortfall vs the arrival price, bps (positive = paid more). */
   isBps: number;
   modeledPremiumBps: number;
+  /** Trade-weighted VWAP of the pool's trades in the 5 minutes before the decision (null if none). */
+  recentVwap: number | null;
+  /** Fill price vs that VWAP, bps (positive = paid more than the recent market). */
+  vsRecentVwapBps: number | null;
+  /** This slice as a share of the pool's USD volume in the last slot (1-minute candles). */
+  slotParticipation: number | null;
   burned: number;
   signature?: string;
 }
@@ -152,7 +159,7 @@ export async function runTick(m: Mandate, mem: DeskMemory, t: number, deps: Tick
 }
 
 /** Paper fill: the CPMM on the live reserves at decision time. Used when not executing onchain. */
-export function paperFill(raw: RawInputs, sizeUsd: number, feeBps: number, arrivalPrice: number): FillRecord {
+export function paperFill(raw: RawInputs, sizeUsd: number, feeBps: number, arrivalPrice: number, slotMinutes = 15): FillRecord {
   const qUsd = Number.isFinite(raw.pool.quotePriceUsd) ? raw.pool.quotePriceUsd : 1;
   const b = cpmmBuy(sizeUsd / qUsd, raw.pool.x, raw.pool.y, feeBps);
   const fillPrice = sizeUsd / b.tokensOut;
@@ -164,7 +171,25 @@ export function paperFill(raw: RawInputs, sizeUsd: number, feeBps: number, arriv
     arrivalPrice,
     isBps: (fillPrice / arrivalPrice - 1) * 1e4,
     modeledPremiumBps: b.premiumAllIn * 1e4,
+    ...receipt(raw, fillPrice, sizeUsd, slotMinutes),
     burned: b.tokensOut,
+  };
+}
+
+/** The receipt's market comparisons for a fill: recent trade VWAP and slot participation. */
+export function receipt(raw: RawInputs, fillPrice: number, spentUsd: number, slotMinutes = 15): Pick<FillRecord, "recentVwap" | "vsRecentVwapBps" | "slotParticipation"> {
+  let pv = 0;
+  let v = 0;
+  for (const tr of raw.trades) if (tr.t > raw.asOf - 300 && tr.t <= raw.asOf && tr.price > 0 && tr.usd > 0) {
+    pv += tr.price * tr.usd;
+    v += tr.usd;
+  }
+  const recentVwap = v > 0 ? pv / v : null;
+  const slotVol = volumeBetween(raw.m1, 60, raw.asOf - slotMinutes * 60, raw.asOf);
+  return {
+    recentVwap,
+    vsRecentVwapBps: recentVwap ? (fillPrice / recentVwap - 1) * 1e4 : null,
+    slotParticipation: slotVol > 0 ? spentUsd / slotVol : null,
   };
 }
 

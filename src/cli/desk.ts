@@ -11,7 +11,7 @@ import * as multisig from "@sqds/multisig";
 import { mandateHash } from "../core/mandate.js";
 import { merkleRoot } from "../core/hash.js";
 import { cpmmBuy } from "../core/impact.js";
-import { freshMemory, paperFill, bookFill, runTick, type FillRecord } from "../desk/tick.js";
+import { freshMemory, paperFill, bookFill, receipt, runTick, type FillRecord } from "../desk/tick.js";
 import { DeskStore } from "../desk/store.js";
 import { devnetChain, explorerTx, loadOrCreateKeypair, localChain, squadsProgramBytes, type Chain } from "../chain/chain.js";
 import { ensureProgramConfig, executeSlice, memoTx, readSpendingLimit, setupTreasury, type Treasury } from "../chain/squads.js";
@@ -128,7 +128,7 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
     } else {
       if (r.action === "BUY" && r.decision.sizing && r.market.price) {
         const size = r.decision.sizing.size;
-        let fill: FillRecord = paperFill(res.raw, size, m.poolFeeBps, r.market.price);
+        let fill: FillRecord = paperFill(res.raw, size, m.poolFeeBps, r.market.price, m.slotMinutes);
         if (chain && treasury) {
           // The stand-in venue sells at the CPMM price on live CoinGecko reserves.
           const qUsd = Number.isFinite(res.raw.pool.quotePriceUsd) ? res.raw.pool.quotePriceUsd : 1;
@@ -140,7 +140,17 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
             r.action = "SKIP";
             r.reason = `execution failed: ${ex.result.error}`;
           } else {
-            fill = { ...fill, mode: exec as "devnet", spentUsd: ex.usdcSpent, tokensOut: ex.tokensReceived, burned: ex.tokensBurned, fillPrice: ex.fillPrice, isBps: (ex.fillPrice / r.market.price - 1) * 1e4, signature: ex.result.signature };
+            fill = {
+              ...fill,
+              mode: exec as "devnet",
+              spentUsd: ex.usdcSpent,
+              tokensOut: ex.tokensReceived,
+              burned: ex.tokensBurned,
+              fillPrice: ex.fillPrice,
+              isBps: (ex.fillPrice / r.market.price - 1) * 1e4,
+              ...receipt(res.raw, ex.fillPrice, ex.usdcSpent, m.slotMinutes),
+              signature: ex.result.signature,
+            };
             r.memo = { signature: ex.result.signature, cluster: chain.name, text: memo };
           }
         }
