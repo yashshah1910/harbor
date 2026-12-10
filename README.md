@@ -39,11 +39,12 @@ Every response is wrapped with its endpoint, tier and fetch time. Every decision
 
 | Endpoint (onchain API) | Used for |
 |---|---|
-| `GET /networks/solana/pools/{pool}?include=base_token,quote_token&include_composition=true` | Reserves (y, the executing pool's quote side), price, base/quote USD, 1h/24h volume and buys/sells; feeds R0, R1 (stored L snapshots) and impact |
+| `GET /networks/solana/pools/{pool}?include=base_token,quote_token,dex&include_composition=true` | Reserves (y, the executing pool's quote side), price, base/quote USD, 1h/24h volume and buys/sells; feeds R0, R1 (stored L snapshots) and impact |
 | `GET /networks/solana/pools/{pool}/ohlcv/minute?aggregate=1` and `…/minute?aggregate=15`, `…/hour` | Arrival price, 30-min TWAP for R3, slot VWAP, intraday volume profile h(k), ADTV |
 | `GET /networks/solana/pools/{pool}/trades` | Wash stats for R2: round-trip share, top-buyer share, effective counterparties; same-minute VWAP for the receipt |
 | `GET /networks/solana/tokens/{mint}/info` | Mint and freeze authority for R5 |
-| `GET /networks/solana/tokens/{mint}/pools` | Venues for the token; R4 compares the quote against them |
+| `GET /networks/solana/pools` and `/networks/solana/tokens/{mint}/pools` | Backtest universe (preregistration amendment 2): established tokens' PumpSwap and DAMM v2 pools |
+| `GET /networks/solana/tokens/{mint}` | Token decimals for the watchlist and the calibration |
 | `GET /networks/solana/pools/{pool}/liquidity_events` (Analyst) | R1 LP-pull: adds/removes over the last 60 min, relative to the L before that window |
 | `GET /networks/solana/dexes/{dex}/pools`, `/pools/megafilter` (megafilter needs a key) | Backtest universe: PumpSwap and Meteora DAMM v2 pools, live and collapsed |
 | `GET /networks/solana/pools/{pool}/ohlcv/minute?aggregate=5&before_timestamp=…` | Backtest history: 5-minute candles over the preregistered window |
@@ -146,6 +147,12 @@ npm install
 npm test
 ```
 
+**Check what this machine can run** (data tier, Analyst endpoints, devnet payer; never prints a key):
+
+```bash
+npm run doctor
+```
+
 **One live decision on PUMP/USDC (paper):**
 
 ```bash
@@ -168,6 +175,18 @@ npm run desk -- --exec local --ticks 8
 
 ```bash
 npm run verify -- --state state/desk-local
+```
+
+**Shadow watchlist.** The same rules in paper mode on several pools at once; every refusal is stored with its evidence:
+
+```bash
+npm run watch -- --rounds 1
+```
+
+**Is the impact model right?** Compares the constant-product premium against Jupiter quotes, read-only:
+
+```bash
+npm run calibrate
 ```
 
 **Dashboard** at http://localhost:4173:
@@ -204,7 +223,7 @@ src/data      CoinGecko / GeckoTerminal client and parsers, Jupiter quotes (read
 src/desk      view assembly from raw responses, tick, local store
 src/chain     LiteSVM / devnet chain, Squads treasury, atomic slice, probes, kill switch
 src/backtest  universe selection, replay engine, report
-src/cli       tick, desk, devnet-controls, verify, backtest-fetch, backtest-run, web
+src/cli       tick, desk, watchlist, calibrate, doctor, devnet-controls, verify, backtest-fetch, backtest-run, web
 prereg/       preregistration (committed before data)
 results/      backtest output
 web/          dashboard (static; served by src/cli/web.ts)
