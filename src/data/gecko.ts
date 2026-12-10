@@ -72,8 +72,22 @@ export class GeckoClient {
     return this.minGapMs;
   }
 
+  /**
+   * Keys, in order: COINGECKO_PRO_API_KEY (Pro/Analyst), COINGECKO_DEMO_API_KEY, or a generic
+   * COINGECKO_API_KEY whose tier COINGECKO_BASE_URL decides (pro-api.coingecko.com → Pro, api.coingecko.com → Demo;
+   * Pro when no base URL is given). No key: the keyless GeckoTerminal API.
+   */
   static fromEnv(env: NodeJS.ProcessEnv = process.env, extra: Partial<GeckoOptions> = {}): GeckoClient {
-    return new GeckoClient({ proKey: env.COINGECKO_PRO_API_KEY || undefined, demoKey: env.COINGECKO_DEMO_API_KEY || undefined, ...extra });
+    let proKey = env.COINGECKO_PRO_API_KEY || undefined;
+    let demoKey = env.COINGECKO_DEMO_API_KEY || undefined;
+    const generic = env.COINGECKO_API_KEY || undefined;
+    if (generic && !proKey && !demoKey) {
+      const base = (env.COINGECKO_BASE_URL ?? "").toLowerCase();
+      if (base.includes("pro-api.")) proKey = generic;
+      else if (base.includes("api.coingecko.com")) demoKey = generic;
+      else proKey = generic;
+    }
+    return new GeckoClient({ proKey, demoKey, ...extra });
   }
 
   get hasAnalyst(): boolean {
