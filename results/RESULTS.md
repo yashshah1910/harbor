@@ -1,6 +1,6 @@
 # Harbor backtest results
 
-Generated 2026-12-10T23:16:29.733Z from commit `68f1d40` · data tier: pro · window 2026-10-01 → 2026-12-01 · mandate `bd84a306`.
+Generated 2026-12-10T23:26:33.336Z from commit `94c0178` · data tier: pro · window 2026-10-01 → 2026-12-01 · mandate `bd84a306`.
 Plan: [prereg/PREREGISTRATION.md](../prereg/PREREGISTRATION.md) (committed after the window closed but before this repo fetched its data; the amendments below were each written before any strategy was simulated).
 Data by CoinGecko API (onchain pool OHLCV, reserves).
 
@@ -40,8 +40,8 @@ Execution cost against each fill's own arrival price (tested pools, median bps; 
 
 Average share of spend in reverted spikes: one-shot 3.27%, TWAP 3.21%, Harbor 1.61%. On the tested pools, by step: sizing only 4.98%, with the premium rule 2.36%, with the guards 2.29% (TWAP 4.57%). The reduction comes from the premium rule, which refuses buys well above the 7-day VWAP, and a spike is a buy at 5% or more over the 24h VWAP, so this is the rule doing what it says rather than an independent outcome; the R3 spike guard adds about nothing. With each pool's trend removed the shares are Harbor 2.63% vs TWAP 5.43%, so it isn't drift, but the premium rule's step costs 57.2 bps (mean) on those paths.
 
-Realized participation (Harbor caps the expected and trailing volume, which it can't see ahead): median over pools of the 95th-percentile slice / slot volume 134.8% on tested pools; 3776 Harbor fills (TWAP 56434) landed in 5-minute slots with no other recorded volume. The $1 minimum slice overrides the participation cap in thin pools.
-Slices above 5% of their slot's realized volume (Harbor's cap is on expected and trailing volume, which it can't see ahead): Harbor 16694, TWAP 77395, one-shot 23342.
+Realized participation (Harbor caps the expected and trailing volume, which it can't see ahead): on the tested pools, median over pools of the 95th-percentile slice / slot volume 134.8%; 43.5% of Harbor's in-window fills were above 5% of their slot's realized volume (TWAP 52.0%), and 9.8% landed in 5-minute slots with no other recorded volume (TWAP 26.8%). The $1 minimum slice overrides the participation cap in thin pools.
+Slices above 5% of their slot's realized volume, all 20 pools (counts): Harbor 16694, TWAP 77395, one-shot 23342.
 
 Guards that ran in c2: PX, R3, R6. Not run: R1 (needs a liquidity-event history for the window; depth is reconstructed from candles instead); R2 (needs per-trade data for the window; candles carry no wallets); R4 (needs a historical route quote; not reconstructible); R0 (historical data is never stale); R5 (token authorities unchanged in window).
 
