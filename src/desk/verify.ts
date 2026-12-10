@@ -85,9 +85,11 @@ export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
   if (existsSync(rootsPath)) {
     const roots: { hour: string; root: string; decisions: number }[] = JSON.parse(readFileSync(rootsPath, "utf8"));
     for (const h of roots) {
-      const leaves = recs.filter((r) => new Date(r.t * 1000).toISOString().slice(0, 13) === h.hour).map((r) => r.evidenceHash);
+      // A root covers the hour's first `decisions` records (a desk restarted mid-hour commits the hour again, longer).
+      const hourRecs = recs.filter((r) => new Date(r.t * 1000).toISOString().slice(0, 13) === h.hour).map((r) => r.evidenceHash);
+      const leaves = hourRecs.slice(0, h.decisions);
       rootsChecked++;
-      if (merkleRoot(leaves) === h.root && leaves.length === h.decisions) rootsOk++;
+      if (leaves.length === h.decisions && merkleRoot(leaves) === h.root) rootsOk++;
       else problems.push(`hour ${h.hour}: Merkle root does not match the ledger`);
     }
   }

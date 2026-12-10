@@ -1,7 +1,7 @@
 // End to end without the network: a mocked CoinGecko serves recorded responses, the desk makes three
 // decisions into a temporary store, verify re-derives them, and then catches each kind of tampering.
 import { describe, expect, it, beforeAll } from "vitest";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { demoMandate } from "../src/core/mandate.js";
@@ -9,7 +9,7 @@ import { GeckoClient } from "../src/data/gecko.js";
 import { DeskStore } from "../src/desk/store.js";
 import { freshMemory, runTick, type DeskMemory } from "../src/desk/tick.js";
 import { verifyStore } from "../src/desk/verify.js";
-import { canonicalJson, sha256Hex } from "../src/core/hash.js";
+import { canonicalJson, merkleRoot, sha256Hex } from "../src/core/hash.js";
 
 const fx = (name: string) => JSON.parse(readFileSync(join("test/fixtures", name), "utf8")).data;
 const POOL = fx("pool.json");
@@ -64,6 +64,22 @@ describe("verify", () => {
     expect(v.total).toBe(3);
     expect(v.problems).toEqual([]);
     expect(v.ok).toBe(3);
+  });
+
+  it("accepts an hour committed twice (a restart mid-hour) and rejects a root that doesn't match", () => {
+    const leaves = ledgerLines().map((l) => JSON.parse(l).evidenceHash);
+    const hour = new Date(T0 * 1000).toISOString().slice(0, 13);
+    const roots = [
+      { hour, root: merkleRoot(leaves.slice(0, 1)), decisions: 1, signature: null },
+      { hour, root: merkleRoot(leaves), decisions: 3, signature: null },
+    ];
+    writeFileSync(join(dir, "roots.json"), JSON.stringify(roots));
+    let v = verifyStore(m, new DeskStore(dir));
+    expect([v.rootsOk, v.rootsChecked, v.problems.length]).toEqual([2, 2, 0]);
+    writeFileSync(join(dir, "roots.json"), JSON.stringify([{ ...roots[1], root: merkleRoot(leaves.slice(1)) }]));
+    v = verifyStore(m, new DeskStore(dir));
+    expect(v.problems.some((p) => /Merkle root/.test(p))).toBe(true);
+    unlinkSync(join(dir, "roots.json"));
   });
 
   it("catches a doctored day ledger (spent rewritten) in the stored context", () => {

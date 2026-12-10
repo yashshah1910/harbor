@@ -116,7 +116,13 @@ if (exec !== "paper") {
   console.log(dim(`treasury ${treasury!.multisigPda.toBase58()} on ${chain.name} · spending limit ${treasury!.spendingLimitPda.toBase58()}`));
 }
 
-let hourLeaves: { hour: number; leaves: string[] } = { hour: -1, leaves: [] };
+// A root covers every decision of its hour so far. After a restart inside an hour, the leaves start from
+// what the ledger already holds for that hour, so the next root still matches the whole hour.
+const startHour = Math.floor(Date.now() / 3.6e6);
+let hourLeaves: { hour: number; leaves: string[] } = {
+  hour: startHour,
+  leaves: store.records().filter((r) => Math.floor(r.t / 3600) === startHour).map((r) => r.evidenceHash),
+};
 // Roots from earlier runs of this desk are kept; this run appends to them.
 const rootsPath = `${store.dir}/roots.json`;
 const roots: { hour: string; root: string; decisions: number; signature: string | null }[] = existsSync(rootsPath)
@@ -161,6 +167,11 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
     hourLeaves = { hour, leaves: [] };
   }
   console.log(`\n${dim(new Date(t * 1000).toISOString())}`);
+  // LiteSVM's clock only moves when told to; keep it on wall time so Squads' daily period resets as it would onchain.
+  if (chain?.warp) {
+    const lag = t - (await chain.now());
+    if (lag > 0) await chain.warp(lag);
+  }
   // One decision per slot: if this slot is already in the ledger, don't fetch, decide or touch memory.
   const thisSlice = sliceIdFor(mHash, t, m.slotMinutes);
   if (store.hasSlice(thisSlice)) {
