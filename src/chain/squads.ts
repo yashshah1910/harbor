@@ -1,7 +1,7 @@
 // Harbor's onchain controls on Squads v4:
 //   - an autonomous 2-of-2 multisig whose vault holds the buyback budget (mock USDC off mainnet),
 //   - a spending limit, added by a config transaction both members approve, that lets ONE executor key
-//     move at most H per day, only to itself; the config tx memo carries the mandate hash,
+//     move at most H per day, and only to the venue (never to itself); the config tx memo carries the mandate hash,
 //   - an atomic slice: spendingLimitUse -> swap -> burnChecked -> memo, in one transaction,
 //   - the kill switch: RemoveSpendingLimit, after which the desk halts.
 import * as multisig from "@sqds/multisig";
@@ -17,7 +17,9 @@ import {
   createTransferCheckedInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
-import { MEMO_PROGRAM_ID, SQUADS_PROGRAM_ID, type Chain, type SendResult } from "./chain.js";
+import { Connection } from "@solana/web3.js";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { MEMO_PROGRAM_ID, SQUADS_MAINNET_SHA256, SQUADS_PROGRAM_ID, localChain, squadsProgramBytes, type Chain, type SendResult } from "./chain.js";
 
 const { Permissions } = multisig.types;
 
@@ -66,6 +68,32 @@ export async function ensureProgramConfig(chain: Chain, source: { data: Buffer; 
   if (await chain.accountData(pc)) return;
   if (!source || !chain.setAccount) throw new Error("Squads ProgramConfig missing on this chain");
   await chain.setAccount(pc, source.data, SQUADS_PROGRAM_ID, source.lamports);
+}
+
+/**
+ * A LiteSVM chain running the mainnet Squads v4 program bytes (fetched once, cached, checked against
+ * the pinned sha256), with the ProgramConfig account copied from devnet (multisig creation fee 0).
+ */
+export async function localSquadsChain(log: (s: string) => void = () => {}): Promise<{ chain: Chain; program: { sha256: string; pinned: boolean; source: string } }> {
+  const so = await squadsProgramBytes("data/cache/squads_v4_mainnet.so", "https://api.mainnet-beta.solana.com");
+  if (!so.pinned) log(`warning: Squads program bytes sha256 ${so.sha256} differ from the pinned mainnet build ${SQUADS_MAINNET_SHA256} (upgraded since 11 Dec 2026?)`);
+  const chain = await localChain(so.bytes);
+  const PC = "data/cache/squads_program_config.json";
+  let src: { data: Buffer; lamports: number } | null = null;
+  if (existsSync(PC)) {
+    const j = JSON.parse(readFileSync(PC, "utf8"));
+    src = { data: Buffer.from(j.data, "base64"), lamports: j.lamports };
+  } else {
+    const [pc] = multisig.getProgramConfigPda({});
+    const info = await new Connection("https://api.devnet.solana.com", "confirmed").getAccountInfo(pc);
+    if (info) {
+      src = { data: Buffer.from(info.data), lamports: info.lamports };
+      mkdirSync("data/cache", { recursive: true });
+      writeFileSync(PC, JSON.stringify({ data: src.data.toString("base64"), lamports: src.lamports }));
+    }
+  }
+  await ensureProgramConfig(chain, src);
+  return { chain, program: { sha256: so.sha256, pinned: so.pinned, source: so.source } };
 }
 
 export async function tokenBalance(chain: Chain, account: PublicKey): Promise<bigint> {
@@ -163,7 +191,8 @@ export async function setupTreasury(
         amount: Math.round(p.hardCapUsd * 1e6),
         period: multisig.types.Period.Day,
         members: [keys.executor.publicKey],
-        destinations: [keys.executor.publicKey],
+        // The venue, not the executor: a stolen executor key cannot pay itself or anyone else.
+        destinations: [keys.venue.publicKey],
       },
     ],
     `harbor:mandate:${p.mandateHash}`,
@@ -235,7 +264,7 @@ export function spendIx(t: Treasury, amountUsd: number, memo?: string): Transact
     vaultIndex: 0,
     amount: Math.round(amountUsd * 1e6),
     decimals: 6,
-    destination: t.keys.executor.publicKey,
+    destination: t.keys.venue.publicKey,
     memo,
   });
 }
@@ -256,21 +285,19 @@ export interface SliceExecution {
 export async function executeSlice(chain: Chain, t: Treasury, sizeUsd: number, tokensOut: number, memo: string): Promise<SliceExecution> {
   const ex = t.keys.executor;
   const venue = t.keys.venue;
-  const exUsdc = ata(t.usdcMint, ex.publicKey);
   const exTok = ata(t.tokenMint, ex.publicKey);
   const vUsdc = ata(t.usdcMint, venue.publicKey);
   const vTok = ata(t.tokenMint, venue.publicKey);
-  const usdcAtomic = BigInt(Math.round(sizeUsd * 1e6));
   const tokAtomic = BigInt(Math.floor(tokensOut * 10 ** t.tokenDecimals));
-  const before = { exUsdc: await tokenBalance(chain, exUsdc), exTok: await tokenBalance(chain, exTok), vault: await tokenBalance(chain, ata(t.usdcMint, t.vaultPda)) };
+  const before = { exTok: await tokenBalance(chain, exTok), vault: await tokenBalance(chain, ata(t.usdcMint, t.vaultPda)) };
   // Burn the residual too, so nothing bought ever rests in the hot wallet.
   const burnAmount = before.exTok + tokAtomic;
   const result = await chain.send(
     [
-      createAssociatedTokenAccountIdempotentInstruction(ex.publicKey, exUsdc, ex.publicKey, t.usdcMint),
       createAssociatedTokenAccountIdempotentInstruction(ex.publicKey, exTok, ex.publicKey, t.tokenMint),
+      createAssociatedTokenAccountIdempotentInstruction(ex.publicKey, vUsdc, venue.publicKey, t.usdcMint),
+      // USDC goes from the vault straight to the venue; the executor never holds it.
       spendIx(t, sizeUsd, memo.slice(0, 64)),
-      createTransferCheckedInstruction(exUsdc, t.usdcMint, vUsdc, ex.publicKey, usdcAtomic, 6),
       createTransferCheckedInstruction(vTok, t.tokenMint, exTok, venue.publicKey, tokAtomic, t.tokenDecimals),
       createBurnCheckedInstruction(exTok, t.tokenMint, ex.publicKey, burnAmount, t.tokenDecimals),
       memoIx(memo, ex.publicKey),
@@ -296,7 +323,7 @@ export async function rogueProbe(chain: Chain, t: Treasury, amountUsd: number): 
   );
 }
 
-/** Also rejected: sending capped funds anywhere but the executor (destinations list). */
+/** Also rejected: sending capped funds anywhere but the venue, including to the executor itself. */
 export async function wrongDestinationProbe(chain: Chain, t: Treasury, attacker: PublicKey): Promise<SendResult> {
   const ex = t.keys.executor;
   const ix = multisig.instructions.spendingLimitUse({

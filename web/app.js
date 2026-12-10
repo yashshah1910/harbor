@@ -88,7 +88,7 @@ function renderDesk(d) {
     <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${recs.length} decisions)</div></div>
     <div class="kpi"><div class="v">${(d.roots ?? []).length}</div><div class="l">hourly Merkle roots committed</div></div>
   </div>
-  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can move at most ${usd(cap?.remainingUsd)} more today, only to the executor itself. Nothing else in the vault is reachable. Squads multisig <span class="mono">${short(t.multisig, 12)}</span>, spending limit <span class="mono">${short(t.spendingLimit, 12)}</span> on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM, real Squads v4 bytecode)" : ""}.</span></div></div>` : ""}
+  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to the venue: at most ${usd(cap?.remainingUsd)} more this period, never to itself. Nothing else in the vault is reachable. Squads multisig <span class="mono">${short(t.multisig, 12)}</span>, spending limit <span class="mono">${short(t.spendingLimit, 12)}</span> on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM, real Squads v4 bytecode)" : ""}.</span></div></div>` : ""}
   ${last ? `<h2>Latest decision · ${time(last.t)}</h2>
   <div class="card">
     <div class="row">${pill(last.action)} <b>${esc(last.reason)}</b></div>
@@ -173,10 +173,10 @@ function renderControls() {
   el.innerHTML = `<p class="note">The budget is enforced by the Squads v4 program, not by Harbor's code. Run ${c.chain === "local" ? "locally on LiteSVM with the real Squads v4 program bytecode (keyless, free)" : "on Solana devnet"} at ${esc(c.at)}. Reproduce with <code>npm run devnet:controls</code>.</p>
   <ol class="steps">
     <li><span class="t">1. Treasury.</span> Autonomous 2-of-2 multisig <span class="mono">${short(setup.multisig, 12)}</span>; vault funded with 1,000 mock USDC. ${(setup.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
-    <li><span class="t">2. Spending limit.</span> ${usd(lim.amount)}/day, members = [executor], destinations = [executor]. The executor is not a multisig member. The config transaction's memo carries the mandate hash <span class="mono">${short(c.mandateHash, 16)}</span>.</li>
+    <li><span class="t">2. Spending limit.</span> ${usd(lim.amount)}/day, members = [executor], destinations = [venue]. The executor is not a multisig member and cannot pay itself. The config transaction's memo carries the mandate hash <span class="mono">${short(c.mandateHash, 16)}</span>.</li>
     <li><span class="t">3. One atomic slice.</span> spendingLimitUse → swap → burnChecked → memo in one transaction: spent ${usd(slice.usdcSpent)}, burned ${(slice.tokensBurned ?? 0).toFixed(2)} tokens at ${slice.fillPrice?.toPrecision(5)}. Cap left ${usd(slice.remainingAfter)}. ${link(slice.signature)}</li>
     <li><span class="t">4. Rogue overspend.</span> A compromised desk asks for more than the cap left: <span class="pill SKIP">${esc(rogue.error)}</span> from the Squads program.</li>
-    <li><span class="t">5. Wrong destination.</span> The executor tries to pay another wallet: <span class="pill SKIP">${esc(wd.error)}</span>.</li>
+    <li><span class="t">5. Wrong destination.</span> The executor tries to pay itself: <span class="pill SKIP">${esc(wd.error)}</span>.</li>
     <li><span class="t">6. Kill switch.</span> Both members execute RemoveSpendingLimit. Limit account exists: ${kill.limitExists}. Desk decision: <span class="pill HALT">${esc(kill.deskAction)}</span>. A $1 spend afterwards: <span class="pill SKIP">${esc(kill.spendAfterKill)}</span>.</li>
   </ol>`;
 }

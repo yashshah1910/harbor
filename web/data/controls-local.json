@@ -1,28 +1,33 @@
 {
  "chain": "local",
  "mandateHash": "0467fba111f0896fc78dadc14dd1d3c86157b0f5533ee3e50141f9b4261fac43",
+ "squadsProgram": {
+  "sha256": "dec8d3e0fae58c7c8f2416e5f67c25e673f047afd6dd2bba4a47e0b29a01d34c",
+  "pinned": true,
+  "source": "cache data/cache/squads_v4_mainnet.so"
+ },
  "steps": [
   {
    "step": "setup",
-   "multisig": "GrnEU6nUBRC6FWjSmZ4iEAMgxLRk7mibmMrgBfpeLTjr",
-   "vault": "E86RfWxvEvCEt2Dz1ZfLwupNSbuYimzESpiGqKgfSHxJ",
-   "spendingLimit": "6v7n5dp8bHrFLCTWf4EEeFCrfbzgH6tLtHSBxHtsjBZA",
+   "multisig": "49cBBuA2Mw7oBQwXem2eyAL38JBMV2nRs7vse6vRSd1F",
+   "vault": "GenWc6cWUtdQzfZtmGPS2SZvEXgfEsjTrTmWof6oSXep",
+   "spendingLimit": "8BtGq5uU8KtXSY1C9HKfmnf2pjmYQbgWFvTZCxJHztgn",
    "signatures": [
     {
      "label": "multisig created",
-     "signature": "local:2seZ5UJnLjssygMfxVA3jkdvVJahn9VduoyXdqpZ5vW4poAH5Kog9ARW9MWrKG3eBrCijpCY52DyZioRndyWhqjm"
+     "signature": "local:3PJfBVTfJuJtzq8CYDYZt3qhpY9uNUNGZ2WWAnmNtmx86LZ4SF8k7PmW3gYkQ67W3tC136V3N3C5z9Rc1YBCHaKd"
     },
     {
      "label": "vault funded",
-     "signature": "local:t2p117usA3uWc7bnFgipcDZrGAyEwwC6P8deHAAthFpqJa2mer5HaUMPLeqdBd4GZAHcn5zCGc1kf71v89ea2F7"
+     "signature": "local:61chSQpTSmE3FudhL2JmpTN4M62raS75F8yZRP16Yowp3165gAY4XK6Qk5nbAeKVjr78c18Vu2xeZn2Tn6C5pEEF"
     },
     {
      "label": "config #1 proposed and approved 2/2 (harbor:mandate:0467fba111f0896fc78dadc14dd1d3c86157b0f5533ee3e50141f9b4261fac43)",
-     "signature": "local:5nLFSVj3DpUn9rBDQDutwJwpfVZuoDrkKU7w6AAEipEzxvswL4QqtUXckdAZNZY9H8paWtehV7SPykCcJ81LrBen"
+     "signature": "local:4EgVJwKLzvPwJefgY6w2URyULzohhJBKEer5sBBeqRcKBD22sZz87Cd8Dar9ewz6k66U27JHLWQZGXGu6hHrezMc"
     },
     {
      "label": "config #1 executed",
-     "signature": "local:42L5srRYU8TzaZFcVq2JX9SavUF9Gb2aMED2avgmHQWLDY7BGvwpSpjwYrKBjowrh5L7iuaTmAChSVN9vKptMGrT"
+     "signature": "local:2hPbEyhKnjWrc176vTBEjimNRphcMoVrYwkuFLcqpUVHRuWniMvKPMYTyuUciv8ziAp6iY3T4v4hjutbDiugAYh5"
     }
    ]
   },
@@ -31,18 +36,18 @@
    "exists": true,
    "amount": 30,
    "remaining": 30,
-   "lastReset": 1796932161,
+   "lastReset": 1796933399,
    "members": [
-    "7exGmhhpG6EbBV3PbuXfVpcUpwrxaVSx2CaGDx78Yemo"
+    "Cz6EZRMhvWNf7mZi73Hr4hEcdk8HevDNJKcNAqLXd7ir"
    ],
    "destinations": [
-    "7exGmhhpG6EbBV3PbuXfVpcUpwrxaVSx2CaGDx78Yemo"
+    "3rWwA6DGdzjCWBUAp4Qis2G6qBBfjvVtcaGC63DwJv97"
    ],
-   "mint": "4x4fVwhfQiwEaExZGadutUuX4gdJQehF993efHmP55i5"
+   "mint": "C8goCNx9HQFr3SStncf61nMyA1J1RtvXWaGxWGVFAxQA"
   },
   {
    "step": "slice",
-   "signature": "local:Z6rQEi3Tx8wMnCAnPXaXgtmNivbmLHtTJnQpYWvt8gHQfuqvbB72zBjd9G6cBsymJ65h2Rfim9dv7cb2wHKKXgD",
+   "signature": "local:4jiZ9oM61kXSBGMaGo8PEaZY5Hz1cq6oGFN1K7i3kki2fjFyw76wjbkSsQ5hRPUDzV8mnXyxaqNvNVFxRTkzzEZP",
    "usdcSpent": 3,
    "tokensBurned": 1233.290604,
    "fillPrice": 0.002432516707959935,
@@ -53,7 +58,7 @@
    "step": "rogue",
    "rejected": true,
    "error": "SpendingLimitExceeded",
-   "signature": "local:4cij5spBDgqFqwwfEKYvQUVVUp5TvBow1mTcKgAUYYfGYtQSpD8D6fbegGaTL5cQDoV8bqG6LJ3mtndSMU5L2abR",
+   "signature": "local:3wPVYzPV5wo6yTMYqCRpfhTT4Yrq1wnaoDdA7TmrdLiZGDMdKnfMRHTUMUmcuG39p8ETvCihsfuW2vMPz4b4Jpcb",
    "logs": [
     "Program log: AnchorError occurred. Error Code: SpendingLimitExceeded. Error Number: 6026. Error Message: Spending limit exceeded.",
     "Program SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf failed: custom program error: 0x178a"
@@ -71,5 +76,5 @@
    "spendAfterKill": "AccountNotInitialized"
   }
  ],
- "at": "2026-12-10T19:49:21.295Z"
+ "at": "2026-12-10T20:09:59.143Z"
 }

@@ -4,21 +4,20 @@
 // Steps: multisig + vault -> spending limit via 2/2 config tx with the mandate hash -> one atomic
 // slice (spend -> swap -> burn -> memo) -> rogue overspend rejected -> wrong destination rejected
 // -> kill switch -> the desk reads "closed" and halts.
-import { Connection, Keypair, PublicKey } from "@solana/web3.js";
-import * as multisig from "@sqds/multisig";
+import { Keypair } from "@solana/web3.js";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { demoMandate, mandateHash } from "../core/mandate.js";
 import { decide, EMPTY_STATE } from "../core/decide.js";
 import { cpmmBuy } from "../core/impact.js";
-import { devnetChain, explorerTx, loadOrCreateKeypair, localChain, squadsProgramBytes, type Chain } from "../chain/chain.js";
-import { ensureProgramConfig, errorName, executeSlice, killSwitch, readSpendingLimit, rogueProbe, setupTreasury, wrongDestinationProbe, type TreasuryKeys } from "../chain/squads.js";
+import { devnetChain, explorerTx, loadOrCreateKeypair, type Chain } from "../chain/chain.js";
+import { localSquadsChain, errorName, executeSlice, killSwitch, readSpendingLimit, rogueProbe, setupTreasury, wrongDestinationProbe, type TreasuryKeys } from "../chain/squads.js";
 import { bold, dim, flag, green, red } from "./common.js";
 
 const useDevnet = flag("devnet");
 const m = demoMandate();
 const mHash = mandateHash(m);
-const PUBLIC_DEVNET = "https://api.devnet.solana.com";
 
+let programInfo: { sha256: string; pinned: boolean; source: string } | null = null;
 async function chainFor(): Promise<{ chain: Chain; payer: Keypair }> {
   if (useDevnet) {
     const payer = loadOrCreateKeypair(".keys/devnet/payer.json");
@@ -31,13 +30,9 @@ async function chainFor(): Promise<{ chain: Chain; payer: Keypair }> {
     }
     return { chain, payer };
   }
-  const so = await squadsProgramBytes("data/cache/squads_v4.so", PUBLIC_DEVNET);
-  console.log(dim(`Squads v4 program bytes: sha256 ${so.sha256.slice(0, 16)}… from ${so.source}`));
-  const chain = await localChain(so.bytes);
-  const conn = new Connection(PUBLIC_DEVNET, "confirmed");
-  const [pc] = multisig.getProgramConfigPda({});
-  const pcInfo = await conn.getAccountInfo(pc);
-  await ensureProgramConfig(chain, pcInfo ? { data: Buffer.from(pcInfo.data), lamports: pcInfo.lamports } : null);
+  const { chain, program } = await localSquadsChain((s) => console.log(red(s)));
+  console.log(dim(`Squads v4 program bytes: sha256 ${program.sha256.slice(0, 16)}… (${program.pinned ? "the pinned mainnet build" : "NOT the pinned build"}) from ${program.source}`));
+  programInfo = program;
   const payer = Keypair.generate();
   await chain.fund(payer.publicKey, 10_000_000_000);
   return { chain, payer };
@@ -63,7 +58,7 @@ const show = (chain: Chain, label: string, sig: string) => console.log(`   ${gre
 
 const { chain, payer } = await chainFor();
 console.log(dim(`chain: ${chain.name} · mandate ${mHash.slice(0, 8)} · B_d $${m.dailyBudgetUsd}/day · H $${m.hardCapUsd}/day`));
-const report: any = { chain: chain.name, mandateHash: mHash, steps: [] as any[], at: new Date().toISOString() };
+const report: any = { chain: chain.name, mandateHash: mHash, squadsProgram: programInfo, steps: [] as any[], at: new Date().toISOString() };
 
 step(1, "Treasury: autonomous 2-of-2 Squads multisig, vault funded with 1,000 mock USDC");
 const keys = keysFor();
@@ -74,9 +69,9 @@ report.steps.push({ step: "setup", multisig: t.multisigPda.toBase58(), vault: t.
 
 step(2, "Spending limit: read back from chain");
 const lim = await readSpendingLimit(chain, t);
-console.log(`   amount $${lim.amount}/day · remaining $${lim.remaining} · members [executor] · destinations [executor]`);
+console.log(`   amount $${lim.amount}/day · remaining $${lim.remaining} · members [executor] · destinations [venue]`);
 console.log(`   executor ${keys.executor.publicKey.toBase58()} is ${bold("not")} a multisig member; mandate hash is in the config memo`);
-if (lim.members[0] !== keys.executor.publicKey.toBase58() || lim.destinations[0] !== keys.executor.publicKey.toBase58()) throw new Error("limit not as configured");
+if (lim.members[0] !== keys.executor.publicKey.toBase58() || lim.destinations[0] !== keys.venue.publicKey.toBase58()) throw new Error("limit not as configured");
 report.steps.push({ step: "limit", ...lim });
 
 step(3, "One atomic slice: spendingLimitUse → swap at the CPMM price → burnChecked → memo");
@@ -98,8 +93,8 @@ if (rogue.ok) throw new Error("ROGUE PROBE WAS NOT REJECTED");
 console.log(`   ${green("✓")} rejected by the Squads program: ${red(errorName(rogue))} ${dim(rogue.signature ? explorerTx(chain, rogue.signature) : "")}`);
 report.steps.push({ step: "rogue", rejected: true, error: errorName(rogue), signature: rogue.signature, logs: rogue.logs.filter((l) => /Error|failed/.test(l)) });
 
-step(5, "Wrong destination: the executor tries to pay $1 to another wallet");
-const wd = await wrongDestinationProbe(chain, t, Keypair.generate().publicKey);
+step(5, "Wrong destination: the executor tries to pay $1 to itself");
+const wd = await wrongDestinationProbe(chain, t, keys.executor.publicKey);
 if (wd.ok) throw new Error("WRONG-DESTINATION PROBE WAS NOT REJECTED");
 console.log(`   ${green("✓")} rejected: ${red(errorName(wd))}`);
 report.steps.push({ step: "wrongDestination", rejected: true, error: errorName(wd) });

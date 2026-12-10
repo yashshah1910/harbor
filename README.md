@@ -18,9 +18,9 @@ This is for the treasury or ops lead at a small-to-mid Solana project that has p
 
 Harbor gives them three things in place of that:
 
-1. **A hard cap the bot cannot exceed.** The executor key is not a multisig member. It can only call `spendingLimitUse` on a Squads v4 spending limit: one USDC mint, one destination, a daily period. Even a fully compromised desk can lose at most one day's cap.
+1. **A hard cap the bot cannot exceed.** The executor key is not a multisig member. It can only call `spendingLimitUse` on a Squads v4 spending limit: one USDC mint, a daily period, and one destination, the venue, never the executor itself. A fully compromised desk can only push the remaining cap to the venue. The worst case is 2 × H minutes apart, across a period boundary (see [the blast radius](#blast-radius)).
 2. **Rules that decide when and how much.**
-   - Seven guards run before every slice (R0–R6 and PX) and fail closed.
+   - Eight rules (R0–R6 and PX) check every slice and fail closed.
    - Each slice is sized as the smallest of seven caps: schedule, participation, day participation, impact, catch-up, day budget, and the onchain remaining.
 3. **A record anyone can check.**
    - Every decision, including SKIP, WAIT and PAUSE, gets a memo carrying the sha256 of its evidence.
@@ -61,24 +61,37 @@ The chain layer is [`src/chain`](src/chain). It uses Squads v4 (`@sqds/multisig`
    - period = Day
    - mint = USDC
    - members = [executor]
-   - destinations = [the venue]
+   - destinations = [the venue] (not the executor)
 3. **One slice is one atomic transaction:**
-   - `spendingLimitUse` (vault → venue USDC)
-   - the swap leg
+   - `spendingLimitUse` (vault → venue USDC; the executor never holds the USDC)
+   - the venue's token transfer to the executor
    - `burnChecked` of everything bought
-   - `memo` with `harbor:<sliceId>:<evidenceHash>`
+   - `memo` with `harbor:v1|m=<mandate>|s=<sliceId>|a=BUY|usd=<size>|e=<evidenceHash>`
 
    If any step fails, nothing moves.
 4. **Refusals are onchain too.** SKIP, WAIT and PAUSE get a memo of their own. Each hour, a memo commits the Merkle root of every decision in that hour.
-5. **Proven guarantees,** run against the real Squads v4 program bytecode:
+5. **Proven guarantees,** run against the mainnet Squads v4 program bytes:
    - an overspend by the executor fails with `SpendingLimitExceeded`;
-   - a transfer to any other destination fails with `InvalidDestination`;
+   - a transfer to any other destination, including the executor itself, fails with `InvalidDestination`;
    - `RemoveSpendingLimit` stops the desk on its next tick (`HALT`);
    - the limit resets after a day.
 
    See [`test/controls.test.ts`](test/controls.test.ts) and [`web/data/controls-local.json`](web/data/controls-local.json).
 
-**Where it runs.** It runs on devnet when a payer is funded (`--devnet`). Otherwise it runs in **LiteSVM**, which loads the exact Squads v4 program bytes, copied from devnet and cached with their sha256. Real signatures, real program errors, no network. **Nothing here signs a mainnet transaction or touches real funds.** The swap leg on local and devnet is a stand-in venue priced by the constant-product formula on live mainnet reserves. Mainnet would use a Jupiter route, which the desk already quotes read-only for R4.
+**Where it runs.**
+- With a funded payer (`--devnet`), it runs on devnet.
+- Otherwise it runs in **LiteSVM** on the Squads v4 program bytes read from **mainnet**, the build real treasuries use. They are read once from the public RPC, cached, and checked against a sha256 pinned in [`src/chain/chain.ts`](src/chain/chain.ts). Real signatures, real program errors, no network after the first run.
+- **Nothing here signs a mainnet transaction or touches real funds.**
+
+The swap leg on local and devnet is a stand-in venue priced by the constant-product formula on live mainnet reserves.
+
+### Blast radius
+
+What a stolen executor key can do:
+
+- Squads resets a daily limit on its own clock: one day after `lastReset`, not at midnight UTC. A thief who drains the remaining cap just before a reset and the fresh H just after can therefore move **2 × H within minutes**. The destination rule only bounds where it goes.
+- In this build the destination is the venue, which pays out tokens that are burned in the same transaction. On mainnet the destination must likewise be an account the executor cannot drain: an RFQ counterparty, or a small swap-and-burn program that takes the USDC and returns nothing to the executor.
+- Routing through Jupiter from the executor's own wallet would mean naming the executor as the destination. That is simpler, but then a thief can keep up to 2 × H. Harbor does not do that.
 
 ## The rules
 
@@ -90,7 +103,7 @@ All rules fail closed: if the data to check a rule is missing or stale, the rule
 | R1 LP pull | net liquidity removed over the last 60 min is a large share of L; one big removal pauses | skip at 10%, pause 24h at a single 25% removal |
 | R2 wash | round-trip share of volume, one wallet's share of buys, too few effective traders, or volume up 3x with no new traders | 40% / 35% / 5 |
 | R3 spike | the 1h return and the premium over VWAP are both high, or price is far from its 30-min TWAP | 8% and 3%; 3% from TWAP; 2h cooldown |
-| PX premium | price is above the 24h VWAP by more than π_max (below that, the premium shrinks the slice) | 4% |
+| PX premium | price is above the 7-day VWAP by more than π_max (below that, the premium shrinks the slice) | 4% |
 | R5 safety | the mint or freeze authority is set when the mandate says it must not be | both must be revoked |
 | R6 slippage | this slice needs more slippage than the ceiling (model impact + 25 bps pad) | 100 bps |
 | R4 quote gap | the Jupiter quote is more than 50 bps worse, or 100 bps better, than the CoinGecko-modeled price | 50 / −100 bps |
@@ -102,16 +115,17 @@ The thresholds live in [`src/core/mandate.ts`](src/core/mandate.ts). The rule co
 Sizing is in [`src/core/sizing.ts`](src/core/sizing.ts). With daily budget B_d, slot k of the day, intraday volume profile h(k), price premium π against VWAP, and pool depth y:
 
 ```
-s = min( B_d·h(k)·m(π) + backlog/slotsLeft,     schedule, tilted down when price is above VWAP
+s = min( schedule (below),                        tilted down when price is above the 7-day VWAP
          ρ · min(ADTV·h(k), trailing slot volume),   participation, wash volume removed
          ρ_day · ADTV − spent today,
          I · y / (1 − f),                         impact cap (I = 50 bps) from constant-product math
-         κ · B_d / 96 + scheduled,                catch-up limit
+         max(κ · B_d / n, s_min),                 catch-up limit (n = 96 slots a day, κ = 4)
          B_d + carry − spent,                     day budget
          remaining on the Squads limit )          onchain cap
 ```
 
-- A slice smaller than `s_min = max($1, fixed cost / 10 bps)` waits, and its dollars roll into the backlog.
+- **Schedule:** `B_d·h(k)·m(π) + backlog/slotsLeft`. If that is below `s_min = max($1, fixed cost / 10 bps)` but what is owed so far (this slot plus the backlog) has reached `s_min`, the slice is `s_min`. Small budgets therefore buy about every `s_min / (B_d·h)` slots; the $20/day demo buys about once an hour.
+- Anything smaller waits, and its dollars roll into the backlog.
 - The constant-product premium for a buy of q' USD into a pool with quote depth y and fee f is `(1 + q'/y)/(1 − f) − 1`.
 
 ## Backtest (preregistered)
@@ -248,7 +262,7 @@ web/          dashboard (static; served by src/cli/web.ts)
 
 **1:25–1:55 · Refusals.**
 1. **Data refusal.** In the **Ledger** tab, filter to SKIP or WAIT and open a refusal with its reason (e.g. R2 "round-trip 34%" or PX "premium 4.0%"). Its evidence hash is in that hour's Merkle root, onchain.
-2. **Onchain refusal.** In the controls run, the executor tries to spend $31 against a $30 cap. Squads rejects it with `SpendingLimitExceeded`. A transfer to another wallet fails with `InvalidDestination`. "Even with our server, code and key compromised, today's loss is capped at $30."
+2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. "Even with our server, code and key compromised, the key can only push the cap to the venue, and the venue's tokens are burned." 
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
 - The preregistered universe includes collapsed pools, with the same USDC for every strategy.

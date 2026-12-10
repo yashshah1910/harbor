@@ -6,15 +6,15 @@
 // In local/devnet mode every decision (BUY, SKIP, WAIT, PAUSE) gets an onchain memo with its evidence
 // hash, and every hour a memo commits the Merkle root of that hour's decisions, refusals included.
 //   npm run desk -- --exec local --ticks 8 --interval 900
-import { Connection, Keypair } from "@solana/web3.js";
+import { Keypair } from "@solana/web3.js";
 import * as multisig from "@sqds/multisig";
 import { mandateHash } from "../core/mandate.js";
 import { merkleRoot } from "../core/hash.js";
 import { cpmmBuy } from "../core/impact.js";
 import { freshMemory, paperFill, bookFill, receipt, runTick, type FillRecord } from "../desk/tick.js";
 import { DeskStore } from "../desk/store.js";
-import { devnetChain, explorerTx, loadOrCreateKeypair, localChain, squadsProgramBytes, type Chain } from "../chain/chain.js";
-import { ensureProgramConfig, executeSlice, memoTx, readSpendingLimit, setupTreasury, type Treasury } from "../chain/squads.js";
+import { devnetChain, explorerTx, loadOrCreateKeypair, type Chain } from "../chain/chain.js";
+import { localSquadsChain, executeSlice, memoTx, readSpendingLimit, setupTreasury, type Treasury } from "../chain/squads.js";
 import { arg, bold, dim, gecko, green, loadMandate, printDecision, red, usd } from "./common.js";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { sleep } from "../data/gecko.js";
@@ -34,14 +34,10 @@ let chain: Chain | null = null;
 let treasury: Treasury | null = null;
 let signer: Keypair | null = null;
 if (exec !== "paper") {
-  const PUBLIC_DEVNET = "https://api.devnet.solana.com";
   if (exec === "local") {
-    const so = await squadsProgramBytes("data/cache/squads_v4.so", PUBLIC_DEVNET);
-    chain = await localChain(so.bytes);
-    const conn = new Connection(PUBLIC_DEVNET, "confirmed");
-    const [pc] = multisig.getProgramConfigPda({});
-    const info = await conn.getAccountInfo(pc);
-    await ensureProgramConfig(chain, info ? { data: Buffer.from(info.data), lamports: info.lamports } : null);
+    const local = await localSquadsChain((s) => console.log(red(s)));
+    chain = local.chain;
+    console.log(dim(`Squads v4 program bytes sha256 ${local.program.sha256.slice(0, 16)}… (${local.program.pinned ? "pinned mainnet build" : "NOT the pinned build"})`));
     const payer = Keypair.generate();
     await chain.fund(payer.publicKey, 10e9);
     const keys = { members: [Keypair.generate(), Keypair.generate()] as [Keypair, Keypair], createKey: Keypair.generate(), executor: Keypair.generate(), venue: Keypair.generate(), usdcMint: Keypair.generate(), tokenMint: Keypair.generate(), limitCreateKey: Keypair.generate() };

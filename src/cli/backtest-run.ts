@@ -2,7 +2,7 @@
 // results/results.json, results/RESULTS.md and web/data/backtest.json.
 //   npm run backtest:run            # needs data/backtest/pools (npm run backtest:fetch)
 //   npm run backtest:run -- --cached # print the committed results without any data or key
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { demoMandate, mandateHash } from "../core/mandate.js";
 import { adtv, median } from "../core/stats.js";
 import { btConfig, runPool, summarize, type PoolResult } from "../backtest/report.js";

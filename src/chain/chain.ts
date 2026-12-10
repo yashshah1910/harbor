@@ -49,11 +49,22 @@ export interface Chain {
 // ---------- local (LiteSVM) ----------
 
 /** Squads v4 program bytes from a public RPC's ProgramData account, cached locally. */
-export async function squadsProgramBytes(cachePath: string, rpc = "https://api.mainnet-beta.solana.com"): Promise<{ bytes: Buffer; sha256: string; source: string }> {
+/**
+ * sha256 of the Squads v4 program bytes on mainnet-beta (ProgramData Fy3YMJCvwbAXUgUM5b91ucUVA3jYzwWLHL3MwBqKsh8n),
+ * as read on 11 Dec 2026. The local proof runs these exact bytes, the build real treasuries use.
+ */
+export const SQUADS_MAINNET_SHA256 = "dec8d3e0fae58c7c8f2416e5f67c25e673f047afd6dd2bba4a47e0b29a01d34c";
+
+export async function squadsProgramBytes(
+  cachePath: string,
+  rpc = "https://api.mainnet-beta.solana.com",
+): Promise<{ bytes: Buffer; sha256: string; source: string; pinned: boolean }> {
   if (existsSync(cachePath)) {
     const bytes = readFileSync(cachePath);
-    return { bytes, sha256: sha256Hex(bytes), source: `cache ${cachePath}` };
+    const sha256 = sha256Hex(bytes);
+    return { bytes, sha256, source: `cache ${cachePath}`, pinned: sha256 === SQUADS_MAINNET_SHA256 };
   }
+  // Read-only: two public account reads, nothing is signed.
   const conn = new Connection(rpc, "confirmed");
   const prog = await conn.getAccountInfo(SQUADS_PROGRAM_ID);
   if (!prog) throw new Error("Squads program account not found");
@@ -62,11 +73,11 @@ export async function squadsProgramBytes(cachePath: string, rpc = "https://api.m
   const pd = await conn.getAccountInfo(programData);
   if (!pd) throw new Error("Squads ProgramData not found");
   // ProgramData = [u32 tag=3][u64 slot][u8 option][32 authority] = 45-byte header, then the ELF.
-  const bytes = pd.data.subarray(45);
-  // Trim trailing zero padding past the ELF end is unnecessary: the loader accepts it.
+  const bytes = Buffer.from(pd.data.subarray(45));
+  const sha256 = sha256Hex(bytes);
   mkdirSync(dirname(cachePath), { recursive: true });
   writeFileSync(cachePath, bytes);
-  return { bytes: Buffer.from(bytes), sha256: sha256Hex(bytes), source: `${rpc} ProgramData ${programData.toBase58()}` };
+  return { bytes, sha256, source: `${rpc} ProgramData ${programData.toBase58()}`, pinned: sha256 === SQUADS_MAINNET_SHA256 };
 }
 
 export async function localChain(squadsBytes: Buffer): Promise<Chain> {
