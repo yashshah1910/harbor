@@ -192,7 +192,7 @@ function renderBacktest() {
   const line = (x) => `Harbor cheaper than TWAP in <b>${x.harborAheadOfTwap} of ${x.pools}</b> pools (median ${bps(x.medianC2VsTwapBps)} bps) and cheaper than one-shot in <b>${x.harborAheadOfOneshot} of ${x.pools}</b> (median ${bps(x.medianC2VsOneshotBps)} bps).`;
   const ci = (c) => `<span class="${c.hi < 0 ? "good" : c.lo > 0 ? "bad" : ""}">${bps(c.diffBps)}</span> <span class="muted">[${bps(c.lo, 0)}, ${bps(c.hi, 0)}]</span>`;
   el.innerHTML = `
-  <p class="note">Pre-registered (<a href="prereg/PREREGISTRATION.md" target="_blank" rel="noopener">prereg/PREREGISTRATION.md</a>, committed before the universe was picked). Window ${esc(b.window)}, ${s.pools} PumpSwap / Meteora DAMM v2 pools including collapsed ones, the same USDC for every strategy. Data tier: ${esc(b.dataTier)}. Guards run: ${esc(b.guardsInC2.join(", "))}.</p>
+  <p class="note">Pre-registered (<a href="prereg/PREREGISTRATION.md" target="_blank" rel="noopener">prereg/PREREGISTRATION.md</a>, committed before the first data fetch; dated amendments, each before any simulation, are listed at its end). Window ${esc(b.window)}, ${s.pools} PumpSwap / Meteora DAMM v2 pools including collapsed ones, the same USDC for every strategy. Data tier: ${esc(b.dataTier)}. Guards run: ${esc(b.guardsInC2.join(", "))}.</p>
   <div class="grid2">
     <div class="card"><b>Whole window.</b> ${line(s)}<br><span class="reason">Significant vs TWAP: ${s.significantlyBetterThanTwap} better, ${s.significantlyWorseThanTwap} worse.</span></div>
     <div class="card"><b>October</b> (labelled in-sample; nothing tuned). ${line(b.october.summary)}<br><b>November</b> (out-of-sample). ${line(b.november.summary)}</div>
@@ -228,7 +228,7 @@ s_sched = B_d·h(k)·m(π) + backlog / slots_left          h(k): 14-day median i
 m(π)    = clip(1 − π/π_max, 0, 1.5),  π = P / VWAP_7d − 1   no buying at π ≥ π_max (4%)
 s_part  = ρ · min( ADTV_28d·h(k), clean volume last hour / 4 )   ρ = 5%: fake volume can't raise the cap
 s_imp   = I_max · Y / (1 − f)                            curve premium ≤ 50 bps on CPMM reserves
-s_catchup = κ·B_d/96,  H = (1 + C)·B_d enforced by the Squads spending limit</div>
+s_catchup = max(κ·B_d/96, s_min),  H = (1 + C)·B_d enforced by the Squads spending limit</div>
   <h2>Guards (fail closed: missing data blocks the buy)</h2>
   <div class="formula">R0 freshness     newest candle / snapshot older than 5 min in a busy pool → can't check
 R1 LP pull       net LP removal ≥ 10% of L = sqrt(xy) in 60 min → skip + 6 h cooldown; one removal ≥ 25% → pause 24 h
@@ -243,7 +243,7 @@ R6 slippage      impact + 25 bps, clamped to [10, 100]; needing more → skip</d
   <div class="formula">tokens_out = x·q′/(y + q′),  q′ = q(1 − f)     avg premium = (1 + q′/y)/(1 − f) − 1     post-trade mid = P(1 + q′/y)²</div>
   <p class="note">Exact for constant-product pools (PumpSwap, Meteora DAMM v2). Concentrated-liquidity and prop-AMM depth is not modeled; R4 checks the real route instead. No LLM sits in the money path: every reason string is a template filled from evidence fields.</p>
   <h2>Data</h2>
-  <p class="note">CoinGecko onchain API: pool reserves with <code>include_composition</code> (x, y, L), 1-minute, 15-minute and hourly OHLCV (price, TWAP, VWAP_7d, ADTV_28d, intraday profile), the last 300 trades (wash statistics, unique traders), token info (mint/freeze authority, honeypot), and with an Analyst key <code>liquidity_events</code>, <code>trades/range</code> and <code>megafilter</code>. Every value is stored with its endpoint, parameters, fetch time and body hash.</p>`;
+  <p class="note">CoinGecko onchain API: pool reserves with <code>include_composition</code> (x, y, L), 1-minute, 15-minute and hourly OHLCV (price, TWAP, VWAP_7d, ADTV_28d, intraday profile), the last 300 trades (wash statistics, unique traders), token info (mint/freeze authority, honeypot), and with an Analyst key <code>liquidity_events</code> and <code>megafilter</code>. Every value is stored with its endpoint, parameters, fetch time and body hash.</p>`;
 }
 
 document.querySelectorAll(".tabs button").forEach((b) =>

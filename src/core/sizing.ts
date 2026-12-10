@@ -1,4 +1,4 @@
-// Slice sizing. For slot k the slice is the minimum of six terms:
+// Slice sizing. For slot k the slice is the minimum of seven terms:
 //   s = min(s_sched, s_part, s_imp, s_catchup, B_day_rem, H_onchain_rem); below s_min -> no trade.
 import type { Mandate } from "./mandate.js";
 import { slotsPerDay } from "./mandate.js";

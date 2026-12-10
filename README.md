@@ -90,7 +90,7 @@ The swap leg on local and devnet is a stand-in venue priced by the constant-prod
 What a stolen executor key can do:
 
 - Squads resets a daily limit on its own clock: one day after `lastReset`, not at midnight UTC. A thief who drains the remaining cap just before a reset and the fresh H just after can therefore move **2 × H within minutes**. The destination rule only bounds where it goes.
-- In this build the destination is the venue, which pays out tokens that are burned in the same transaction. On mainnet the destination must likewise be an account the executor cannot drain: an RFQ counterparty, or a small swap-and-burn program that takes the USDC and returns nothing to the executor.
+- In this build the destination is the venue, which pays out tokens that are burned in the same transaction. The venue here is a stand-in: a keypair holding mock tokens, which the desk process also signs for, because there is no real pool for mock USDC on LiteSVM or devnet. So a compromised desk *server* in this build could also take what reaches the venue; the Squads limit still caps that at 2 × H. On mainnet the destination must likewise be an account the executor cannot drain: an RFQ counterparty, or a small swap-and-burn program that takes the USDC and returns nothing to the executor.
 - Routing through Jupiter from the executor's own wallet would mean naming the executor as the destination. That is simpler, but then a thief can keep up to 2 × H. Harbor does not do that.
 
 ## The rules
@@ -132,7 +132,7 @@ s = min( schedule (below),                        tilted down when price is abov
 
 The rules were fixed before any data was seen:
 
-- **Plan:** [`prereg/PREREGISTRATION.md`](prereg/PREREGISTRATION.md) and [`prereg/plan.json`](prereg/plan.json). It fixes the window, the train/test split, the universe rule and seed, the budget rule, the fill model, the metrics and the sensitivity grid, all committed before the first data fetch. The git history shows the order.
+- **Plan:** [`prereg/PREREGISTRATION.md`](prereg/PREREGISTRATION.md) and [`prereg/plan.json`](prereg/plan.json). It fixes the window, the train/test split, the universe rule and seed, the budget rule, the fill model, the metrics and the sensitivity grid, committed before the first data fetch. Four dated amendments, each written before any strategy was simulated, are at the end of the plan and listed under "Deviations" in the results. The git history shows the order.
 - **Universe:** PumpSwap and Meteora DAMM v2 pools across volume bands. It deliberately includes collapsed pools, whose reserves fell below $50k, and the PUMP/USDC pool.
 - **Strategies:**
   - **one-shot**: the whole budget at one hour, averaged over all 24 start hours
@@ -193,6 +193,8 @@ npm run devnet:controls
 npm run desk -- --exec local --ticks 8
 ```
 
+One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` holds a longer run.
+
 **Re-derive every decision** from the stored inputs and check hashes, memos, roots and the context carried between decisions. Tampering tests are in [`test/verify.test.ts`](test/verify.test.ts):
 
 ```bash
@@ -246,7 +248,7 @@ src/desk      view assembly from raw responses, tick, local store
 src/chain     LiteSVM / devnet chain, Squads treasury, atomic slice, probes, kill switch
 src/backtest  universe selection, replay engine, report
 src/cli       mandate, tick, desk, watchlist, calibrate, doctor, devnet-controls, verify, backtest-fetch, backtest-run, web
-prereg/       preregistration (committed before data)
+prereg/       preregistration (committed before data; amendments dated)
 results/      backtest output
 web/          dashboard (static; served by src/cli/web.ts)
 ```
@@ -269,8 +271,8 @@ web/          dashboard (static; served by src/cli/web.ts)
 - The local-exec ledger row shows the atomic transaction: spend, swap, burn, memo. Read out the burned amount and the premium vs arrival.
 
 **1:25–1:55 · Refusals.**
-1. **Data refusal.** In the **Ledger** tab, filter to SKIP or WAIT and open a refusal with its reason (e.g. R2 "round-trip 34%" or PX "premium 4.0%"). Its evidence hash is in that hour's Merkle root, onchain.
-2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. "Even with our server, code and key compromised, the key can only push the cap to the venue, and the venue's tokens are burned." 
+1. **Data refusal.** In the **Ledger** tab, open a SKIP or WAIT row and read its reason (e.g. R2 "round-trip 48.8% of volume" or PX "price 4.03% above 7d VWAP"). Its evidence hash is in that hour's Merkle root, onchain.
+2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. "Even with the executor key stolen, it can only push at most the cap to the venue, never to itself." (In this build the venue is a stand-in the desk also signs for; see the blast radius.)
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
 - The preregistered universe includes collapsed pools, with the same USDC for every strategy.
