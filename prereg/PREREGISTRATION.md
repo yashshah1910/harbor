@@ -127,3 +127,22 @@ and the skips that cost money).
 - Sensitivity: depth × {0.5, 1, 2}; τ ∈ {0, 5 min, 30 min, permanent}; π_max ∈ {2%, 4%, 8%}.
 - Claims are limited to: "Harbor never exceeded ρ or π_max" (by construction, checked by test), and
   "on this sample, Harbor's average price vs VWAP was X with CI [a, b]". No claim that buybacks move prices.
+
+## Amendment 3 (11 Dec 2026, before any backtest result was computed)
+
+Written after an independent review of the backtest code, while the candle data was still being fetched.
+Nothing below was chosen by looking at results; there were none.
+
+1. **Budget floor.** `B_d = max($10, 0.5% × pre-window median daily volume)`. The plan gave only the 0.5%
+   rule; a pool whose median day traded under $2,000 would otherwise get a budget below one $1 minimum slice
+   a day, and every strategy would just be forced completion. The fixed $1k and $10k/day runs are unaffected.
+2. **Drop rule, as written above:** a pool is dropped only if it has no candles before the window start
+   (the first implementation also dropped pools with under 7 days of warm-up; that was a bug).
+3. **Days with no candles count as zero volume** in ADTV and in the pre-window median (candles are fetched
+   with empty intervals, so a day without trades is a real zero, not missing data).
+4. **Depth reconstruction uses one moment for both inputs:** `P_now` is the snapshot's price, read with
+   `y_now`, not the last candle of the window. The collapsed-pool turnover `k` is `y / ADTV_28d` with both
+   taken at the window end (y there from the same constant-L model).
+5. **Small budgets fire minimum slices:** the live sizing rule changed so that once the amount owed reaches
+   `s_min`, the desk buys `s_min` (before, a small budget could never clear the catch-up cap). The backtest
+   uses the same `decide()` and so the same rule.

@@ -51,19 +51,30 @@ for (const sel of uni.selected) {
   }
   const j = JSON.parse(readFileSync(path, "utf8"));
   const candles = j.candles.filter((c: any) => c.c > 0);
-  if (!candles.length || candles[0].t > W0 - 7 * 86400) {
+  // As preregistered: drop a pool only if it has no candles before the window start.
+  if (!candles.length || candles[0].t >= W0) {
     dropped.push({ address: sel.address, name: sel.name, reason: "no candles before the window start (no warm-up)" });
     continue;
   }
   const snap = j.snapshot;
   const yNowUsd = snap.y * (Number.isFinite(snap.quotePriceUsd) ? snap.quotePriceUsd : 1);
-  const priceNow = candles[candles.length - 1].c;
+  // P_now must be the price at the moment y_now was read (the snapshot), not the last candle of the window.
+  const priceNow = Number.isFinite(snap.basePriceUsd) && snap.basePriceUsd > 0 ? snap.basePriceUsd : candles[candles.length - 1].c;
   const preMedian = adtv(candles, 300, W0, 28);
   loaded.push({ series: { address: sel.address, name: sel.name, dex: sel.dex, band: sel.band, dead: sel.dead, candles, yNowUsd, priceNow }, preMedian });
 }
-// Turnover model for collapsed pools: k = median(y_now / ADTV_now) over the healthy pools.
+// Turnover model for collapsed pools: k = median(y / ADTV_28d) over the healthy pools, both taken at the
+// window end (depth there from the same constant-L model: y_W1 = y_now · sqrt(P_W1 / P_now)), so the
+// reserve and the volume describe the same moment.
 const healthy = loaded.filter((l) => !l.series.dead);
-const ks = healthy.map((l) => l.series.yNowUsd / adtv(l.series.candles, 300, W1 + 86400, 28)).filter((x) => Number.isFinite(x) && x > 0);
+const ks = healthy
+  .map((l) => {
+    const c = l.series.candles;
+    const pW1 = [...c].reverse().find((x) => x.t + 300 <= W1)?.c ?? c[c.length - 1].c;
+    const yW1 = l.series.yNowUsd * Math.sqrt(pW1 / l.series.priceNow);
+    return yW1 / adtv(c, 300, W1, 28);
+  })
+  .filter((x) => Number.isFinite(x) && x > 0);
 const turnoverK = median(ks);
 for (const l of loaded) if (l.series.dead) l.series.turnoverK = turnoverK;
 

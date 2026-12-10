@@ -19,13 +19,13 @@ const UNIVERSE = "prereg/universe.json";
 if (!existsSync(UNIVERSE)) {
   console.log(`Selecting the universe (tier: ${g.tier})…`);
   // Amendment 2 keeps the first selection's dex listings (prereg/universe-v1.json + its candidate rows).
-  const priorPath = "data/backtest/candidates.json";
+  const priorPath = "prereg/candidates-v1.json";
   const v1 = existsSync("prereg/universe-v1.json") ? JSON.parse(readFileSync("prereg/universe-v1.json", "utf8")) : null;
   const prior =
     v1 && existsSync(priorPath)
       ? { candidates: JSON.parse(readFileSync(priorPath, "utf8")), provs: v1.listingProvenance }
       : undefined;
-  if (prior && sha256Hex(canonicalJson(prior.candidates)) !== v1.candidatesSha256) throw new Error("data/backtest/candidates.json does not match prereg/universe-v1.json; delete both to start over");
+  if (prior && sha256Hex(canonicalJson(prior.candidates)) !== v1.candidatesSha256) throw new Error("prereg/candidates-v1.json does not match the hash in prereg/universe-v1.json");
   const { candidates, provs } = await fetchCandidates(g, plan, log, prior);
   const selected = selectUniverse(candidates, plan);
   writeFileSync(
@@ -45,7 +45,8 @@ if (!existsSync(UNIVERSE)) {
     ),
   );
   mkdirSync("data/backtest", { recursive: true });
-  writeFileSync("data/backtest/candidates-v2.json", JSON.stringify(candidates));
+  // The candidate rows are committed next to the universe, so anyone can re-run the selection rule on them.
+  writeFileSync("prereg/candidates.json", JSON.stringify(candidates));
   console.log(green(`Selected ${selected.length} pools from ${candidates.length} candidate rows → ${UNIVERSE}`));
 }
 
