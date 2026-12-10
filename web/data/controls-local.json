@@ -1,0 +1,75 @@
+{
+ "chain": "local",
+ "mandateHash": "0467fba111f0896fc78dadc14dd1d3c86157b0f5533ee3e50141f9b4261fac43",
+ "steps": [
+  {
+   "step": "setup",
+   "multisig": "6csQxzefmeB87QNR6NdWpPV4D9CJeM8yYpe3i1gfkfkR",
+   "vault": "Fa5HFfdAG444KnV6RV8UXatvVaUyWJ6W362Q7Fd648cQ",
+   "spendingLimit": "AWvxsngGtsK3CkztjS7dpM1SM4T6BUfTX3LBKBwZTMVL",
+   "signatures": [
+    {
+     "label": "multisig created",
+     "signature": "local:8dc2fbcc03061bc6e62a3bbdd2994f76-3"
+    },
+    {
+     "label": "vault funded",
+     "signature": "local:e698dd4b2387235c2f8f11d2d7ca80b2-4"
+    },
+    {
+     "label": "config #1 proposed and approved 2/2 (harbor:mandate:0467fba111f0896fc78dadc14dd1d3c86157b0f5533ee3e50141f9b4261fac43)",
+     "signature": "local:4b3abd7f580f24b88cb595a2c9bd792c-5"
+    },
+    {
+     "label": "config #1 executed",
+     "signature": "local:b5a104ba6f77517924c0d87bae788b2b-6"
+    }
+   ]
+  },
+  {
+   "step": "limit",
+   "exists": true,
+   "amount": 30,
+   "remaining": 30,
+   "lastReset": 1796931467,
+   "members": [
+    "AaN1antWQqPSzr49L5gvNBQkMBadM6csLXdsgZujezSN"
+   ],
+   "destinations": [
+    "AaN1antWQqPSzr49L5gvNBQkMBadM6csLXdsgZujezSN"
+   ],
+   "mint": "57Jpy32rtDGByqfFacpUzSVbmRaoabVpXZNq5nUmbJph"
+  },
+  {
+   "step": "slice",
+   "signature": "local:2f41b40d9a8f9fd97a7fe6db530490ab-7",
+   "usdcSpent": 3,
+   "tokensBurned": 1233.290604,
+   "fillPrice": 0.002432516707959935,
+   "memo": "harbor:v1|m=0467fba1|s=controls-001|a=BUY|usd=3.00",
+   "remainingAfter": 27
+  },
+  {
+   "step": "rogue",
+   "rejected": true,
+   "error": "SpendingLimitExceeded",
+   "signature": "local:89ff71ae9324765d9bfc7bef84b79fab-8",
+   "logs": [
+    "Program log: AnchorError occurred. Error Code: SpendingLimitExceeded. Error Number: 6026. Error Message: Spending limit exceeded.",
+    "Program SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf failed: custom program error: 0x178a"
+   ]
+  },
+  {
+   "step": "wrongDestination",
+   "rejected": true,
+   "error": "InvalidDestination"
+  },
+  {
+   "step": "kill",
+   "limitExists": false,
+   "deskAction": "HALT",
+   "spendAfterKill": "AccountNotInitialized"
+  }
+ ],
+ "at": "2026-12-10T19:37:47.588Z"
+}

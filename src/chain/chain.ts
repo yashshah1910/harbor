@@ -1,0 +1,209 @@
+// Two interchangeable backends for the onchain controls:
+//   - "local": LiteSVM running the real Squads v4 program bytecode (dumped from a public RPC),
+//     plus SPL Token, Associated Token and Memo. Free, keyless, deterministic.
+//   - "devnet": the public Solana devnet (or SOLANA_DEVNET_RPC), with a funded payer.
+// Both take ordinary web3.js v1 transactions, so the Squads/Harbor code is identical.
+import {
+  Connection,
+  Keypair,
+  LAMPORTS_PER_SOL,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { sha256Hex } from "../core/hash.js";
+import bs58 from "bs58";
+
+export const SQUADS_PROGRAM_ID = new PublicKey("SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf");
+export const MEMO_PROGRAM_ID = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+
+export interface SendResult {
+  ok: boolean;
+  signature: string;
+  logs: string[];
+  error: string | null;
+  /** Token balances after the tx, by token account, when the backend can report them. */
+}
+
+export interface Chain {
+  readonly name: "local" | "devnet";
+  readonly explorerCluster: string | null;
+  send(ixs: TransactionInstruction[], signers: Keypair[], opts?: { skipPreflight?: boolean }): Promise<SendResult>;
+  simulate(ixs: TransactionInstruction[], signers: Keypair[]): Promise<SendResult>;
+  accountData(pk: PublicKey): Promise<Buffer | null>;
+  lamports(pk: PublicKey): Promise<number>;
+  /** Gives `pk` SOL: an airdrop locally, a transfer from the payer on devnet. */
+  fund(pk: PublicKey, lamports: number): Promise<void>;
+  /** Unix time of the cluster clock. */
+  now(): Promise<number>;
+  rentExempt(len: number): Promise<number>;
+  /** Writes an account (local only): used to copy Squads' ProgramConfig from a public cluster. */
+  setAccount?(pk: PublicKey, data: Buffer, owner: PublicKey, lamports: number): Promise<void>;
+  /** Moves the local clock forward (local only; devnet throws). */
+  warp?(seconds: number): Promise<void>;
+}
+
+// ---------- local (LiteSVM) ----------
+
+/** Squads v4 program bytes from a public RPC's ProgramData account, cached locally. */
+export async function squadsProgramBytes(cachePath: string, rpc = "https://api.mainnet-beta.solana.com"): Promise<{ bytes: Buffer; sha256: string; source: string }> {
+  if (existsSync(cachePath)) {
+    const bytes = readFileSync(cachePath);
+    return { bytes, sha256: sha256Hex(bytes), source: `cache ${cachePath}` };
+  }
+  const conn = new Connection(rpc, "confirmed");
+  const prog = await conn.getAccountInfo(SQUADS_PROGRAM_ID);
+  if (!prog) throw new Error("Squads program account not found");
+  // Upgradeable loader: Program account = [u32 tag=2][32-byte programdata address].
+  const programData = new PublicKey(prog.data.subarray(4, 36));
+  const pd = await conn.getAccountInfo(programData);
+  if (!pd) throw new Error("Squads ProgramData not found");
+  // ProgramData = [u32 tag=3][u64 slot][u8 option][32 authority] = 45-byte header, then the ELF.
+  const bytes = pd.data.subarray(45);
+  // Trim trailing zero padding past the ELF end is unnecessary: the loader accepts it.
+  mkdirSync(dirname(cachePath), { recursive: true });
+  writeFileSync(cachePath, bytes);
+  return { bytes: Buffer.from(bytes), sha256: sha256Hex(bytes), source: `${rpc} ProgramData ${programData.toBase58()}` };
+}
+
+export async function localChain(squadsBytes: Buffer): Promise<Chain> {
+  const { LiteSVM, FailedTransactionMetadata } = await import("litesvm");
+  const svm = new LiteSVM().withDefaultPrograms().withBuiltins().withSysvars();
+  svm.addProgram(SQUADS_PROGRAM_ID, squadsBytes);
+  // Start the clock at real time so Squads' daily period lines up with UTC timestamps.
+  const clock = svm.getClock();
+  clock.unixTimestamp = BigInt(Math.floor(Date.now() / 1000));
+  svm.setClock(clock);
+  let counter = 0;
+
+  const build = (ixs: TransactionInstruction[], signers: Keypair[]) => {
+    const tx = new Transaction();
+    // A unique no-op memo is not needed: LiteSVM rejects duplicate signatures, so bump the blockhash.
+    svm.expireBlockhash();
+    tx.recentBlockhash = svm.latestBlockhash();
+    tx.feePayer = signers[0].publicKey;
+    tx.add(...ixs);
+    tx.sign(...signers);
+    return tx;
+  };
+  const toResult = (r: any, tx: Transaction): SendResult => {
+    const sig = tx.signature ? bs58.encode(tx.signature) : `unsigned-${++counter}`;
+    if (r instanceof FailedTransactionMetadata) {
+      const meta = r.meta();
+      return { ok: false, signature: `local:${sig}`, logs: meta.logs(), error: String(r.err()) };
+    }
+    const logs = typeof r.logs === "function" ? r.logs() : r.meta?.().logs?.() ?? [];
+    return { ok: true, signature: `local:${sig}`, logs, error: null };
+  };
+  return {
+    name: "local",
+    explorerCluster: null,
+    async send(ixs, signers) {
+      const tx = build(ixs, signers);
+      return toResult(svm.sendTransaction(tx), tx);
+    },
+    async simulate(ixs, signers) {
+      const tx = build(ixs, signers);
+      const r: any = svm.simulateTransaction(tx);
+      if (r instanceof FailedTransactionMetadata) return toResult(r, tx);
+      return { ok: true, signature: "simulation", logs: r.meta().logs(), error: null };
+    },
+    async accountData(pk) {
+      const a = svm.getAccount(pk);
+      return a && a.lamports > 0 ? Buffer.from(a.data) : null;
+    },
+    async lamports(pk) {
+      return Number(svm.getBalance(pk) ?? 0n);
+    },
+    async fund(pk, lamports) {
+      svm.airdrop(pk, BigInt(lamports));
+    },
+    async now() {
+      return Number(svm.getClock().unixTimestamp);
+    },
+    async rentExempt(len) {
+      return Number(svm.minimumBalanceForRentExemption(BigInt(len)));
+    },
+    async setAccount(pk, data, owner, lamports) {
+      svm.setAccount(pk, { data: new Uint8Array(data), executable: false, lamports, owner, rentEpoch: 0 });
+    },
+    async warp(seconds) {
+      const c = svm.getClock();
+      c.unixTimestamp = c.unixTimestamp + BigInt(seconds);
+      c.slot = c.slot + BigInt(Math.ceil(seconds / 0.4));
+      svm.setClock(c);
+    },
+  };
+}
+
+// ---------- devnet ----------
+
+export function devnetChain(payer: Keypair, rpc = process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com"): Chain {
+  const conn = new Connection(rpc, "confirmed");
+  const run = async (ixs: TransactionInstruction[], signers: Keypair[], skipPreflight: boolean): Promise<SendResult> => {
+    const tx = new Transaction();
+    const bh = await conn.getLatestBlockhash("confirmed");
+    tx.recentBlockhash = bh.blockhash;
+    tx.feePayer = signers[0].publicKey;
+    tx.add(...ixs);
+    tx.sign(...signers);
+    try {
+      const sig = await conn.sendRawTransaction(tx.serialize(), { skipPreflight, preflightCommitment: "confirmed" });
+      const conf = await conn.confirmTransaction({ signature: sig, ...bh }, "confirmed");
+      const got = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+      const logs = got?.meta?.logMessages ?? [];
+      const err = conf.value.err ? JSON.stringify(conf.value.err) : null;
+      return { ok: !err, signature: sig, logs, error: err };
+    } catch (e: any) {
+      const logs: string[] = e?.logs ?? e?.transactionLogs ?? [];
+      return { ok: false, signature: "", logs, error: String(e?.message ?? e) };
+    }
+  };
+  return {
+    name: "devnet",
+    explorerCluster: "devnet",
+    send: (ixs, signers, opts) => run(ixs, signers, opts?.skipPreflight ?? false),
+    async simulate(ixs, signers) {
+      const tx = new Transaction();
+      tx.recentBlockhash = (await conn.getLatestBlockhash()).blockhash;
+      tx.feePayer = signers[0].publicKey;
+      tx.add(...ixs);
+      tx.sign(...signers);
+      const r = await conn.simulateTransaction(tx, signers);
+      return { ok: !r.value.err, signature: "simulation", logs: r.value.logs ?? [], error: r.value.err ? JSON.stringify(r.value.err) : null };
+    },
+    async accountData(pk) {
+      const a = await conn.getAccountInfo(pk, "confirmed");
+      return a ? Buffer.from(a.data) : null;
+    },
+    lamports: (pk) => conn.getBalance(pk, "confirmed"),
+    async fund(pk, lamports) {
+      const have = await conn.getBalance(pk, "confirmed");
+      if (have >= lamports) return;
+      const r = await run([SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: pk, lamports: lamports - have })], [payer], false);
+      if (!r.ok) throw new Error(`funding ${pk.toBase58()} failed: ${r.error}`);
+    },
+    rentExempt: (len) => conn.getMinimumBalanceForRentExemption(len),
+    async now() {
+      const slot = await conn.getSlot("confirmed");
+      return (await conn.getBlockTime(slot)) ?? Math.floor(Date.now() / 1000);
+    },
+  };
+}
+
+export function explorerTx(chain: Chain, sig: string): string {
+  return chain.explorerCluster ? `https://explorer.solana.com/tx/${sig}?cluster=${chain.explorerCluster}` : sig;
+}
+
+export function loadOrCreateKeypair(path: string): Keypair {
+  if (existsSync(path)) return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(path, "utf8"))));
+  const kp = Keypair.generate();
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify([...kp.secretKey]), { mode: 0o600 });
+  return kp;
+}
+
+export const SOL = LAMPORTS_PER_SOL;
