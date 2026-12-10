@@ -139,6 +139,8 @@ export function r2Wash(v: MarketView, g: GuardParams): RuleResult {
   };
   // Fail closed on thin evidence: the pool says it traded in the last hour but we hold almost none of
   // those trades, or the volume-vs-traders check has no baseline to compare against.
+  if (v.washCoverageMinutes !== null && v.washCoverageMinutes < g.washMinCoverageMin)
+    return result("R2", "CANT_CHECK", `the trades on hand cover only ${v.washCoverageMinutes} min (minimum ${g.washMinCoverageMin})`, ev);
   if (w.trades < 20 && (v.tradesPerHour ?? 0) >= 20)
     return result("R2", "CANT_CHECK", `only ${w.trades} trades in the window while the pool reports ${v.tradesPerHour} in the last hour`, ev);
   if (v.volume1h === null || v.medianHourlyVolume7d === null || v.traders1h === null || !v.tradersBaselinePerHour)

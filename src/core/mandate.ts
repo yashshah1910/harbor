@@ -26,6 +26,8 @@ export interface GuardParams {
   /** R2 "volume without people": hourly volume >= volX x its 7-day median while traders <= tradersX x baseline. */
   volNoPeopleVolX: number;
   volNoPeopleTradersX: number;
+  /** R2 can't check when the trades on hand cover fewer minutes than this (the trades endpoint returns the last 300). */
+  washMinCoverageMin: number;
   /** R3: 1h return and premium that together skip, and the cooldown. */
   spikeReturn1h: number;
   spikePremium: number;
@@ -98,6 +100,7 @@ export const DEFAULT_GUARDS: GuardParams = {
   nEffMinUsd: 1000,
   volNoPeopleVolX: 3,
   volNoPeopleTradersX: 1.2,
+  washMinCoverageMin: 10,
   spikeReturn1h: 0.08,
   spikePremium: 0.03,
   spikeCooldownHours: 2,

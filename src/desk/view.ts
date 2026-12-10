@@ -122,10 +122,12 @@ export function assembleView(raw: RawInputs, m: Mandate): { view: MarketView; ma
   const p = priceAt(raw.m1, 60, t);
   const p1h = priceAt(raw.m1, 60, t - 3600);
 
-  // Wash window: the last 60 min, or whatever the trades we have cover (keyless returns the last 300).
+  // Wash window: the last 60 min, or whatever the trades we have cover. The endpoint returns the last 300
+  // trades; truncation is judged on the full response, before trades after asOf are dropped.
+  const truncated = raw.trades.length >= 300;
+  const oldest = raw.trades.reduce((a, x) => Math.min(a, x.t), t);
   const recent = raw.trades.filter((x) => x.t <= t);
-  const oldest = recent.length ? recent[0].t : t;
-  const from = Math.max(t - 3600, recent.length >= 300 ? oldest : t - 3600);
+  const from = Math.max(t - 3600, truncated ? oldest : t - 3600);
   const coverage = Math.round((t - from) / 60);
   if (coverage < 60) notes.push(`R2 window covers ${coverage} min (the 300 most recent trades)`);
   const wash = recent.length || raw.pool.tx.h1.buys + raw.pool.tx.h1.sells === 0 ? washStats(recent, from, t + 1, m.allowlist) : null;

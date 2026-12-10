@@ -91,6 +91,11 @@ describe("R2 wash / concentration", () => {
     expect(r2Wash(calmView({ medianHourlyVolume7d: null }), g).status).toBe("CANT_CHECK");
     expect(r2Wash(calmView({ traders1h: null }), g).status).toBe("CANT_CHECK");
   });
+  it("can't check when the 300 trades on hand cover only a few minutes of a busy pool", () => {
+    const r = r2Wash(calmView({ washCoverageMinutes: 4 }), g);
+    expect(r.status).toBe("CANT_CHECK");
+    expect(r.reason).toMatch(/cover only 4 min/);
+  });
   it("a pool with no volume for 7 days that suddenly trades with few traders is refused", () => {
     expect(r2Wash(calmView({ volume1h: 50_000, medianHourlyVolume7d: 0, traders1h: 60, tradersBaselinePerHour: 68 }), g).reason).toMatch(/volume after 7 days without any/);
   });
