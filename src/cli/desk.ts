@@ -107,7 +107,7 @@ if (exec !== "paper") {
         mockUsdcMint: treasury!.usdcMint.toBase58(),
         mockTokenMint: treasury!.tokenMint.toBase58(),
         limit: lim,
-        note: chain.name === "local" ? "LiteSVM running the real Squads v4 bytecode; state lives in this process" : "Solana devnet",
+        note: chain.name === "local" ? "LiteSVM running the mainnet Squads v4 build (pinned sha256); state lives in this process" : "Solana devnet",
       },
       null,
       1,

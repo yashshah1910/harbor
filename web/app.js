@@ -10,7 +10,7 @@ const pill = (s) => `<span class="pill ${esc(s)}">${esc(s === "CANT_CHECK" ? "CA
 const txLink = (memo) => {
   if (!memo) return "";
   if (memo.cluster === "devnet") return `<a class="mono" href="https://explorer.solana.com/tx/${esc(memo.signature)}?cluster=devnet" target="_blank" rel="noopener">${short(memo.signature, 12)}</a>`;
-  return `<span class="mono" title="LiteSVM (real Squads v4 bytecode), local">${short(memo.signature, 12)} · local</span>`;
+  return `<span class="mono" title="LiteSVM running the mainnet Squads v4 build, local">${short(memo.signature, 12)} · local</span>`;
 };
 
 let S = null;
@@ -88,7 +88,7 @@ function renderDesk(d) {
     <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${recs.length} decisions)</div></div>
     <div class="kpi"><div class="v">${(d.roots ?? []).length}</div><div class="l">hourly Merkle roots committed</div></div>
   </div>
-  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to the venue: at most ${usd(cap?.remainingUsd)} more this period, never to itself. Nothing else in the vault is reachable. Squads multisig <span class="mono">${short(t.multisig, 12)}</span>, spending limit <span class="mono">${short(t.spendingLimit, 12)}</span> on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM, real Squads v4 bytecode)" : ""}.</span></div></div>` : ""}
+  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to the venue: at most ${usd(cap?.remainingUsd)} more this period, never to itself. Nothing else in the vault is reachable. Squads multisig <span class="mono">${short(t.multisig, 12)}</span>, spending limit <span class="mono">${short(t.spendingLimit, 12)}</span> on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
   ${last ? `<h2>Latest decision · ${time(last.t)}</h2>
   <div class="card">
     <div class="row">${pill(last.action)} <b>${esc(last.reason)}</b></div>
@@ -170,7 +170,7 @@ function renderControls() {
   const get = (n) => c.steps.find((s) => s.step === n) ?? {};
   const setup = get("setup"), lim = get("limit"), slice = get("slice"), rogue = get("rogue"), wd = get("wrongDestination"), kill = get("kill");
   const link = (sig) => (c.chain === "devnet" ? `<a class="mono" target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${esc(sig)}?cluster=devnet">${short(sig, 14)}</a>` : `<span class="mono">${short(sig, 14)}</span>`);
-  el.innerHTML = `<p class="note">The budget is enforced by the Squads v4 program, not by Harbor's code. Run ${c.chain === "local" ? "locally on LiteSVM with the real Squads v4 program bytecode (keyless, free)" : "on Solana devnet"} at ${esc(c.at)}. Reproduce with <code>npm run devnet:controls</code>.</p>
+  el.innerHTML = `<p class="note">The budget is enforced by the Squads v4 program, not by Harbor's code. Run ${c.chain === "local" ? `locally on LiteSVM with the mainnet Squads v4 program bytes${c.squadsProgram ? ` (sha256 <span class="mono">${short(c.squadsProgram.sha256, 12)}</span>${c.squadsProgram.pinned ? ", the pinned build" : ", NOT the pinned build"})` : ""} (keyless, free)` : "on Solana devnet"} at ${esc(c.at)}. Reproduce with <code>npm run devnet:controls</code>.</p>
   <ol class="steps">
     <li><span class="t">1. Treasury.</span> Autonomous 2-of-2 multisig <span class="mono">${short(setup.multisig, 12)}</span>; vault funded with 1,000 mock USDC. ${(setup.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
     <li><span class="t">2. Spending limit.</span> ${usd(lim.amount)}/day, members = [executor], destinations = [venue]. The executor is not a multisig member and cannot pay itself. The config transaction's memo carries the mandate hash <span class="mono">${short(c.mandateHash, 16)}</span>.</li>
