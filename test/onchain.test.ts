@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DeskStore } from "../src/desk/store.js";
-import { checkOnchain, type TxSummary } from "../src/desk/onchain.js";
+import { checkLimitAccount, checkOnchain, type TxSummary } from "../src/desk/onchain.js";
 
 const SQUADS = "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf";
 const treasury = { chain: "devnet", executor: "EXEC", spendingLimit: "LIMIT", vault: "VAULT", venuePool: "POOL", mockUsdcMint: "USDC", mockTokenMint: "TOK" };
@@ -94,5 +94,21 @@ describe("verify --onchain", () => {
   it("catches a root whose memo does not match, or that landed before the decisions it covers", async () => {
     expect((await setup({ roots: (r) => (r[0].root = "OTHER") })).problems.join()).toMatch(/root .*: no memo with exactly/);
     expect((await setup({ chain: (t) => (t.s3.blockTime = T + 100) })).problems.join()).toMatch(/root .*: landed at/);
+  });
+});
+
+describe("the spending limit as the chain holds it", () => {
+  const t = { chain: "devnet", executor: "EXEC", spendingLimit: "SL", venuePool: "POOL", mockUsdcMint: "USDC", multisig: "MS" };
+  const good = { multisig: "MS", mint: "USDC", amountAtomic: 30_000_000n, periodDay: true, members: ["EXEC"], destinations: ["POOL"] };
+  it("accepts the limit the mandate describes", () => {
+    expect(checkLimitAccount(good, t, 30)).toEqual([]);
+  });
+  it("catches a larger cap, another member, an open destination, another mint or multisig", () => {
+    expect(checkLimitAccount({ ...good, amountAtomic: 300_000_000n }, t, 30)[0]).toMatch(/amount 300000000 ≠ the mandate's hard cap 30000000/);
+    expect(checkLimitAccount({ ...good, members: ["EXEC", "THIEF"] }, t, 30)[0]).toMatch(/members/);
+    expect(checkLimitAccount({ ...good, destinations: [] }, t, 30)[0]).toMatch(/destinations \(any\)/);
+    expect(checkLimitAccount({ ...good, mint: "OTHER" }, t, 30)[0]).toMatch(/mint OTHER/);
+    expect(checkLimitAccount({ ...good, multisig: "OTHER" }, t, 30)[0]).toMatch(/multisig OTHER/);
+    expect(checkLimitAccount(null, t, 30)[0]).toMatch(/not found/);
   });
 });

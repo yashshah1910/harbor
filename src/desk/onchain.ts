@@ -57,6 +57,35 @@ export interface OnchainReport {
   problems: string[];
 }
 
+/** The spending limit as the chain holds it (decoded from its account). */
+export interface LimitAccount {
+  multisig: string;
+  mint: string;
+  amountAtomic: bigint;
+  periodDay: boolean;
+  members: string[];
+  destinations: string[];
+}
+
+/**
+ * The spending limit read from the chain must be the one the mandate describes: H a day of the ledger's USDC
+ * mint, usable only by the executor, payable only to the venue. treasury.json is the desk's own file; this
+ * doesn't take its word for any of that.
+ */
+export function checkLimitAccount(sl: LimitAccount | null, treasury: Treasury & { multisig?: string }, hardCapUsd: number, decimals = 6): string[] {
+  if (!sl) return [`spending limit ${treasury.spendingLimit} not found on chain`];
+  const p: string[] = [];
+  const want = BigInt(Math.round(hardCapUsd * 10 ** decimals));
+  if (sl.amountAtomic !== want) p.push(`spending limit amount ${sl.amountAtomic} ≠ the mandate's hard cap ${want} (atomic units)`);
+  if (!sl.periodDay) p.push("spending limit period is not one day");
+  if (sl.members.length !== 1 || sl.members[0] !== treasury.executor) p.push(`spending limit members ${sl.members.join(", ")} ≠ the executor alone`);
+  if (!treasury.venuePool || sl.destinations.length !== 1 || sl.destinations[0] !== treasury.venuePool)
+    p.push(`spending limit destinations ${sl.destinations.join(", ") || "(any)"} ≠ the venue alone`);
+  if (treasury.mockUsdcMint && sl.mint !== treasury.mockUsdcMint) p.push(`spending limit mint ${sl.mint} ≠ the ledger's USDC ${treasury.mockUsdcMint}`);
+  if (treasury.multisig && sl.multisig !== treasury.multisig) p.push(`spending limit belongs to multisig ${sl.multisig}, not ${treasury.multisig}`);
+  return p;
+}
+
 /** How far a memo's block time may sit from its decision: before it by clock skew, after it by send + confirm. */
 export const BEFORE_S = 120;
 export const AFTER_S = 900;

@@ -20,7 +20,8 @@ import { existsSync, readFileSync } from "node:fs";
 import type { Mandate } from "../core/mandate.js";
 import { DeskStore } from "../desk/store.js";
 import { verifyStore } from "../desk/verify.js";
-import { checkOnchain, type TokenDelta, type TxSummary } from "../desk/onchain.js";
+import { checkLimitAccount, checkOnchain, type TokenDelta, type TxSummary } from "../desk/onchain.js";
+import * as multisig from "@sqds/multisig";
 import { checkMarket } from "../desk/market-check.js";
 import { fetchCandles } from "../data/market.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
@@ -105,6 +106,26 @@ if (flag("onchain")) {
       treasury.vaultUsdc = getAssociatedTokenAddressSync(new PublicKey(treasury.mockUsdcMint), new PublicKey(treasury.vault), true).toBase58();
     const rootsPath = `${dir}/roots.json`;
     const roots = existsSync(rootsPath) ? JSON.parse(readFileSync(rootsPath, "utf8")) : [];
+    const slInfo = await conn.getAccountInfo(new PublicKey(treasury.spendingLimit), "confirmed");
+    const sl = slInfo ? multisig.accounts.SpendingLimit.fromAccountInfo(slInfo)[0] : null;
+    const limitProblems = checkLimitAccount(
+      sl && {
+        multisig: sl.multisig.toBase58(),
+        mint: sl.mint.toBase58(),
+        amountAtomic: BigInt(sl.amount.toString()),
+        periodDay: sl.period === multisig.types.Period.Day,
+        members: sl.members.map((k) => k.toBase58()),
+        destinations: sl.destinations.map((k) => k.toBase58()),
+      },
+      treasury,
+      m.hardCapUsd,
+    );
+    console.log(bold("spending limit (read from devnet, not from treasury.json)"));
+    if (limitProblems.length) {
+      for (const p of limitProblems) console.log(red(`  ✗ ${p}`));
+      process.exit(1);
+    }
+    console.log(green(`  ✓ $${m.hardCapUsd} a day of the ledger's USDC, usable by the executor alone, payable to the venue alone`));
     const o = await checkOnchain(new DeskStore(dir), treasury, roots, mandateHash(m).slice(0, 8), SQUADS_PROGRAM_ID.toBase58(), fetchTx, listSignatures);
     console.log(bold(`onchain (devnet): ${o.memosOk}/${o.memosChecked} decision memos and ${o.rootsOk}/${o.rootsChecked} hourly roots found as recorded`));
     console.log(dim(`  ${o.amountsChecked} buy(s): USDC out of the vault and tokens burned by the pool match the ledger to the atomic unit`));
