@@ -51,7 +51,7 @@ export interface TickRecord {
 }
 
 export interface FillRecord {
-  mode: "paper" | "devnet";
+  mode: "paper" | "devnet" | "local" | "fork";
   spentUsd: number;
   tokensOut: number;
   /** The mainnet-equivalent price of this buy at decision time: the recorded Jupiter quote if there is one, else the CPMM on live reserves. */

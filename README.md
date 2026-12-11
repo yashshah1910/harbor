@@ -256,6 +256,8 @@ npm run devnet:controls
 npm run desk -- --exec local --ticks 8
 ```
 
+`--exec fork` settles each BUY on a mainnet fork instead: just before the slice, the pool's accounts are re-read from mainnet (read-only), and the slice runs through the burner and the real DAMM v2 program on them. It needs a DAMM v2 USDC pool (`npm run mandate -- --token METvsvVRapdj9cFLzq4Tr43xK4tAjQfwX76z3n6mWQL --budget 20 --write --out state/mandates/met-20.json`, then `--mandate state/mandates/met-20.json`).
+
 One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` (raw evidence in `examples/desk-pump/`) holds a 10-decision run on PUMP (about 2.5 hours on 10–11 Dec 2026, local execution: 2 buys of $1, 3 refusals: two live R2 refusals at 45.1% and 55.9% round-trip volume and one R2 "can't check", 5 waits; `verify` re-derives all 10 and the 3 hourly roots) plus the paper watchlist.
 
 **Re-derive every decision** from the stored inputs and check hashes, memos, roots and the context carried between decisions. Tampering tests are in [`test/verify.test.ts`](test/verify.test.ts):

@@ -2,6 +2,8 @@
 // CoinGecko data and then:
 //   --exec paper  (default) books a paper fill at the CPMM price on live reserves
 //   --exec local  runs the atomic slice through the real Squads v4 program in LiteSVM
+//   --exec fork   settles each BUY on a mainnet fork: the pool's accounts re-read from mainnet at that moment, the
+//                 real DAMM v2 program, Harbor's burner and the Squads v4 build in LiteSVM (DAMM v2 USDC pools only)
 //   --exec devnet runs it on Solana devnet (funded payer needed)
 // In local/devnet mode every decision (BUY, SKIP, WAIT, PAUSE) gets an onchain memo with its evidence
 // hash, and every hour a memo commits the Merkle root of that hour's decisions, refusals included.
@@ -20,11 +22,14 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "
 import { basename } from "node:path";
 import { fetchPool } from "../data/market.js";
 import { VENUE_PROGRAM_ID } from "../chain/venue.js";
+import { BURNER_PROGRAM_ID } from "../chain/burner.js";
+import { forkSlice, loadFork, refreshFork, setupForkTreasury, snapshotFork, type Fork } from "../chain/fork.js";
+import { PublicKey } from "@solana/web3.js";
 import { sleep } from "../data/gecko.js";
 
 const m = loadMandate();
 const mHash = mandateHash(m);
-const exec = (arg("exec", "paper") as "paper" | "local" | "devnet")!;
+const exec = (arg("exec", "paper") as "paper" | "local" | "devnet" | "fork")!;
 const ticks = Number(arg("ticks", "0")); // 0 = run forever
 const interval = Number(arg("interval", String(m.slotMinutes * 60)));
 const jitter = Number(arg("jitter", "180"));
@@ -39,7 +44,19 @@ if (mem.mandateHash !== mHash) throw new Error(`${store.dir} belongs to mandate 
 let chain: Chain | null = null;
 let treasury: Treasury | null = null;
 let signer: Keypair | null = null;
-if (exec !== "paper") {
+let fork: Fork | null = null;
+if (exec === "fork") {
+  const snapPath = `${store.dir}/fork-snapshot.json`;
+  await snapshotFork(process.env.SOLANA_MAINNET_RPC || "https://api.mainnet-beta.solana.com", new PublicKey(m.pool), snapPath);
+  fork = await loadFork(snapPath, (s) => console.log(red(s)));
+  if (!fork.cfg.tokenMint.equals(new PublicKey(m.token.mint))) throw new Error("the mandate's pool does not trade the mandate's token");
+  chain = fork.chain;
+  const keys = { members: [Keypair.generate(), Keypair.generate()] as [Keypair, Keypair], createKey: Keypair.generate(), executor: Keypair.generate(), usdcMint: Keypair.generate(), tokenMint: Keypair.generate(), limitCreateKey: Keypair.generate() };
+  treasury = (await setupForkTreasury(fork, Keypair.generate(), keys, m.hardCapUsd, 1000, mHash)).treasury;
+  signer = treasury.keys.executor;
+  console.log(dim(`mainnet fork: DAMM v2 sha256 ${fork.damm.sha256.slice(0, 16)}…${fork.damm.pinned ? " (pinned)" : " (NOT pinned)"}; each BUY re-reads the pool from mainnet and settles through the burner`));
+}
+if (exec !== "paper" && exec !== "fork") {
   // The venue pool starts at the live pool's reserves (CoinGecko), so its first fills sit at today's market.
   // Its reserves then move only with this desk's own buys; that drift is why fills on it are "settlement",
   // and the receipt's price claims come from the live market (Jupiter quote / CPMM on live reserves).
@@ -103,23 +120,30 @@ if (exec !== "paper") {
     }
   }
   signer = treasury!.keys.executor;
+}
+if (chain && treasury) {
   const lim = await readSpendingLimit(chain, treasury!);
   mkdirSync(store.dir, { recursive: true });
   writeFileSync(
     `${store.dir}/treasury.json`,
     JSON.stringify(
       {
-        chain: chain.name,
         multisig: treasury!.multisigPda.toBase58(),
         vault: treasury!.vaultPda.toBase58(),
         spendingLimit: treasury!.spendingLimitPda.toBase58(),
         executor: treasury!.keys.executor.publicKey.toBase58(),
-        venueProgram: VENUE_PROGRAM_ID.toBase58(),
+        venueProgram: (exec === "fork" ? BURNER_PROGRAM_ID : VENUE_PROGRAM_ID).toBase58(),
         venuePool: treasury!.venuePool.toBase58(),
         mockUsdcMint: treasury!.usdcMint.toBase58(),
         mockTokenMint: treasury!.tokenMint.toBase58(),
         limit: lim,
-        note: chain.name === "local" ? "LiteSVM running the mainnet Squads v4 build (pinned sha256); state lives in this process" : "Solana devnet",
+        chain: exec === "fork" ? "fork" : chain.name,
+        note:
+          exec === "fork"
+            ? "mainnet fork in LiteSVM: Squads v4 mainnet build, real DAMM v2 bytes, the pool's accounts re-read from mainnet before each BUY; state lives in this process"
+            : chain.name === "local"
+              ? "LiteSVM running the mainnet Squads v4 build (pinned sha256); state lives in this process"
+              : "Solana devnet",
       },
       null,
       1,
@@ -228,11 +252,20 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
             // whole slice (nothing moves) and the decision is booked as a skip.
             const slip = (r.decision.slippageBps ?? m.guards.slippageMaxBps) / 1e4;
             const tokens = size / (fill.arrivalPrice * (1 + slip));
-            const venueTokens = await venueQuote(chain, treasury, size);
-            if (venueTokens < tokens) console.log(dim(`  the venue quotes ${venueTokens.toFixed(2)} tokens, under the market floor ${tokens.toFixed(2)}: the slice will fail`));
+            if (!fork) {
+              const venueTokens = await venueQuote(chain, treasury, size);
+              if (venueTokens < tokens) console.log(dim(`  the venue quotes ${venueTokens.toFixed(2)} tokens, under the market floor ${tokens.toFixed(2)}: the slice will fail`));
+            }
             const memo = `harbor:v1|m=${mHash.slice(0, 8)}|s=${r.sliceId}|a=BUY|usd=${size.toFixed(2)}|e=${r.evidenceHash}`;
             writeFileSync(pendingPath, JSON.stringify({ sliceId: r.sliceId, at: new Date().toISOString(), usd: size }));
-            const ex = await executeSlice(chain, treasury, size, tokens, memo);
+            let forkSlot = 0;
+            const ex = fork
+              ? await (async () => {
+                  forkSlot = await refreshFork(fork!);
+                  const s = await forkSlice(fork!, treasury!, size, BigInt(Math.floor(tokens * 10 ** m.token.decimals)), memo);
+                  return { result: s.result, usdcSpent: s.usdcSpent, tokensBurned: s.supplyBurned, fillPrice: s.fillPrice, memo };
+                })()
+              : await executeSlice(chain, treasury, size, tokens, memo);
             if (ex.result.unconfirmed) {
               // It may have landed: keep the write-ahead marker (with the signature) and stop, rather than book it as a skip.
               writeFileSync(pendingPath, JSON.stringify({ sliceId: r.sliceId, at: new Date().toISOString(), usd: size, signature: ex.result.signature }));
@@ -245,10 +278,14 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
             } else {
               fill = {
                 ...fill,
-                mode: exec as "devnet",
+                mode: exec,
                 spentUsd: ex.usdcSpent,
                 burned: ex.tokensBurned,
-                settlement: { venue: `${chain.name} venue pool ${treasury.venuePool.toBase58()}`, price: ex.fillPrice, tokensBurned: ex.tokensBurned },
+                settlement: {
+                  venue: fork ? `mainnet fork at slot ${forkSlot}: DAMM v2 pool ${m.pool} via the burner` : `${chain.name} venue pool ${treasury.venuePool.toBase58()}`,
+                  price: ex.fillPrice,
+                  tokensBurned: ex.tokensBurned,
+                },
                 signature: ex.result.signature,
               };
               r.memo = { signature: ex.result.signature, cluster: chain.name, text: memo };

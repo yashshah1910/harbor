@@ -81,6 +81,22 @@ export async function loadFork(snapPath: string, log: (s: string) => void = () =
   return { chain, snap, pool, cfg, tokenDecimals, damm: { sha256: damm.sha256, pinned: damm.pinned } };
 }
 
+/**
+ * Re-reads the pool's five accounts from mainnet (read-only) and writes them into the fork at the current slot,
+ * so the next slice executes against the pool as it is now. Earlier fork buys are overwritten by the market.
+ */
+export async function refreshFork(f: Fork, rpc = process.env.SOLANA_MAINNET_RPC || "https://api.mainnet-beta.solana.com"): Promise<number> {
+  const keys = f.snap.accounts.map((a) => new PublicKey(a.pubkey));
+  const res = await new Connection(rpc, "confirmed").getMultipleAccountsInfoAndContext(keys, "confirmed");
+  res.value.forEach((a, i) => {
+    if (!a) throw new Error(`account ${keys[i].toBase58()} missing on mainnet`);
+  });
+  for (let i = 0; i < keys.length; i++) await f.chain.setAccount!(keys[i], Buffer.from(res.value[i]!.data), res.value[i]!.owner, res.value[i]!.lamports);
+  await f.chain.setClock!(Math.floor(Date.now() / 1000), res.context.slot);
+  f.pool = decodeDammPool(Buffer.from(res.value[0]!.data));
+  return res.context.slot;
+}
+
 export async function mintSupply(chain: Chain, mint: PublicKey): Promise<bigint> {
   const d = await chain.accountData(mint);
   if (!d) throw new Error("mint not found");
