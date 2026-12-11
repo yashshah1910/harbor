@@ -155,6 +155,33 @@ describe("verify", () => {
     writeFileSync(join(dir, "ledger.jsonl"), lines.join("\n") + "\n");
   });
 
+  it("catches a ledger action that isn't the decided one", () => {
+    const lines = ledgerLines();
+    const recs = lines.map((l) => JSON.parse(l));
+    const other = recs[0].action === "SKIP" ? "WAIT" : "SKIP";
+    const out = recs.map((r, k) => (k === 0 ? { ...r, action: other, reason: "relabelled after the fact" } : r));
+    writeFileSync(join(dir, "ledger.jsonl"), out.map((r) => JSON.stringify(r)).join("\n") + "\n");
+    expect(verifyStore(m, new DeskStore(dir)).problems.some((p) => p.includes(`ledger action ${other} ≠ decided ${recs[0].action}`))).toBe(true);
+    writeFileSync(join(dir, "ledger.jsonl"), lines.join("\n") + "\n");
+  });
+
+  it("accepts a decided BUY booked as a SKIP when its transaction failed (the checked-in CODEC run), and nothing else", () => {
+    const run = "examples/desk-devnet-codec";
+    const cm = JSON.parse(readFileSync(join(run, "mandate.json"), "utf8"));
+    expect(verifyStore(cm, new DeskStore(run)).problems).toEqual([]);
+    const lines = readFileSync(join(run, "ledger.jsonl"), "utf8").trim().split("\n");
+    const k = lines.findIndex((l) => JSON.parse(l).reason.startsWith("execution failed"));
+    expect(k).toBeGreaterThanOrEqual(0);
+    const copy = mkdtempSync(join(tmpdir(), "harbor-codec-"));
+    const store = new DeskStore(run);
+    const recs = store.records();
+    // Same record, but the reason no longer says the transaction failed: now it's an unexplained relabel.
+    const tampered = recs.map((r, n) => (n === k ? { ...r, reason: "R2 invented" } : r));
+    const dst = new DeskStore(copy);
+    tampered.forEach((r) => dst.append(r, store.raw(r.sliceId)!));
+    expect(verifyStore(cm, dst).problems.some((p) => /ledger action SKIP ≠ decided BUY/.test(p))).toBe(true);
+  });
+
   it("catches a decision recorded under another mandate", () => {
     const other = demoMandate({ dailyBudgetUsd: 40, hardCapUsd: 60 });
     expect(verifyStore(other, new DeskStore(dir)).problems.length).toBeGreaterThan(0);

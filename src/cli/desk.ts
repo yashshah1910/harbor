@@ -274,6 +274,7 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
             if (!ex.result.ok) {
               console.log(red(`  slice transaction failed: ${ex.result.error}`));
               r.action = "SKIP";
+              mem.totals.skips += 1; // runTick counted it as the BUY it decided
               // Keep the program's own error, not the RPC's whole simulation log.
               const anchor = /Error Code: (\w+)\. Error Number: (\d+)\. Error Message: ([^."]+)/.exec(String(ex.result.error));
               r.reason = `execution failed: ${anchor ? `${anchor[1]} (${anchor[2]}), ${anchor[3]}` : String(ex.result.error).split("\n")[0]}`;

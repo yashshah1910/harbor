@@ -87,6 +87,12 @@ export function verifyStore(m: Mandate, store: DeskStore, opts: { limitLastReset
     const recorded = r.decision;
     if (d.action !== recorded.action) fail(`action ${d.action} ≠ recorded ${recorded.action}`);
     if ((d.sizing?.size ?? 0) !== (recorded.sizing?.size ?? 0)) fail(`size ${d.sizing?.size} ≠ recorded ${recorded.sizing?.size}`);
+    // The ledger's action is the decided one, except a BUY whose transaction failed, booked as a SKIP with no fill.
+    const failedBuy = recorded.action === "BUY" && r.action === "SKIP" && /^execution failed/.test(r.reason) && !r.fill;
+    if (r.action !== recorded.action && !failedBuy) fail(`ledger action ${r.action} ≠ decided ${recorded.action}`);
+    if (r.action === "BUY" && !r.fill) fail("a BUY with no fill");
+    const memoAction = /\|a=([A-Z]+)\|/.exec(r.memo?.text ?? "")?.[1];
+    if (memoAction && memoAction !== r.action) fail(`memo says ${memoAction}, ledger says ${r.action}`);
     if (r.fill) {
       if (recorded.action !== "BUY") fail(`a fill on a ${recorded.action} decision`);
       else if (Math.abs(r.fill.spentUsd - (recorded.sizing?.size ?? 0)) > 1e-6) fail(`fill spent ${r.fill.spentUsd} ≠ decided size ${recorded.sizing?.size}`);

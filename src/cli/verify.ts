@@ -29,7 +29,7 @@ import { mandateHash } from "../core/mandate.js";
 import { MEMO_PROGRAM_ID, SQUADS_PROGRAM_ID, rateLimited } from "../chain/chain.js";
 import { poolPda } from "../chain/venue.js";
 import { Connection, PublicKey } from "@solana/web3.js";
-import { arg, bold, dim, flag, gecko, green, loadMandate, red } from "./common.js";
+import { arg, bold, dim, flag, gecko, green, loadMandate, red, yellow } from "./common.js";
 
 const dir = arg("state", "state/desk-local")!;
 if (!existsSync(dir)) throw new Error(`${dir} not found`);
@@ -40,14 +40,15 @@ const treasuryFile = existsSync(`${dir}/treasury.json`) ? JSON.parse(readFileSyn
 const v = verifyStore(m, new DeskStore(dir), { limitLastReset: treasuryFile?.limit?.lastReset || undefined });
 console.log(bold(`verify ${dir}: ${v.ok}/${v.total} decisions re-derived from the stored CoinGecko inputs`));
 console.log(dim(`  actions: ${Object.entries(v.counts).map(([k, n]) => `${k} ${n}`).join(", ")} · hourly roots ${v.rootsOk}/${v.rootsChecked}`));
-console.log(dim(`  spent $${v.spentUsd.toFixed(2)} · burned ${v.burned.toFixed(2)} ${m.token.symbol} · ${v.memos} decisions memo'd · ${v.capChecks} cap readings chained to the one before`));
+const testTokens = treasuryFile?.chain && treasuryFile.chain !== "mainnet" ? "test " : "";
+console.log(dim(`  spent $${v.spentUsd.toFixed(2)} · burned ${v.burned.toFixed(2)} ${testTokens}${m.token.symbol} · ${v.memos} decisions memo'd · ${v.capChecks} cap readings chained to the one before`));
 if (v.problems.length) {
   for (const p of v.problems.slice(0, 20)) console.log(red(`  ✗ ${p}`));
   process.exit(1);
 }
 console.log(green("  ✓ every decision, the context carried between them, and every hourly root re-derive"));
 if (v.unmemoed.length)
-  console.log(red(`  ${v.unmemoed.length} decision(s) have no onchain memo (a send failed, or it was left out; their hourly root still commits them): ${v.unmemoed.slice(0, 12).join(", ")}${v.unmemoed.length > 12 ? ", …" : ""}`));
+  console.log(yellow(`  ${v.unmemoed.length} decision(s) have no onchain memo (a send failed, or it was left out; their hourly root still commits them): ${v.unmemoed.slice(0, 12).join(", ")}${v.unmemoed.length > 12 ? ", …" : ""}`));
 if (v.missingSlots.length)
   console.log(dim(`  ${v.missingSlots.length} slot(s) between the first and last decision have no decision (desk down or a tick ran long; a dropped decision would show here): ${v.missingSlots.slice(0, 12).join(", ")}${v.missingSlots.length > 12 ? ", …" : ""}`));
 else console.log(dim("  no slot is missing between the first and last decision"));

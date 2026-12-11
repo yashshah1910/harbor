@@ -51,7 +51,6 @@ export interface Chain {
 
 // ---------- local (LiteSVM) ----------
 
-/** Squads v4 program bytes from a public RPC's ProgramData account, cached locally. */
 /**
  * sha256 of the Squads v4 program bytes on mainnet-beta (ProgramData Fy3YMJCvwbAXUgUM5b91ucUVA3jYzwWLHL3MwBqKsh8n),
  * as read on 11 Dec 2026. The local proof runs these exact bytes, the build real treasuries use.
@@ -73,11 +72,10 @@ export async function programBytes(
   programId: PublicKey,
   pinnedSha256: string,
 ): Promise<{ bytes: Buffer; sha256: string; source: string; pinned: boolean }> {
-  const SQUADS_MAINNET_SHA256 = pinnedSha256;
   if (existsSync(cachePath)) {
     const bytes = readFileSync(cachePath);
     const sha256 = sha256Hex(bytes);
-    return { bytes, sha256, source: `cache ${cachePath}`, pinned: sha256 === SQUADS_MAINNET_SHA256 };
+    return { bytes, sha256, source: `cache ${cachePath}`, pinned: sha256 === pinnedSha256 };
   }
   // Read-only: two public account reads, nothing is signed.
   const conn = new Connection(rpc, "confirmed");
@@ -92,7 +90,7 @@ export async function programBytes(
   const sha256 = sha256Hex(bytes);
   mkdirSync(dirname(cachePath), { recursive: true });
   writeFileSync(cachePath, bytes);
-  return { bytes, sha256, source: `${rpc} ProgramData ${programData.toBase58()}`, pinned: sha256 === SQUADS_MAINNET_SHA256 };
+  return { bytes, sha256, source: `${rpc} ProgramData ${programData.toBase58()}`, pinned: sha256 === pinnedSha256 };
 }
 
 export async function localChain(squadsBytes: Buffer, extra: { programId: PublicKey; bytes: Buffer }[] = []): Promise<Chain> {
