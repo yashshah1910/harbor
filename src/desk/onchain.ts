@@ -1,10 +1,21 @@
-// Checks a devnet desk ledger against the chain: every memo the ledger claims was sent, and every hourly
-// root, must be a successful transaction signed by the treasury's executor, carrying exactly the text the
-// ledger holds, landed close to the decision it records (so the ledger was not written after the fact).
-// A BUY must also have gone through the Squads spending limit. The fetcher is injected so tests run offline;
-// `npm run verify -- --onchain` wires it to the devnet RPC.
+// Checks a devnet desk ledger against the chain:
+//   - every memo the ledger claims was sent, and every hourly root, must be a successful transaction signed by
+//     the treasury's executor, carrying exactly the ledger's text, landed close to the decision it records (so
+//     the ledger was not written after the fact);
+//   - a BUY must have gone through the Squads spending limit, moved exactly the ledger's USDC out of the vault
+//     and burned exactly the ledger's tokens from the venue pool, with `usd=` in its memo matching;
+//   - and the other way round: every transaction that touched the spending limit and took USDC out of the vault
+//     must be a BUY in the ledger, so a spend the desk left out of its ledger is caught.
+// The chain reads are injected so tests run offline; `npm run verify -- --onchain` wires them to the devnet RPC.
 import type { DeskStore } from "./store.js";
 import type { TickRecord } from "./tick.js";
+
+/** One token account's balance change in a transaction, in UI units (pre/post token balances). */
+export interface TokenDelta {
+  owner: string;
+  mint: string;
+  delta: number;
+}
 
 /** What the checker needs from one transaction. */
 export interface TxSummary {
@@ -16,12 +27,17 @@ export interface TxSummary {
   /** Every account the transaction touched, and every program it invoked (inner calls included). */
   accounts: string[];
   programs: string[];
+  tokenDeltas: TokenDelta[];
 }
 
 export interface Treasury {
   chain: string;
   executor: string;
   spendingLimit: string;
+  vault?: string;
+  venuePool?: string;
+  mockUsdcMint?: string;
+  mockTokenMint?: string;
 }
 
 export interface OnchainReport {
@@ -29,6 +45,11 @@ export interface OnchainReport {
   memosOk: number;
   rootsChecked: number;
   rootsOk: number;
+  /** Buys whose USDC out of the vault and tokens burned match the ledger to the atomic unit. */
+  amountsChecked: number;
+  /** Transactions that touched the spending limit, and how many of them took USDC out of the vault. */
+  limitTxs: number;
+  limitSpends: number;
   /** Decisions the desk recorded without a memo (the memo transaction failed). Disclosed, not hidden. */
   unmemoed: string[];
   problems: string[];
@@ -40,6 +61,9 @@ export const AFTER_S = 900;
 /** A root is committed on the first tick after its hour (up to one slot plus jitter later) or when the desk stops. */
 export const ROOT_AFTER_S = 1800;
 
+const sumDelta = (tx: TxSummary, owner: string | undefined, mint: string | undefined) =>
+  owner && mint ? tx.tokenDeltas.filter((d) => d.owner === owner && d.mint === mint).reduce((a, d) => a + d.delta, 0) : null;
+
 export async function checkOnchain(
   store: DeskStore,
   treasury: Treasury,
@@ -47,11 +71,13 @@ export async function checkOnchain(
   mandateHash8: string,
   squadsProgram: string,
   fetchTx: (sig: string) => Promise<TxSummary | null>,
+  /** Every signature that touched an address (newest first is fine). Optional: without it, hidden spends aren't searched for. */
+  listSignatures?: (address: string) => Promise<string[]>,
 ): Promise<OnchainReport> {
   const recs: TickRecord[] = store.records().sort((a, b) => a.t - b.t);
-  const out: OnchainReport = { memosChecked: 0, memosOk: 0, rootsChecked: 0, rootsOk: 0, unmemoed: [], problems: [] };
+  const out: OnchainReport = { memosChecked: 0, memosOk: 0, rootsChecked: 0, rootsOk: 0, amountsChecked: 0, limitTxs: 0, limitSpends: 0, unmemoed: [], problems: [] };
 
-  const checkTx = async (label: string, sig: string, text: string, t: number, latestOk: number, buy: boolean): Promise<boolean> => {
+  const checkTx = async (label: string, sig: string, text: string, t: number, latestOk: number, fill: TickRecord["fill"] | null): Promise<boolean> => {
     const bad = (s: string) => (out.problems.push(`${label}: ${s}`), false);
     const tx = await fetchTx(sig);
     if (!tx) return bad(`transaction ${sig.slice(0, 12)}… not found on ${treasury.chain}`);
@@ -60,7 +86,18 @@ export async function checkOnchain(
     if (!tx.memos.includes(text)) return bad("no memo with exactly the ledger's text");
     if (tx.blockTime == null) return bad("no block time");
     if (tx.blockTime < t - BEFORE_S || tx.blockTime > latestOk) return bad(`landed at ${tx.blockTime}, outside [${t - BEFORE_S}, ${latestOk}]`);
-    if (buy && !(tx.programs.includes(squadsProgram) && tx.accounts.includes(treasury.spendingLimit))) return bad("a BUY that did not go through the Squads spending limit");
+    if (fill) {
+      if (!(tx.programs.includes(squadsProgram) && tx.accounts.includes(treasury.spendingLimit))) return bad("a BUY that did not go through the Squads spending limit");
+      const usd = text.match(/\|usd=([0-9.]+)/)?.[1];
+      if (usd == null || Math.abs(Number(usd) - fill.spentUsd) > 0.005) return bad(`memo usd=${usd} ≠ ledger spend ${fill.spentUsd}`);
+      const vaultOut = sumDelta(tx, treasury.vault, treasury.mockUsdcMint);
+      const poolBurn = sumDelta(tx, treasury.venuePool, treasury.mockTokenMint);
+      if (vaultOut != null) {
+        if (Math.abs(-vaultOut - fill.spentUsd) > 1e-6) return bad(`vault paid ${-vaultOut} USDC onchain, the ledger says ${fill.spentUsd}`);
+        if (poolBurn != null && Math.abs(-poolBurn - fill.burned) > 1e-6 * Math.max(1, fill.burned)) return bad(`pool burned ${-poolBurn} onchain, the ledger says ${fill.burned}`);
+        out.amountsChecked++;
+      }
+    }
     return true;
   };
 
@@ -74,7 +111,7 @@ export async function checkOnchain(
       continue;
     }
     out.memosChecked++;
-    if (await checkTx(r.sliceId, r.memo.signature, r.memo.text, r.t, r.t + AFTER_S, !!r.fill)) out.memosOk++;
+    if (await checkTx(r.sliceId, r.memo.signature, r.memo.text, r.t, r.t + AFTER_S, r.fill ?? null)) out.memosOk++;
   }
 
   for (const h of roots) {
@@ -89,7 +126,22 @@ export async function checkOnchain(
     const last = covered.length ? covered[covered.length - 1].t : 0;
     const text = `harbor:v1|m=${mandateHash8}|root|h=${h.hour}|n=${h.decisions}|r=${h.root}`;
     const hourEnd = Date.parse(`${h.hour}:00:00Z`) / 1000 + 3600;
-    if (await checkTx(label, h.signature, text, last, Math.max(hourEnd, last) + ROOT_AFTER_S, false)) out.rootsOk++;
+    if (await checkTx(label, h.signature, text, last, Math.max(hourEnd, last) + ROOT_AFTER_S, null)) out.rootsOk++;
+  }
+
+  // Nothing hidden: every successful transaction on the spending limit that took USDC out of the vault is a ledger BUY.
+  if (listSignatures && treasury.vault && treasury.mockUsdcMint) {
+    const buys = new Set(recs.filter((r) => r.fill && r.memo).map((r) => r.memo!.signature));
+    for (const sig of await listSignatures(treasury.spendingLimit)) {
+      const tx = await fetchTx(sig);
+      if (!tx || tx.err) continue;
+      out.limitTxs++;
+      const vaultOut = sumDelta(tx, treasury.vault, treasury.mockUsdcMint) ?? 0;
+      if (vaultOut < 0) {
+        out.limitSpends++;
+        if (!buys.has(sig)) out.problems.push(`spend ${sig.slice(0, 12)}… took ${-vaultOut} USDC from the vault but is not a BUY in the ledger`);
+      }
+    }
   }
   return out;
 }

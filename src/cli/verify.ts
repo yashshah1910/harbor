@@ -17,10 +17,11 @@ import { existsSync, readFileSync } from "node:fs";
 import type { Mandate } from "../core/mandate.js";
 import { DeskStore } from "../desk/store.js";
 import { verifyStore } from "../desk/verify.js";
-import { checkOnchain, type TxSummary } from "../desk/onchain.js";
+import { checkOnchain, type TokenDelta, type TxSummary } from "../desk/onchain.js";
 import { mandateHash } from "../core/mandate.js";
 import { MEMO_PROGRAM_ID, SQUADS_PROGRAM_ID, rateLimited } from "../chain/chain.js";
-import { Connection } from "@solana/web3.js";
+import { poolPda } from "../chain/venue.js";
+import { Connection, PublicKey } from "@solana/web3.js";
 import { arg, bold, dim, flag, green, loadMandate, red } from "./common.js";
 
 const dir = arg("state", "state/desk-local")!;
@@ -40,6 +41,19 @@ console.log(green("  ✓ every decision, the context carried between them, and e
 if (v.openHour)
   console.log(dim(`  (hour ${v.openHour.hour} is still open: its last ${v.openHour.uncovered} decision(s) are re-derived above but not yet under a root, which the desk commits when the hour ends or it stops)`));
 
+type Bal = { accountIndex: number; mint: string; owner?: string; uiTokenAmount: { amount: string; decimals: number } };
+function tokenDeltas(pre: Bal[], post: Bal[]): TokenDelta[] {
+  const key = (b: Bal) => b.accountIndex;
+  const out = new Map<number, TokenDelta>();
+  for (const b of post) out.set(key(b), { owner: b.owner ?? "", mint: b.mint, delta: Number(b.uiTokenAmount.amount) / 10 ** b.uiTokenAmount.decimals });
+  for (const b of pre) {
+    const d = out.get(key(b)) ?? { owner: b.owner ?? "", mint: b.mint, delta: 0 };
+    d.delta -= Number(b.uiTokenAmount.amount) / 10 ** b.uiTokenAmount.decimals;
+    out.set(key(b), d);
+  }
+  return [...out.values()];
+}
+
 if (flag("onchain")) {
   const treasury = existsSync(`${dir}/treasury.json`) ? JSON.parse(readFileSync(`${dir}/treasury.json`, "utf8")) : null;
   if (treasury?.chain !== "devnet") {
@@ -57,12 +71,29 @@ if (flag("onchain")) {
         memos: ixs.filter((i) => i.programId.equals(MEMO_PROGRAM_ID) && "parsed" in i).map((i) => String((i as any).parsed)),
         accounts: tx.transaction.message.accountKeys.map((k) => k.pubkey.toBase58()),
         programs: ixs.map((i) => i.programId.toBase58()),
+        tokenDeltas: tokenDeltas(tx.meta?.preTokenBalances ?? [], tx.meta?.postTokenBalances ?? []),
       };
     };
+    // Every signature that touched an address, paged (the RPC returns at most 1,000 at a time).
+    const listSignatures = async (addr: string): Promise<string[]> => {
+      const all: string[] = [];
+      let before: string | undefined;
+      for (;;) {
+        const page = await conn.getSignaturesForAddress(new PublicKey(addr), { before, limit: 1000 }, "confirmed");
+        all.push(...page.map((p) => p.signature));
+        if (page.length < 1000) return all;
+        before = page[page.length - 1].signature;
+      }
+    };
+    // The pool PDA follows from the two mints, for treasury files written before it was recorded.
+    if (!treasury.venuePool && treasury.mockUsdcMint && treasury.mockTokenMint)
+      treasury.venuePool = poolPda(new PublicKey(treasury.mockUsdcMint), new PublicKey(treasury.mockTokenMint)).toBase58();
     const rootsPath = `${dir}/roots.json`;
     const roots = existsSync(rootsPath) ? JSON.parse(readFileSync(rootsPath, "utf8")) : [];
-    const o = await checkOnchain(new DeskStore(dir), treasury, roots, mandateHash(m).slice(0, 8), SQUADS_PROGRAM_ID.toBase58(), fetchTx);
+    const o = await checkOnchain(new DeskStore(dir), treasury, roots, mandateHash(m).slice(0, 8), SQUADS_PROGRAM_ID.toBase58(), fetchTx, listSignatures);
     console.log(bold(`onchain (devnet): ${o.memosOk}/${o.memosChecked} decision memos and ${o.rootsOk}/${o.rootsChecked} hourly roots found as recorded`));
+    console.log(dim(`  ${o.amountsChecked} buy(s): USDC out of the vault and tokens burned by the pool match the ledger to the atomic unit`));
+    console.log(dim(`  ${o.limitTxs} transactions touched the spending limit; ${o.limitSpends} took USDC from the vault, and each is a BUY in the ledger`));
     console.log(dim(`  executor ${treasury.executor} · spending limit ${treasury.spendingLimit}`));
     if (o.unmemoed.length) console.log(dim(`  ${o.unmemoed.length} decision(s) have no memo (the memo transaction failed): ${o.unmemoed.join(", ")}`));
     if (o.problems.length) {

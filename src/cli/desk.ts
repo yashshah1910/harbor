@@ -19,6 +19,7 @@ import { arg, bold, dim, gecko, green, loadMandate, printDecision, red, usd } fr
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fetchPool } from "../data/market.js";
+import { VENUE_PROGRAM_ID } from "../chain/venue.js";
 import { sleep } from "../data/gecko.js";
 
 const m = loadMandate();
@@ -113,6 +114,8 @@ if (exec !== "paper") {
         vault: treasury!.vaultPda.toBase58(),
         spendingLimit: treasury!.spendingLimitPda.toBase58(),
         executor: treasury!.keys.executor.publicKey.toBase58(),
+        venueProgram: VENUE_PROGRAM_ID.toBase58(),
+        venuePool: treasury!.venuePool.toBase58(),
         mockUsdcMint: treasury!.usdcMint.toBase58(),
         mockTokenMint: treasury!.tokenMint.toBase58(),
         limit: lim,

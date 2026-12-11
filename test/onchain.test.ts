@@ -7,40 +7,44 @@ import { DeskStore } from "../src/desk/store.js";
 import { checkOnchain, type TxSummary } from "../src/desk/onchain.js";
 
 const SQUADS = "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf";
-const treasury = { chain: "devnet", executor: "EXEC", spendingLimit: "LIMIT" };
+const treasury = { chain: "devnet", executor: "EXEC", spendingLimit: "LIMIT", vault: "VAULT", venuePool: "POOL", mockUsdcMint: "USDC", mockTokenMint: "TOK" };
 const T = 1797000000; // 2026-12-12T13:20:00Z
 const hour = new Date(T * 1000).toISOString().slice(0, 13);
 
-function setup(over: { ledger?: (recs: any[]) => void; chain?: (txs: Record<string, TxSummary>) => void; roots?: (r: any[]) => void } = {}) {
+function setup(over: { ledger?: (recs: any[]) => void; chain?: (txs: Record<string, TxSummary>) => void; roots?: (r: any[]) => void; limitSigs?: string[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "harbor-onchain-"));
   const store = new DeskStore(dir);
   const recs: any[] = [
     { sliceId: "a", t: T, action: "SKIP", evidenceHash: "e1", memo: { signature: "s1", cluster: "devnet", text: "harbor:v1|m=abcd1234|s=a|a=SKIP|e=e1" } },
-    { sliceId: "b", t: T + 900, action: "BUY", evidenceHash: "e2", fill: { spentUsd: 1 }, memo: { signature: "s2", cluster: "devnet", text: "harbor:v1|m=abcd1234|s=b|a=BUY|usd=1.00|e=e2" } },
+    { sliceId: "b", t: T + 900, action: "BUY", evidenceHash: "e2", fill: { spentUsd: 1, burned: 400 }, memo: { signature: "s2", cluster: "devnet", text: "harbor:v1|m=abcd1234|s=b|a=BUY|usd=1.00|e=e2" } },
     { sliceId: "c", t: T + 1500, action: "WAIT", evidenceHash: "e3" },
   ];
   const roots = [{ hour, root: "R", decisions: 3, signature: "s3" }];
   over.roots?.(roots);
   const tx = (memo: string, blockTime: number, extra: Partial<TxSummary> = {}): TxSummary => ({
-    err: null, blockTime, signers: ["PAYER", "EXEC"], memos: [memo], accounts: ["EXEC"], programs: ["MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"], ...extra,
+    err: null, blockTime, signers: ["PAYER", "EXEC"], memos: [memo], accounts: ["EXEC"], programs: ["MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"], tokenDeltas: [], ...extra,
   });
   const txs: Record<string, TxSummary> = {
     s1: tx(recs[0].memo.text, T + 5),
-    s2: tx(recs[1].memo.text, T + 905, { accounts: ["EXEC", "LIMIT"], programs: [SQUADS, "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"] }),
+    s2: tx(recs[1].memo.text, T + 905, {
+      accounts: ["EXEC", "LIMIT"],
+      programs: [SQUADS, "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"],
+      tokenDeltas: [{ owner: "VAULT", mint: "USDC", delta: -1 }, { owner: "POOL", mint: "USDC", delta: 1 }, { owner: "POOL", mint: "TOK", delta: -400 }],
+    }),
     s3: tx(`harbor:v1|m=abcd1234|root|h=${hour}|n=3|r=R`, T + 1600),
   };
   over.chain?.(txs);
   // The ledger is edited after the chain is built from it, as a tamperer would.
   over.ledger?.(recs);
   writeFileSync(store.ledgerPath, recs.map((r) => JSON.stringify(r)).join("\n") + "\n");
-  return checkOnchain(store, treasury, roots, "abcd1234", SQUADS, async (s) => txs[s] ?? null);
+  return checkOnchain(store, treasury, roots, "abcd1234", SQUADS, async (s) => txs[s] ?? null, async () => over.limitSigs ?? ["s2"]);
 }
 
 describe("verify --onchain", () => {
   it("passes a ledger whose memos and root all landed as recorded, and discloses the decision without a memo", async () => {
     const o = await setup();
     expect(o.problems).toEqual([]);
-    expect([o.memosOk, o.memosChecked, o.rootsOk, o.rootsChecked]).toEqual([2, 2, 1, 1]);
+    expect([o.memosOk, o.memosChecked, o.rootsOk, o.rootsChecked, o.amountsChecked, o.limitSpends]).toEqual([2, 2, 1, 1, 1, 1]);
     expect(o.unmemoed).toEqual(["c"]);
   });
   it("catches a ledger memo edited after it was sent", async () => {
@@ -58,6 +62,18 @@ describe("verify --onchain", () => {
   it("catches a BUY that never went through the Squads spending limit", async () => {
     const o = await setup({ chain: (t) => (t.s2.programs = ["MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"]) });
     expect(o.problems.join()).toMatch(/b: a BUY that did not go through/);
+  });
+  it("catches a BUY whose onchain amounts differ from the ledger", async () => {
+    expect((await setup({ ledger: (r) => (r[1].fill.spentUsd = 1.5) })).problems.join()).toMatch(/b: memo usd=1.00/);
+    expect((await setup({ chain: (t) => (t.s2.tokenDeltas[0].delta = -2) })).problems.join()).toMatch(/b: vault paid 2 USDC onchain/);
+    expect((await setup({ ledger: (r) => (r[1].fill.burned = 500) })).problems.join()).toMatch(/b: pool burned 400 onchain, the ledger says 500/);
+  });
+  it("catches a spend through the limit that the ledger left out", async () => {
+    const o = await setup({
+      limitSigs: ["s2", "hidden"],
+      chain: (t) => (t.hidden = { ...t.s2, memos: [], tokenDeltas: [{ owner: "VAULT", mint: "USDC", delta: -5 }] }),
+    });
+    expect(o.problems.join()).toMatch(/spend hidden… took 5 USDC from the vault but is not a BUY in the ledger/);
   });
   it("catches failed and missing transactions", async () => {
     const o = await setup({ chain: (t) => ((t.s1.err = { InstructionError: [0, "x"] }), delete t.s2) });
