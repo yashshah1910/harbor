@@ -59,7 +59,7 @@ export function printDecision(d: Decision) {
     const chain = order.map(([k, v]) => `${k === s.binding ? bold(k) : k} ${usd(v)}`).join(dim(" · "));
     console.log(`  ${dim("sizing")} ${chain}`);
     console.log(
-      `  ${dim("schedule")} base ${usd(s.schedule.base)} × m(π) ${s.schedule.multiplier.toFixed(2)} + backlog ${usd(s.schedule.backlog)}/${s.schedule.slotsLeft} slots → ${bold(usd(s.size))}${s.belowMin ? dim(` (below ${usd(s.minSlice)} minimum)`) : ""}`,
+      `  ${dim("schedule")} base ${usd(s.schedule.base)} × m(π) ${s.schedule.multiplier.toFixed(2)} + backlog ${usd(s.schedule.backlog)}/${s.schedule.slotsLeft} slots → ${s.belowMin ? `${usd(s.raw)} planned, below the ${usd(s.minSlice)} minimum: ${bold("no slice")}` : bold(usd(s.size))}`,
     );
   }
 }

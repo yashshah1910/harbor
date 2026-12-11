@@ -77,7 +77,7 @@ console.log(`  typical slice ${usd(f.typicalSlice)} · ~${f.slicesPerDay.toFixed
 for (const msg of f.messages) console.log(color(`  ${msg}`));
 
 console.log(`\n${bold("Squads spending limit to propose")} (config transaction, approved by the multisig):`);
-console.log(`  amount ${usd(m.hardCapUsd)} · period Day · mint USDC · members [executor key] · destinations [venue] · memo harbor:mandate:${mandateHash(m)}`);
+console.log(`  amount ${usd(m.hardCapUsd)} · period Day · mint USDC · members [executor key] · destinations [venue pool] · memo harbor:mandate:${mandateHash(m)}`);
 
 if (flag("write")) {
   if (m.tokenSafety.mintAuthority === "unknown" || m.tokenSafety.freezeAuthority === "unknown") {

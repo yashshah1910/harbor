@@ -15,6 +15,17 @@ const txLink = (memo) => {
 
 const addrLink = (t, a) => (t?.chain === "devnet" ? `<a class="mono" href="https://explorer.solana.com/address/${esc(a)}?cluster=devnet" target="_blank" rel="noopener">${short(a, 12)}</a>` : `<span class="mono">${short(a, 12)}</span>`);
 
+// The receipt. Price claims come from the live market at decision time: the recorded Jupiter quote when there is one,
+// else the CPMM on the pool's live reserves, each against the mid of the same reserve snapshot. A local/devnet fill
+// on the venue pool is shown apart, as settlement: that pool's reserves move only with Harbor's own buys.
+function receiptHtml(f, memo) {
+  const src = f.priceSource === "jupiter" ? "Jupiter quote" : f.priceSource === "cpmm" ? "CPMM on live reserves" : "fill";
+  const both = f.priceSource && f.cpmmPrice ? ` CPMM on live reserves ${f.cpmmPrice.toPrecision(5)}${f.jupiterPrice ? `, Jupiter ${f.jupiterPrice.toPrecision(5)} (${bps((f.jupiterPrice / f.cpmmPrice - 1) * 1e4)} bps vs the pool alone)` : ", no Jupiter quote recorded"}.` : "";
+  const extra = `${f.vsRecentVwapBps != null ? `, ${bps(f.vsRecentVwapBps)} bps vs the last 5 min of trades` : ""}${f.slotParticipation != null ? `, ${pct(f.slotParticipation, 2)} of slot volume` : ""}`;
+  const settle = f.settlement ? `<div class="reason">Settled onchain on the venue pool: ${f.settlement.tokensBurned.toFixed(2)} test tokens burned at ${f.settlement.price.toPrecision(5)} ${txLink(memo)}</div>` : memo ? ` ${txLink(memo)}` : "";
+  return `<p><b>Bought</b> ${usd(f.spentUsd)} at ${f.fillPrice.toPrecision(5)} (${src}): ${bps(f.isBps)} bps vs the pool mid${extra}.${both}${settle}</p>`;
+}
+
 let S = null;
 
 async function load() {
@@ -100,7 +111,7 @@ function renderDesk(d) {
     <div class="row muted mono" style="margin-top:6px">price ${last.market.price?.toPrecision(5) ?? "n/a"} · 7d VWAP ${last.market.vwap7d?.toPrecision(5) ?? "n/a"} · premium ${pct(last.market.premium, 2)} · reserve ${usd(last.market.reserveUsd)} · ADTV28 ${usd(last.market.adtv28)}</div>
     ${rulesGrid(last.decision.rules)}
     ${sizingChain(last.decision.sizing)}
-    ${last.fill ? `<p><b>Filled</b> ${usd(last.fill.spentUsd)} → ${last.fill.tokensOut.toFixed(2)} tokens, burned, at ${last.fill.fillPrice.toPrecision(5)} (IS ${bps(last.fill.isBps)} bps vs arrival${last.fill.vsRecentVwapBps != null ? `, ${bps(last.fill.vsRecentVwapBps)} bps vs the last 5 min of trades` : ""}${last.fill.slotParticipation != null ? `, ${pct(last.fill.slotParticipation, 2)} of slot volume` : ""}) ${txLink(last.memo)}</p>` : last.memo ? `<p class="note">Refusal recorded onchain: ${txLink(last.memo)}</p>` : ""}
+    ${last.fill ? receiptHtml(last.fill, last.memo) : last.memo ? `<p class="note">Refusal recorded onchain: ${txLink(last.memo)}</p>` : ""}
     <p class="note mono">evidence ${esc(last.evidenceHash)}</p>
   </div>` : ""}`;
 }
@@ -133,6 +144,17 @@ function renderLedger(d) {
   );
 }
 
+// How often each guard refused (SKIP/PAUSE) or couldn't check, over all of a pool's decisions. R2 counts volume
+// concentrated in few wallets (round trips, one dominant buyer, few effective traders); on busy pools that is often
+// arbitrage bots rather than wash trading, so its refusal rate is the cost of being conservative, shown here.
+function refusalRates(recs) {
+  if (!recs.length) return "";
+  const c = {};
+  for (const r of recs) for (const g of r.decision?.rules ?? []) if (g.status === "SKIP" || g.status === "PAUSE" || g.status === "CANT_CHECK") c[g.rule] = (c[g.rule] ?? 0) + 1;
+  const parts = Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} ${Math.round((100 * v) / recs.length)}%`);
+  return parts.length ? parts.join(" · ") : `<span class="muted">none</span>`;
+}
+
 function renderWatch() {
   const el = $("#watch");
   const w = S.watch ?? [];
@@ -154,13 +176,14 @@ function renderWatch() {
         <td class="mono">${usd(last?.market?.reserveUsd)}</td>
         <td class="mono">${pct(last?.market?.premium, 2)}</td>
         <td class="mono">${n.BUY ?? 0} / ${n.SKIP ?? 0} / ${(n.WAIT ?? 0) + (n.PAUSE ?? 0)}</td>
+        <td class="mono">${refusalRates(recs)}</td>
         <td class="mono">${last ? time(last.t) : ""}<div class="muted">${last ? short(last.evidenceHash, 10) : ""}</div></td>
       </tr>`;
     })
     .join("");
-  el.innerHTML = `<p class="note">The same rules as the desk, run in paper mode on several pools at once. Nothing is bought. Every decision is stored with the CoinGecko data it was made from (parsed responses, each with its raw sha256), and its evidence hash, so each refusal was on record before anyone knew whether it was right.</p>
+  el.innerHTML = `<p class="note">The same rules as the desk, run in paper mode on several pools at once. Nothing is bought. Every decision is stored with the CoinGecko data it was made from (parsed responses, each with its raw sha256), and its evidence hash, so each refusal was on record before anyone knew whether it was right. R2 refuses volume concentrated in few wallets (round trips, one dominant buyer, few effective traders). On busy pools much of that is arbitrage bots, not wash trading, so R2 is conservative by design; its refusal rate per pool is in the second-to-last column.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Token</th><th>Latest</th><th>Why</th><th>Reserve</th><th>Premium vs 7d VWAP</th><th>Buy / refuse / wait</th><th>Decided · evidence</th></tr></thead>
+    <thead><tr><th>Token</th><th>Latest</th><th>Why</th><th>Reserve</th><th>Premium vs 7d VWAP</th><th>Buy / refuse / wait</th><th>Share of decisions each guard refused or couldn't check</th><th>Decided · evidence</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
@@ -173,17 +196,20 @@ function renderControls() {
     return;
   }
   const get = (n) => c.steps.find((s) => s.step === n) ?? {};
-  const setup = get("setup"), lim = get("limit"), slice = get("slice"), rogue = get("rogue"), wd = get("wrongDestination"), kill = get("kill");
+  const setup = get("setup"), lim = get("limit"), slice = get("slice"), rogue = get("rogue"), wd = get("wrongDestination"), drain = get("venueDrain"), kill = get("kill");
+  const vp = c.venueProgram;
   const link = (sig) => (c.chain === "devnet" ? `<a class="mono" target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${esc(sig)}?cluster=devnet">${short(sig, 14)}</a>` : `<span class="mono">${short(sig, 14)}</span>`);
   const acct = (a) => (c.chain === "devnet" ? `<a class="mono" target="_blank" rel="noopener" href="https://explorer.solana.com/address/${esc(a)}?cluster=devnet">${short(a, 12)}</a>` : `<span class="mono">${short(a, 12)}</span>`);
-  el.innerHTML = `<p class="note">The budget is enforced by the Squads v4 program, not by Harbor's code. Run ${c.chain === "local" ? `locally on LiteSVM with the mainnet Squads v4 program bytes${c.squadsProgram ? ` (sha256 <span class="mono">${short(c.squadsProgram.sha256, 12)}</span>${c.squadsProgram.pinned ? ", the pinned build" : ", NOT the pinned build"})` : ""} (keyless, free)` : `on Solana devnet${c.squadsProgram ? `, against the Squads v4 program deployed there (sha256 <span class="mono">${short(c.squadsProgram.sha256, 12)}</span>${c.squadsProgram.pinned ? ", the pinned mainnet build" : ", a different build from the mainnet one the local run pins; the controls held on both"})` : ""}`} at ${esc(c.at)}. Reproduce with <code>npm run devnet:controls</code>.</p>
+  el.innerHTML = `<p class="note">The budget is enforced by the Squads v4 program, not by Harbor's code. Run ${c.chain === "local" ? `locally on LiteSVM with the mainnet Squads v4 program bytes${c.squadsProgram ? ` (sha256 <span class="mono">${short(c.squadsProgram.sha256, 12)}</span>${c.squadsProgram.pinned ? ", the pinned build" : ", NOT the pinned build"})` : ""} (keyless, free)` : `on Solana devnet${c.squadsProgram ? `, against the Squads v4 program deployed there (sha256 <span class="mono">${short(c.squadsProgram.sha256, 12)}</span>${c.squadsProgram.pinned ? ", the pinned mainnet build" : ", a different build from the mainnet one the local run pins; the controls held on both"})` : ""}`} at ${esc(c.at)}. <code>npm run devnet:controls</code> reruns it locally, keyless; add <code>-- --devnet</code> with a funded payer to rerun it on devnet.</p>
+  ${vp ? `<p class="note">The spending limit pays only the venue program's pool ${setup.venuePool ? acct(setup.venuePool) : ""} (program ${c.chain === "devnet" ? `<a class="mono" target="_blank" rel="noopener" href="https://explorer.solana.com/address/${esc(vp.id)}?cluster=devnet">${short(vp.id, 12)}</a>` : `<span class="mono">${short(vp.id, 12)}</span>`}, sha256 <span class="mono">${short(vp.sha256, 12)}</span>${vp.immutable ? ", immutable" : ""}). It burns tokens for whatever USDC it receives and has no withdraw instruction and no admin, so the desk never holds the treasury's USDC or the tokens it buys.</p>` : ""}
   <ol class="steps">
     <li><span class="t">1. Treasury.</span> Autonomous 2-of-2 multisig ${acct(setup.multisig)}; vault funded with 1,000 mock USDC. ${(setup.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
-    <li><span class="t">2. Spending limit.</span> ${setup.spendingLimit ? `${acct(setup.spendingLimit)}: ` : ""}${usd(lim.amount)}/day, members = [executor], destinations = [venue]. The executor is not a multisig member and cannot pay itself. The config transaction's memo carries the mandate hash <span class="mono">${short(c.mandateHash, 16)}</span>.</li>
-    <li><span class="t">3. One atomic slice.</span> spendingLimitUse → swap → burnChecked → memo in one transaction: spent ${usd(slice.usdcSpent)}, burned ${(slice.tokensBurned ?? 0).toFixed(2)} tokens at ${slice.fillPrice?.toPrecision(5)}. Cap left ${usd(slice.remainingAfter)}. ${link(slice.signature)}</li>
+    <li><span class="t">2. Spending limit.</span> ${setup.spendingLimit ? `${acct(setup.spendingLimit)}: ` : ""}${usd(lim.amount)}/day, members = [executor], destinations = [${vp ? "venue pool" : "venue"}]. The executor is not a multisig member and cannot pay itself. The config transaction's memo carries the mandate hash <span class="mono">${short(c.mandateHash, 16)}</span>.</li>
+    <li><span class="t">3. One atomic slice.</span> ${vp ? "spendingLimitUse into the pool → the pool's swap_and_burn → memo, signed by the executor alone" : "spendingLimitUse → swap → burnChecked → memo"}, in one transaction: spent ${usd(slice.usdcSpent)}, burned ${(slice.tokensBurned ?? 0).toFixed(2)} tokens at ${slice.fillPrice?.toPrecision(5)}. Cap left ${usd(slice.remainingAfter)}. ${link(slice.signature)}</li>
     <li><span class="t">4. Rogue overspend.</span> A compromised desk asks for more than the cap left: <span class="pill SKIP">${esc(rogue.error)}</span> from the Squads program.${rogue.signature ? ` ${link(rogue.signature)}${c.chain === "devnet" ? " (a failed transaction, kept onchain)" : ""}` : ""}</li>
     <li><span class="t">5. Wrong destination.</span> The executor tries to pay itself: <span class="pill SKIP">${esc(wd.error)}</span>.${wd.signature ? ` ${link(wd.signature)}${c.chain === "devnet" ? " (a failed transaction, kept onchain)" : ""}` : ""}</li>
-    <li><span class="t">6. Kill switch.</span> Both members execute RemoveSpendingLimit. Limit account exists: ${kill.limitExists}. Desk decision: <span class="pill HALT">${esc(kill.deskAction)}</span>. A $1 spend afterwards: <span class="pill SKIP">${esc(kill.spendAfterKill)}</span>${kill.spendAfterKillSignature ? ` ${link(kill.spendAfterKillSignature)}` : ""}.${(kill.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
+    ${drain.error ? `<li><span class="t">6. Venue drain.</span> The executor tries to take the USDC the pool received: <span class="pill SKIP">${esc(drain.error)}</span> from the token program; only the pool PDA could sign that, and the program never does. ${drain.signature ? link(drain.signature) : ""}</li>` : ""}
+    <li><span class="t">${drain.error ? 7 : 6}. Kill switch.</span> Both members execute RemoveSpendingLimit. Limit account exists: ${kill.limitExists}. Desk decision: <span class="pill HALT">${esc(kill.deskAction)}</span>. A $1 spend afterwards: <span class="pill SKIP">${esc(kill.spendAfterKill)}</span>${kill.spendAfterKillSignature ? ` ${link(kill.spendAfterKillSignature)}` : ""}.${(kill.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
   </ol>`;
 }
 
