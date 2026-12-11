@@ -29,10 +29,11 @@ if (!existsSync(dir)) throw new Error(`${dir} not found`);
 // A state folder carries the mandate it ran under (written by the desk), so verifying it doesn't depend on
 // whatever mandate.json is in the current directory. --mandate still overrides.
 const m = !arg("mandate") && existsSync(`${dir}/mandate.json`) ? (JSON.parse(readFileSync(`${dir}/mandate.json`, "utf8")) as Mandate) : loadMandate();
-const v = verifyStore(m, new DeskStore(dir));
+const treasuryFile = existsSync(`${dir}/treasury.json`) ? JSON.parse(readFileSync(`${dir}/treasury.json`, "utf8")) : null;
+const v = verifyStore(m, new DeskStore(dir), { limitLastReset: treasuryFile?.limit?.lastReset || undefined });
 console.log(bold(`verify ${dir}: ${v.ok}/${v.total} decisions re-derived from the stored CoinGecko inputs`));
 console.log(dim(`  actions: ${Object.entries(v.counts).map(([k, n]) => `${k} ${n}`).join(", ")} · hourly roots ${v.rootsOk}/${v.rootsChecked}`));
-console.log(dim(`  spent $${v.spentUsd.toFixed(2)} · burned ${v.burned.toFixed(2)} ${m.token.symbol} · ${v.memos} decisions memo'd`));
+console.log(dim(`  spent $${v.spentUsd.toFixed(2)} · burned ${v.burned.toFixed(2)} ${m.token.symbol} · ${v.memos} decisions memo'd · ${v.capChecks} cap readings chained to the one before`));
 if (v.problems.length) {
   for (const p of v.problems.slice(0, 20)) console.log(red(`  ✗ ${p}`));
   process.exit(1);

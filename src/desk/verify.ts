@@ -20,11 +20,18 @@ export interface VerifyReport {
   burned: number;
   memos: number;
   openHour: { hour: string; uncovered: number } | null;
+  /** Consecutive cap readings checked against each other (0 when the treasury's lastReset is unknown). */
+  capChecks: number;
 }
 
 const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
 
-export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
+/**
+ * `limitLastReset`: the spending limit's lastReset when the treasury was created (treasury.json). Squads resets the
+ * limit in whole periods from it, so inside one period each cap reading must be the previous one less the previous
+ * fill: a doctored reading, or a spend outside the ledger, breaks the chain.
+ */
+export function verifyStore(m: Mandate, store: DeskStore, opts: { limitLastReset?: number } = {}): VerifyReport {
   const recs = store.records().sort((a, b) => a.t - b.t);
   // The context the desk should have carried into each decision, rebuilt from the decisions before it.
   let ledger: DayLedger | null = null;
@@ -32,7 +39,20 @@ export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
   const seenL: { t: number; L: number }[] = [];
   let ok = 0;
   const problems: string[] = [];
+  let capChecks = 0;
+  let prev: (typeof recs)[number] | null = null;
+  // Squads resets only once strictly more than a period has passed, so [lastReset, lastReset + 1 day] is period 0.
+  const period = (t: number) => Math.max(0, Math.ceil((t - opts.limitLastReset!) / 86400) - 1);
   for (const r of recs) {
+    if (opts.limitLastReset != null && prev && r.ctx && prev.ctx && r.ctx.onchain.exists && prev.ctx.onchain.exists) {
+      const expected = prev.ctx.onchain.remainingUsd - (prev.fill?.spentUsd ?? 0);
+      if (period(r.t) === period(prev.t)) {
+        capChecks++;
+        if (Math.abs(r.ctx.onchain.remainingUsd - expected) > 1e-6)
+          problems.push(`${r.sliceId}: cap reading ${r.ctx.onchain.remainingUsd} ≠ ${expected} (the previous reading less the previous fill, same Squads period)`);
+      }
+    }
+    prev = r;
     const raw = store.raw(r.sliceId);
     const fail = (s: string) => problems.push(`${r.sliceId}: ${s}`);
     if (!raw) {
@@ -118,6 +138,7 @@ export function verifyStore(m: Mandate, store: DeskStore): VerifyReport {
     spentUsd: recs.reduce((a, r) => a + (r.fill?.spentUsd ?? 0), 0),
     burned: recs.reduce((a, r) => a + (r.fill?.burned ?? 0), 0),
     memos: recs.filter((r) => r.memo).length,
+    capChecks,
     // The ledger's last hour may still be open (its root comes when the hour ends or the desk stops).
     openHour: (() => {
       if (!recs.length) return null;

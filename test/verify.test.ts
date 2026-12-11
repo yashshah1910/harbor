@@ -124,6 +124,19 @@ describe("verify", () => {
     expect(verifyStore(m, new DeskStore(dir)).problems).toEqual([]);
   });
 
+  it("chains each cap reading to the one before within a Squads period, and catches one that doesn't follow", () => {
+    expect(verifyStore(m, new DeskStore(dir), { limitLastReset: T0 }).capChecks).toBe(2);
+    expect(verifyStore(m, new DeskStore(dir), { limitLastReset: T0 }).problems).toEqual([]);
+    const lines = ledgerLines();
+    const rec = JSON.parse(lines[2]);
+    rec.ctx.onchain.remainingUsd -= 4; // as if 4 USDC left through the limit without a ledger entry
+    writeFileSync(join(dir, "ledger.jsonl"), [lines[0], lines[1], JSON.stringify(rec)].join("\n") + "\n");
+    expect(verifyStore(m, new DeskStore(dir), { limitLastReset: T0 }).problems.some((p) => /cap reading 26 ≠ 30/.test(p))).toBe(true);
+    // A new Squads period may start the cap over: no chain across the boundary.
+    expect(verifyStore(m, new DeskStore(dir), { limitLastReset: T0 + 1000 - 86400 }).problems.some((p) => /cap reading/.test(p))).toBe(false);
+    writeFileSync(join(dir, "ledger.jsonl"), lines.join("\n") + "\n");
+  });
+
   it("catches a decision recorded under another mandate", () => {
     const other = demoMandate({ dailyBudgetUsd: 40, hardCapUsd: 60 });
     expect(verifyStore(other, new DeskStore(dir)).problems.length).toBeGreaterThan(0);
