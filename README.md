@@ -341,6 +341,7 @@ web/          dashboard (static; served by src/cli/web.ts)
 **1:25–1:55 · Refusals.**
 1. **Data refusal.** In the **Ledger** tab, open a SKIP or WAIT row and read its reason (in the checked-in run, R2 "round-trip 55.9% of volume" on PUMP; watchlist pools show R0 "data is stale" refusals). Its evidence hash is in that hour's Merkle root, onchain.
 2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. Then it tries to take the USDC the venue pool received, and the token program refuses. Click through to the failed transactions on the devnet explorer: the logs show each error. "Even with the executor key stolen, the treasury can only buy and burn, at most the cap, and the key gets nothing."
+3. **The real pool.** Scroll to *The mainnet path, on a mainnet fork*: the same slice through Harbor's burner into the real MET/USDC Meteora DAMM v2 pool (its program bytes and accounts copied from mainnet). 29.45 MET bought and burned, 101.0 bps over the pool's spot, against 101.1 bps predicted from CoinGecko's reserves. "Our cost model, checked against the real AMM program."
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
 - Read the warning card first. The headline (cheaper than TWAP in 14/20) is mostly a 48% falling market, and 6 pools never let Harbor buy at all (the Forced column at 100%).
