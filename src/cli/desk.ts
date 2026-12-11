@@ -1,4 +1,4 @@
-// The desk loop. Every slot (15 min, with up to ±3 min jitter) it makes one decision on live
+// The desk loop. Every slot (15 min, at a random time inside the slot) it makes one decision on live
 // CoinGecko data and then:
 //   --exec paper  (default) books a paper fill at the CPMM price on live reserves
 //   --exec local  runs the atomic slice through the real Squads v4 program in LiteSVM
@@ -223,8 +223,13 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
           // The receipt: this size at decision time on the live market (Jupiter quote if recorded, else CPMM on live reserves).
           let fill: FillRecord = paperFill(res.raw, size, m.poolFeeBps, m.slotMinutes, r.quote ? Number(r.quote.outAmount) / 10 ** m.token.decimals : null);
           if (chain && treasury) {
-            // Settlement on the venue pool, with a 0.5% floor under what its onchain reserves quote right now.
-            const tokens = (await venueQuote(chain, treasury, size)) * 0.995;
+            // Settlement on the venue pool. The floor comes from the market, not the venue: at least what this size
+            // buys at the live pool's mid less the slippage R6 approved for it. A venue worse than that fails the
+            // whole slice (nothing moves) and the decision is booked as a skip.
+            const slip = (r.decision.slippageBps ?? m.guards.slippageMaxBps) / 1e4;
+            const tokens = size / (fill.arrivalPrice * (1 + slip));
+            const venueTokens = await venueQuote(chain, treasury, size);
+            if (venueTokens < tokens) console.log(dim(`  the venue quotes ${venueTokens.toFixed(2)} tokens, under the market floor ${tokens.toFixed(2)}: the slice will fail`));
             const memo = `harbor:v1|m=${mHash.slice(0, 8)}|s=${r.sliceId}|a=BUY|usd=${size.toFixed(2)}|e=${r.evidenceHash}`;
             writeFileSync(pendingPath, JSON.stringify({ sliceId: r.sliceId, at: new Date().toISOString(), usd: size }));
             const ex = await executeSlice(chain, treasury, size, tokens, memo);
@@ -280,7 +285,15 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
     }
   busy = false;
   if (stopping || (ticks !== 0 && n === ticks - 1)) break;
-  const wait = interval * 1000 + (jitter ? Math.round((Math.random() * 2 - 1) * jitter * 1000) : 0);
+  const slotSec = m.slotMinutes * 60;
+  let wait: number;
+  if (interval === slotSec) {
+    // One decision in every slot: the next slot's start plus a random offset inside it, so the time is hard to
+    // predict but no slot is skipped (jitter around the last tick let drift skip one; verify lists such gaps).
+    const next = (Math.floor(Date.now() / 1000 / slotSec) + 1) * slotSec;
+    const offset = jitter ? Math.random() * Math.min(2 * jitter, slotSec - 120) : 0;
+    wait = (next + offset) * 1000 - Date.now();
+  } else wait = interval * 1000 + (jitter ? Math.round((Math.random() * 2 - 1) * jitter * 1000) : 0);
   await sleep(Math.max(5000, wait));
 }
 await commitHour();

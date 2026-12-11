@@ -11,7 +11,7 @@ const treasury = { chain: "devnet", executor: "EXEC", spendingLimit: "LIMIT", va
 const T = 1797000000; // 2026-12-12T13:20:00Z
 const hour = new Date(T * 1000).toISOString().slice(0, 13);
 
-function setup(over: { ledger?: (recs: any[]) => void; chain?: (txs: Record<string, TxSummary>) => void; roots?: (r: any[]) => void; limitSigs?: string[] } = {}) {
+function setup(over: { ledger?: (recs: any[]) => void; chain?: (txs: Record<string, TxSummary>) => void; roots?: (r: any[]) => void; limitSigs?: string[]; treasury?: Record<string, string | undefined>; sigsBy?: Record<string, string[]> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "harbor-onchain-"));
   const store = new DeskStore(dir);
   const recs: any[] = [
@@ -37,7 +37,7 @@ function setup(over: { ledger?: (recs: any[]) => void; chain?: (txs: Record<stri
   // The ledger is edited after the chain is built from it, as a tamperer would.
   over.ledger?.(recs);
   writeFileSync(store.ledgerPath, recs.map((r) => JSON.stringify(r)).join("\n") + "\n");
-  return checkOnchain(store, treasury, roots, "abcd1234", SQUADS, async (s) => txs[s] ?? null, async () => over.limitSigs ?? ["s2"]);
+  return checkOnchain(store, { ...treasury, ...over.treasury } as any, roots, "abcd1234", SQUADS, async (s) => txs[s] ?? null, async (a) => over.sigsBy?.[a] ?? (a === "LIMIT" ? (over.limitSigs ?? ["s2"]) : []));
 }
 
 describe("verify --onchain", () => {
@@ -74,6 +74,17 @@ describe("verify --onchain", () => {
       chain: (t) => (t.hidden = { ...t.s2, memos: [], tokenDeltas: [{ owner: "VAULT", mint: "USDC", delta: -5 }] }),
     });
     expect(o.problems.join()).toMatch(/spend hidden… took 5 USDC from the vault but is not a BUY in the ledger/);
+  });
+  it("finds a spend that bypassed this limit, through the vault's USDC account", async () => {
+    const o = await setup({
+      treasury: { vaultUsdc: "VAULT_USDC" },
+      sigsBy: { LIMIT: ["s2"], VAULT_USDC: ["s2", "other"] },
+      chain: (t) => (t.other = { ...t.s2, accounts: ["EXEC", "LIMIT2"], memos: [], tokenDeltas: [{ owner: "VAULT", mint: "USDC", delta: -7 }] }),
+    });
+    expect(o.problems.join()).toMatch(/spend other… took 7 USDC from the vault but is not a BUY in the ledger/);
+  });
+  it("fails a BUY whose amounts it can't check, instead of passing it", async () => {
+    expect((await setup({ treasury: { vault: undefined } })).problems.join()).toMatch(/b: treasury.json lacks the vault, pool or mints/);
   });
   it("catches failed and missing transactions", async () => {
     const o = await setup({ chain: (t) => ((t.s1.err = { InstructionError: [0, "x"] }), delete t.s2) });

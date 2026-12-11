@@ -22,6 +22,8 @@ export interface VerifyReport {
   openHour: { hour: string; uncovered: number } | null;
   /** Consecutive cap readings checked against each other (0 when the treasury's lastReset is unknown). */
   capChecks: number;
+  /** Slots between the first and last decision with no decision recorded (desk down, or a tick ran long). */
+  missingSlots: string[];
 }
 
 const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
@@ -139,6 +141,20 @@ export function verifyStore(m: Mandate, store: DeskStore, opts: { limitLastReset
     burned: recs.reduce((a, r) => a + (r.fill?.burned ?? 0), 0),
     memos: recs.filter((r) => r.memo).length,
     capChecks,
+    // A decision dropped before its hour was rooted leaves no trace except its empty slot, so list every one.
+    missingSlots: (() => {
+      const out: string[] = [];
+      const slotSec = m.slotMinutes * 60;
+      for (let i = 1; i < recs.length; i++) {
+        const a = slotOf(recs[i - 1].t, m.slotMinutes).slotStart;
+        const b = slotOf(recs[i].t, m.slotMinutes).slotStart;
+        for (let t = a + slotSec; t < b; t += slotSec) {
+          const { day, k } = slotOf(t, m.slotMinutes);
+          out.push(`${new Date(day * 86400 * 1000).toISOString().slice(0, 10).replaceAll("-", "")}-${String(k).padStart(3, "0")}`);
+        }
+      }
+      return out;
+    })(),
     // The ledger's last hour may still be open (its root comes when the hour ends or the desk stops).
     openHour: (() => {
       if (!recs.length) return null;

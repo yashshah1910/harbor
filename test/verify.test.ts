@@ -137,6 +137,14 @@ describe("verify", () => {
     writeFileSync(join(dir, "ledger.jsonl"), lines.join("\n") + "\n");
   });
 
+  it("lists every slot with no decision, so a dropped decision can't go unnoticed", () => {
+    expect(verifyStore(m, new DeskStore(dir)).missingSlots).toEqual([]);
+    const lines = ledgerLines();
+    writeFileSync(join(dir, "ledger.jsonl"), [lines[0], lines[2]].join("\n") + "\n");
+    expect(verifyStore(m, new DeskStore(dir)).missingSlots).toEqual([JSON.parse(lines[1]).sliceId.split("-").slice(1).join("-")]);
+    writeFileSync(join(dir, "ledger.jsonl"), lines.join("\n") + "\n");
+  });
+
   it("catches a decision recorded under another mandate", () => {
     const other = demoMandate({ dailyBudgetUsd: 40, hardCapUsd: 60 });
     expect(verifyStore(other, new DeskStore(dir)).problems.length).toBeGreaterThan(0);

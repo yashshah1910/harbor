@@ -35,6 +35,8 @@ export interface Treasury {
   executor: string;
   spendingLimit: string;
   vault?: string;
+  /** The vault's USDC token account (derived by verify). */
+  vaultUsdc?: string;
   venuePool?: string;
   mockUsdcMint?: string;
   mockTokenMint?: string;
@@ -92,7 +94,10 @@ export async function checkOnchain(
       if (usd == null || Math.abs(Number(usd) - fill.spentUsd) > 0.005) return bad(`memo usd=${usd} ≠ ledger spend ${fill.spentUsd}`);
       const vaultOut = sumDelta(tx, treasury.vault, treasury.mockUsdcMint);
       const poolBurn = sumDelta(tx, treasury.venuePool, treasury.mockTokenMint);
-      if (vaultOut != null) {
+      if (!treasury.vault || !treasury.mockUsdcMint || !treasury.venuePool || !treasury.mockTokenMint)
+        return bad("treasury.json lacks the vault, pool or mints, so this BUY's amounts can't be checked");
+      if (vaultOut == null) return bad("the vault's USDC balance did not change in this BUY");
+      {
         if (Math.abs(-vaultOut - fill.spentUsd) > 1e-6) return bad(`vault paid ${-vaultOut} USDC onchain, the ledger says ${fill.spentUsd}`);
         if (poolBurn != null && Math.abs(-poolBurn - fill.burned) > 1e-6 * Math.max(1, fill.burned)) return bad(`pool burned ${-poolBurn} onchain, the ledger says ${fill.burned}`);
         out.amountsChecked++;
@@ -132,7 +137,10 @@ export async function checkOnchain(
   // Nothing hidden: every successful transaction on the spending limit that took USDC out of the vault is a ledger BUY.
   if (listSignatures && treasury.vault && treasury.mockUsdcMint) {
     const buys = new Set(recs.filter((r) => r.fill && r.memo).map((r) => r.memo!.signature));
-    for (const sig of await listSignatures(treasury.spendingLimit)) {
+    // The limit itself, and the vault's USDC account: a second limit or a vault transaction would show up there.
+    const sigs = new Set(await listSignatures(treasury.spendingLimit));
+    if (treasury.vaultUsdc) for (const s of await listSignatures(treasury.vaultUsdc)) sigs.add(s);
+    for (const sig of sigs) {
       const tx = await fetchTx(sig);
       if (!tx || tx.err) continue;
       out.limitTxs++;

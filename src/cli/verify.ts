@@ -11,18 +11,24 @@
 // memo and hourly root from devnet and checks each is a successful transaction signed by the treasury's
 // executor, with exactly the ledger's memo text, landed close to its decision; a BUY must also have gone
 // through the Squads spending limit. A local (LiteSVM) chain lives only as long as the desk process.
+// --market checks the stored inputs themselves against sources the operator doesn't control: each decision's
+// settled 1-minute candles re-fetched from CoinGecko, and every stored trade's signature on Solana mainnet.
 //   npm run verify -- --state state/desk-local
+//   npm run verify -- --state examples/desk-pump --market
 //   npm run verify -- --state examples/desk-devnet --onchain
 import { existsSync, readFileSync } from "node:fs";
 import type { Mandate } from "../core/mandate.js";
 import { DeskStore } from "../desk/store.js";
 import { verifyStore } from "../desk/verify.js";
 import { checkOnchain, type TokenDelta, type TxSummary } from "../desk/onchain.js";
+import { checkMarket } from "../desk/market-check.js";
+import { fetchCandles } from "../data/market.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { mandateHash } from "../core/mandate.js";
 import { MEMO_PROGRAM_ID, SQUADS_PROGRAM_ID, rateLimited } from "../chain/chain.js";
 import { poolPda } from "../chain/venue.js";
 import { Connection, PublicKey } from "@solana/web3.js";
-import { arg, bold, dim, flag, green, loadMandate, red } from "./common.js";
+import { arg, bold, dim, flag, gecko, green, loadMandate, red } from "./common.js";
 
 const dir = arg("state", "state/desk-local")!;
 if (!existsSync(dir)) throw new Error(`${dir} not found`);
@@ -39,6 +45,9 @@ if (v.problems.length) {
   process.exit(1);
 }
 console.log(green("  ✓ every decision, the context carried between them, and every hourly root re-derive"));
+if (v.missingSlots.length)
+  console.log(dim(`  ${v.missingSlots.length} slot(s) between the first and last decision have no decision (desk down or a tick ran long; a dropped decision would show here): ${v.missingSlots.slice(0, 12).join(", ")}${v.missingSlots.length > 12 ? ", …" : ""}`));
+else console.log(dim("  no slot is missing between the first and last decision"));
 if (v.openHour)
   console.log(dim(`  (hour ${v.openHour.hour} is still open: its last ${v.openHour.uncovered} decision(s) are re-derived above but not yet under a root, which the desk commits when the hour ends or it stops)`));
 
@@ -89,12 +98,15 @@ if (flag("onchain")) {
     // The pool PDA follows from the two mints, for treasury files written before it was recorded.
     if (!treasury.venuePool && treasury.mockUsdcMint && treasury.mockTokenMint)
       treasury.venuePool = poolPda(new PublicKey(treasury.mockUsdcMint), new PublicKey(treasury.mockTokenMint)).toBase58();
+    // Every USDC movement out of the vault touches its token account, whichever limit or proposal moved it.
+    if (treasury.vault && treasury.mockUsdcMint)
+      treasury.vaultUsdc = getAssociatedTokenAddressSync(new PublicKey(treasury.mockUsdcMint), new PublicKey(treasury.vault), true).toBase58();
     const rootsPath = `${dir}/roots.json`;
     const roots = existsSync(rootsPath) ? JSON.parse(readFileSync(rootsPath, "utf8")) : [];
     const o = await checkOnchain(new DeskStore(dir), treasury, roots, mandateHash(m).slice(0, 8), SQUADS_PROGRAM_ID.toBase58(), fetchTx, listSignatures);
     console.log(bold(`onchain (devnet): ${o.memosOk}/${o.memosChecked} decision memos and ${o.rootsOk}/${o.rootsChecked} hourly roots found as recorded`));
     console.log(dim(`  ${o.amountsChecked} buy(s): USDC out of the vault and tokens burned by the pool match the ledger to the atomic unit`));
-    console.log(dim(`  ${o.limitTxs} transactions touched the spending limit; ${o.limitSpends} took USDC from the vault, and each is a BUY in the ledger`));
+    console.log(dim(`  ${o.limitTxs} transactions touched the spending limit or the vault's USDC account; ${o.limitSpends} took USDC from the vault, and each is a BUY in the ledger`));
     console.log(dim(`  executor ${treasury.executor} · spending limit ${treasury.spendingLimit}`));
     if (o.unmemoed.length) console.log(dim(`  ${o.unmemoed.length} decision(s) have no memo (the memo transaction failed): ${o.unmemoed.join(", ")}`));
     if (o.problems.length) {
@@ -103,4 +115,43 @@ if (flag("onchain")) {
     }
     console.log(green("  ✓ each is a successful transaction signed by the executor, with the ledger's exact memo, landed when the ledger says"));
   }
+}
+
+if (flag("market")) {
+  const g = gecko();
+  const mainnetRpc = process.env.SOLANA_MAINNET_RPC || "https://api.mainnet-beta.solana.com";
+  const main = rateLimited(new Connection(mainnetRpc, "confirmed"));
+  const r = await checkMarket(new DeskStore(dir), {
+    fetchM1: async (pool, before) => (await fetchCandles(g, pool, "minute", 1, { before })).candles,
+    sigsExist: async (sigs) => (await main.getSignatureStatuses(sigs, { searchTransactionHistory: true })).value.map((v) => v != null),
+    // Straight to JSON-RPC: mainnet carries version-1 transactions, which web3.js 1.x can't decode.
+    txInfo: async (sig) => {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const res = await fetch(mainnetRpc, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: [sig, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1, commitment: "confirmed" }] }),
+        });
+        if (res.status === 429) {
+          await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+          continue;
+        }
+        const j = (await res.json()) as any;
+        const tx = j.result;
+        if (!tx) return null;
+        const keys: string[] = (tx.transaction.message.accountKeys ?? []).map((k: any) => (typeof k === "string" ? k : k.pubkey));
+        const loaded = tx.meta?.loadedAddresses ?? {};
+        return { blockTime: tx.blockTime ?? null, accounts: [...keys, ...(loaded.writable ?? []), ...(loaded.readonly ?? [])] };
+      }
+      return null;
+    },
+  });
+  console.log(bold(`market: the stored inputs of ${r.decisions} decisions against CoinGecko and Solana mainnet`));
+  console.log(dim(`  ${r.candlesCompared} settled 1-minute candles re-fetched from CoinGecko and compared field by field`));
+  console.log(dim(`  ${r.tradesFound}/${r.trades} stored trades found on mainnet by signature; ${r.tradesTimed} checked in full (block time and wallet)`));
+  if (r.problems.length) {
+    for (const p of r.problems.slice(0, 20)) console.log(red(`  ✗ ${p}`));
+    process.exit(1);
+  }
+  console.log(green("  ✓ the candles and trades the decisions were made from are the market's, not edited"));
 }

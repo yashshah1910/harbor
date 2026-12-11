@@ -22,4 +22,10 @@ The committed `harbor_venue.so` is what LiteSVM loads in the tests and what is d
 cargo-build-sbf --tools-version v1.58 --arch v3
 ```
 
-SBPF v3, because devnet no longer accepts new v0–v2 programs (SIMD-0500).
+SBPF v3, because devnet no longer accepts new v0–v2 programs (SIMD-0500). Rebuilding from this source with that toolchain reproduces the committed file byte for byte (sha256 `5e84ec1d240e052fe51dd0ac8264b667a838de37fd985f1e14353737001ca3a4`; checked by cleaning the crate and recompiling), so source → `.so` → deployed bytes can each be checked. It is not a Docker-pinned `solana-verify` build, so another machine's toolchain could in principle differ.
+
+## What it is not
+
+- **Not a market.** Reserves are virtual numbers set at `initialize` (the live pool's, read from CoinGecko). The tokens it burns are test tokens minted into its inventory in advance, and the USDC it receives stays in it forever. On mainnet, as built, a treasury would lock USDC and burn tokens it already owned, which is not a buyback. The mainnet version must CPI into the real pool so the tokens come from the market; that is not built.
+- **Anyone can create a pool.** `initialize` is permissionless and the pool PDA is seeded only by the two mints, so on a real mint someone could create it first with other reserves or fee. Setup would then fail rather than reuse it. A mainnet version should seed the PDA with the treasury too.
+- **Its own slippage check is weak by itself.** `min_out` is whatever the caller passes. The desk passes the market floor: this size at the live pool's mid, less the slippage R6 approved, so a venue worse than the market fails the slice.
