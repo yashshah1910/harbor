@@ -1,6 +1,7 @@
 // The dashboard server. Serves web/ and one JSON endpoint built from the desk's local state.
-//   npm run web                 # http://localhost:4173
-//   npm run web -- --export     # writes web/data/snapshot.json (a static copy for the README / judges)
+//   npm run web                 # http://localhost:4173: the checked-in runs (examples/desk-*) and reports (web/data)
+//   npm run web -- --live       # your own runs and reports in state/ instead
+//   npm run web -- --export     # writes web/data/snapshot.json from what it would show (a static copy for judges)
 import { createServer } from "node:http";
 import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
@@ -19,12 +20,15 @@ const m = (() => {
 
 const readJson = (p: string) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null);
 
+const live = flag("live");
+const DESK_ROOT = live ? "state" : "examples";
+
 function desks() {
-  if (!existsSync("state")) return [];
-  return readdirSync("state")
-    .filter((d) => d.startsWith("desk-") && existsSync(join("state", d, "ledger.jsonl")))
+  if (!existsSync(DESK_ROOT)) return [];
+  return readdirSync(DESK_ROOT)
+    .filter((d) => d.startsWith("desk-") && existsSync(join(DESK_ROOT, d, "ledger.jsonl")))
     .map((d) => {
-      const dir = join("state", d);
+      const dir = join(DESK_ROOT, d);
       const store = new DeskStore(dir);
       const records = store.records().slice(-300);
       return { name: d.replace(/^desk-/, ""), treasury: readJson(join(dir, "treasury.json")), memory: store.loadMemory(), roots: readJson(join(dir, "roots.json")) ?? [], records };
@@ -44,21 +48,23 @@ function watch() {
 }
 
 function state() {
-  const live = desks();
+  const found = desks();
   const snapshot = readJson("web/data/snapshot.json");
+  // Reports: state/ (your own runs) only with --live; otherwise the checked-in copies in web/data.
+  const report = (name: string) => (live ? readJson(`state/${name}.json`) : null) ?? readJson(`web/data/${name}.json`);
   return {
     generatedAt: new Date().toISOString(),
     mandate: m,
     mandateHash: mandateHash(m),
-    desks: live.length ? live : snapshot?.desks ?? [],
+    desks: found.length ? found : snapshot?.desks ?? [],
     watch: (() => {
       const w = watch();
       return w.length ? w : snapshot?.watch ?? [];
     })(),
-    source: live.length ? "live state/" : snapshot ? `snapshot ${snapshot.generatedAt}` : "none",
-    controls: readJson("state/controls-devnet.json") ?? readJson("web/data/controls-devnet.json") ?? readJson("state/controls-local.json") ?? readJson("web/data/controls-local.json"),
-    controlsLocal: readJson("state/controls-local.json") ?? readJson("web/data/controls-local.json"),
-    fork: readJson("state/fork.json") ?? readJson("web/data/fork.json"),
+    source: found.length ? `${DESK_ROOT}/` : snapshot ? `snapshot ${snapshot.generatedAt}` : "none",
+    controls: report("controls-devnet") ?? report("controls-local"),
+    controlsLocal: report("controls-local"),
+    fork: report("fork"),
     backtest: readJson("results/results.json") ?? readJson("web/data/backtest.json"),
     calibration: readJson("results/calibration.json"),
   };

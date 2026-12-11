@@ -47,14 +47,25 @@ async function load() {
   render();
 }
 
+let deskChoice = new URLSearchParams(location.search).get("desk");
 function mainDesk() {
   if (!S.desks?.length) return null;
-  return S.desks.find((d) => d.name === "devnet") ?? S.desks.find((d) => d.name === "local") ?? S.desks[0];
+  return S.desks.find((d) => d.name === deskChoice) ?? S.desks.find((d) => d.name === "devnet") ?? S.desks.find((d) => d.name === "local") ?? S.desks[0];
 }
 
 function render() {
   const d = mainDesk();
-  $("#meta").innerHTML = `${S.mandateHash ? `mandate <b>${short(S.mandateHash, 8)}</b> · ` : ""}source <b>${esc(S.source)}</b>${d ? ` · desk <b>${esc(d.name)}</b>` : ""}`;
+  // The run's own mandate (from its decisions), not whatever mandate.json the server found.
+  const mh = d?.records?.[0]?.decision?.mandateHash ?? S.mandateHash;
+  const picker =
+    S.desks.length > 1
+      ? `<select id="deskSel" aria-label="Desk run">${S.desks.map((x) => `<option value="${esc(x.name)}" ${x === d ? "selected" : ""}>${esc(x.name)} · ${plural(x.records.length, "decision")}</option>`).join("")}</select>`
+      : d ? `<b>${esc(d.name)}</b>` : "";
+  $("#meta").innerHTML = `${mh ? `mandate <b>${short(mh, 8)}</b> · ` : ""}source <b>${esc(S.source)}</b>${d ? ` · desk ${picker}` : ""}`;
+  $("#deskSel")?.addEventListener("change", (e) => {
+    deskChoice = e.target.value;
+    render();
+  });
   renderDesk(d);
   renderLedger(d);
   renderWatch();
