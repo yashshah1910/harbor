@@ -24,9 +24,9 @@ npm run devnet:controls
 npm run web
 ```
 
-- `npm test` runs the guard, sizing, chain, backtest and verify tests (83 of them).
+- `npm test` runs the guard, sizing, chain, backtest and verify tests (90 of them).
 - `verify` re-derives a real 10-decision run on PUMP from its stored CoinGecko data: 2 buys, two refusals for wash-traded volume, and every hourly root.
-- `devnet:controls` runs the Squads v4 controls against the pinned mainnet program in LiteSVM (its report goes to `state/`; the repo stays clean): the cap, the destination lock and the kill switch, with a rogue transfer refused.
+- `devnet:controls` runs the Squads v4 controls against the pinned mainnet program in LiteSVM (its report goes to `state/`; the repo stays clean): the cap, the destination lock and the kill switch, with a rogue transfer refused. The same controls already ran on Solana devnet; [the transactions are linked below](#how-solana-is-used).
 - `web` opens the dashboard at http://localhost:4173. Start with **Ledger**, then **Onchain controls**, then **Backtest**.
 
 ---
@@ -99,11 +99,20 @@ The chain layer is [`src/chain`](src/chain). It uses Squads v4 (`@sqds/multisig`
    - `RemoveSpendingLimit` stops the desk on its next tick (`HALT`);
    - the limit resets after a day.
 
-   See [`test/controls.test.ts`](test/controls.test.ts) and [`web/data/controls-local.json`](web/data/controls-local.json).
+   See [`test/controls.test.ts`](test/controls.test.ts), [`web/data/controls-local.json`](web/data/controls-local.json) and, on devnet, [`web/data/controls-devnet.json`](web/data/controls-devnet.json).
+
+**On Solana devnet** (2026-12-11; report in [`web/data/controls-devnet.json`](web/data/controls-devnet.json)). Every link opens the transaction or account on the explorer:
+- the treasury: [multisig](https://explorer.solana.com/address/AV8fuHsBYE7od4mUK1PuRhRZTpxezZkcrF9oqqSqWii2?cluster=devnet), [spending limit](https://explorer.solana.com/address/23frLWyHrXv6UA3b4eJeaMh1kM59s6UAsxxHkn9tC1Mx?cluster=devnet) ($30/day, member = executor, destination = venue), created by a config transaction [approved 2/2](https://explorer.solana.com/tx/FigjrkEba1HzdULGih3euEiPogA84Fhy4c2tArvZqs52X4VajDioiE9EViFxeYQjzV7UtBkHgYMQWgzaNpK9eQT?cluster=devnet) whose memo carries the mandate hash, then [executed](https://explorer.solana.com/tx/2YGNBDjt16FcdgxmAxSxDDZuD4CYEM8Ao1W3Br7MvuYjdqNQKx6BwbZZafipW49VQTzP9ZfNENXg6Cw9KzazEB1h?cluster=devnet);
+- [one atomic slice](https://explorer.solana.com/tx/65heCib4Ra5SSriubDQ5Fs1W8qwai6rjjhio6ajzGS3GgC1UJgB1RE7wV2DZmh9TwDsVnWtTWSoeDkub74ecHgur?cluster=devnet): $3.00 of mock USDC through `spendingLimitUse`, 1,233 mock tokens bought and burned, and the memo, in one transaction;
+- [a rogue overspend](https://explorer.solana.com/tx/17SCvaLvxDcndLB4UXPWaG9cojMGGfjE14JwHEEWyzHukzbS92hzqNrPDHZqeESVXQhKZK15khp1yN8HTpncfaG?cluster=devnet) of $28 with $27 left, which failed onchain with `SpendingLimitExceeded` (Squads error 6026);
+- [a payment to the executor itself](https://explorer.solana.com/tx/4ypLxtJNCZHxsQWkGuLPRzzLi1UJhc2pxKMjcSg1J6VNu7siTbqoRigoyjVrsBjE11r39nD6KTfiXZZFZUy6WumZ?cluster=devnet), which failed with `InvalidDestination` (6025);
+- the kill switch, `RemoveSpendingLimit` [approved 2/2](https://explorer.solana.com/tx/58ehhScxGeBRcD5XtJQstD1H7Z2HNpUQMGrRgmuGAofuEyBigX2oG4CoiAmyrN4jZYysqYWxLaU6AzSdfpqMKvkB?cluster=devnet) and [executed](https://explorer.solana.com/tx/5LmeWfMQpyupB7JfnURY8ZfoknZJSvogQzYGjBM5EqijEnf13w626jv6vtR438kERBVT1obAaEa1VrGVJje5b8LC?cluster=devnet), after which the desk decides `HALT` and [a $1 spend](https://explorer.solana.com/tx/5A2BLmcPgFxdLSC9QyaXiYboZ2ETfoivYJeT5Bpp14RgpGsCDQcATLZe7EYffTXD22rA9WA6MnaWLQeq7rXUF919?cluster=devnet) fails with `AccountNotInitialized`.
+
+The three refused transactions were sent without preflight, so the program's refusal is onchain and public, not just a client-side error. Devnet's Squads v4 deployment is a different build from mainnet's (sha256 `97fb2a5c08e5df5e…` against the pinned `dec8d3e0…`), so between this run and the LiteSVM tests the same controls held on two builds. Everything here is devnet SOL and tokens Harbor minted for the test: no real funds.
 
 **Where it runs.**
-- With a funded payer (`--devnet`), it runs on devnet.
-- Otherwise it runs in **LiteSVM** on the Squads v4 program bytes read from **mainnet**, the build real treasuries use. They are read once from the public RPC, cached, and checked against a sha256 pinned in [`src/chain/chain.ts`](src/chain/chain.ts). Real signatures, real program errors, no network after the first run.
+- With a funded payer (`--devnet`), on devnet, as above.
+- Without one, in **LiteSVM** on the Squads v4 program bytes read from **mainnet**, the build real treasuries use. They are read once from the public RPC, cached, and checked against a sha256 pinned in [`src/chain/chain.ts`](src/chain/chain.ts). Real signatures, real program errors, no network after the first run.
 - **Nothing here signs a mainnet transaction or touches real funds.**
 
 The swap leg on local and devnet is a stand-in venue priced by the constant-product formula on live mainnet reserves.
@@ -306,7 +315,7 @@ web/          dashboard (static; served by src/cli/web.ts)
 
 **1:25–1:55 · Refusals.**
 1. **Data refusal.** In the **Ledger** tab, open a SKIP or WAIT row and read its reason (in the checked-in run, R2 "round-trip 55.9% of volume" on PUMP; watchlist pools show R0 "data is stale" refusals). Its evidence hash is in that hour's Merkle root, onchain.
-2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. "Even with the executor key stolen, it can only push at most the cap to the venue, never to itself." (In this build the venue is a stand-in the desk also signs for; see the blast radius.)
+2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. Click through to both failed transactions on the devnet explorer: the program logs show the Squads error. "Even with the executor key stolen, it can only push at most the cap to the venue, never to itself." (In this build the venue is a stand-in the desk also signs for; see the blast radius.)
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
 - Read the warning card first. The headline (cheaper than TWAP in 14/20) is mostly a 48% falling market, and 6 pools never let Harbor buy at all (the Forced column at 100%).

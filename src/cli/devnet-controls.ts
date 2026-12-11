@@ -9,7 +9,9 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { demoMandate, mandateHash } from "../core/mandate.js";
 import { decide, EMPTY_STATE } from "../core/decide.js";
 import { cpmmBuy } from "../core/impact.js";
-import { devnetChain, explorerTx, loadOrCreateKeypair, type Chain } from "../chain/chain.js";
+import { devnetChain, explorerTx, loadOrCreateKeypair, squadsProgramBytes, type Chain } from "../chain/chain.js";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { localSquadsChain, errorName, executeSlice, killSwitch, readSpendingLimit, rogueProbe, setupTreasury, wrongDestinationProbe, type TreasuryKeys } from "../chain/squads.js";
 import { bold, dim, flag, green, red } from "./common.js";
 
@@ -28,6 +30,10 @@ async function chainFor(): Promise<{ chain: Chain; payer: Keypair }> {
       console.log(`The devnet RPC faucet is closed. Fund it at https://faucet.solana.com, or run without --devnet for the local run.`);
       process.exit(2);
     }
+    // Record which Squads build devnet runs (read-only); it is not the mainnet build the LiteSVM run pins.
+    const prog = await squadsProgramBytes(join(tmpdir(), `harbor-squads-devnet-${Date.now()}.so`), process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com");
+    programInfo = { sha256: prog.sha256, pinned: prog.pinned, source: "devnet ProgramData" };
+    console.log(dim(`Squads v4 on devnet: sha256 ${prog.sha256.slice(0, 16)}… (${prog.pinned ? "the pinned mainnet build" : "a different build from the pinned mainnet one"})`));
     return { chain, payer };
   }
   const { chain, program } = await localSquadsChain((s) => console.log(red(s)));
