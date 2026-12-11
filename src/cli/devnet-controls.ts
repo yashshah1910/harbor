@@ -96,8 +96,8 @@ report.steps.push({ step: "rogue", rejected: true, error: errorName(rogue), sign
 step(5, "Wrong destination: the executor tries to pay $1 to itself");
 const wd = await wrongDestinationProbe(chain, t, keys.executor.publicKey);
 if (wd.ok) throw new Error("WRONG-DESTINATION PROBE WAS NOT REJECTED");
-console.log(`   ${green("✓")} rejected: ${red(errorName(wd))}`);
-report.steps.push({ step: "wrongDestination", rejected: true, error: errorName(wd) });
+console.log(`   ${green("✓")} rejected: ${red(errorName(wd))} ${dim(wd.signature ? explorerTx(chain, wd.signature) : "")}`);
+report.steps.push({ step: "wrongDestination", rejected: true, error: errorName(wd), signature: wd.signature, logs: wd.logs.filter((l) => /Error|failed/.test(l)) });
 
 step(6, "Kill switch: both members execute RemoveSpendingLimit");
 const killSigs = await killSwitch(chain, t);
@@ -119,8 +119,8 @@ const d = decide({
 });
 console.log(`   spending limit account exists: ${lim3.exists} → desk decision: ${red(bold(d.action))} (${d.reason})`);
 const after = await rogueProbe(chain, t, 1);
-console.log(`   ${green("✓")} a $1 spend after the kill switch fails too: ${red(errorName(after))}`);
-report.steps.push({ step: "kill", signatures: killSigs, limitExists: lim3.exists, deskAction: d.action, spendAfterKill: errorName(after) });
+console.log(`   ${green("✓")} a $1 spend after the kill switch fails too: ${red(errorName(after))} ${dim(after.signature ? explorerTx(chain, after.signature) : "")}`);
+report.steps.push({ step: "kill", signatures: killSigs, limitExists: lim3.exists, deskAction: d.action, spendAfterKill: errorName(after), spendAfterKillSignature: after.signature });
 
 // The checked-in report under web/data is only replaced with --export, so a judge's run leaves the repo clean.
 const outDir = flag("export") ? "web/data" : "state";

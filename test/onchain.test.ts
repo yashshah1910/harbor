@@ -1,0 +1,71 @@
+// verify --onchain, offline: a fake chain serves the transactions, and each kind of mismatch is caught.
+import { describe, expect, it } from "vitest";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DeskStore } from "../src/desk/store.js";
+import { checkOnchain, type TxSummary } from "../src/desk/onchain.js";
+
+const SQUADS = "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf";
+const treasury = { chain: "devnet", executor: "EXEC", spendingLimit: "LIMIT" };
+const T = 1797000000; // 2026-12-12T13:20:00Z
+const hour = new Date(T * 1000).toISOString().slice(0, 13);
+
+function setup(over: { ledger?: (recs: any[]) => void; chain?: (txs: Record<string, TxSummary>) => void; roots?: (r: any[]) => void } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "harbor-onchain-"));
+  const store = new DeskStore(dir);
+  const recs: any[] = [
+    { sliceId: "a", t: T, action: "SKIP", evidenceHash: "e1", memo: { signature: "s1", cluster: "devnet", text: "harbor:v1|m=abcd1234|s=a|a=SKIP|e=e1" } },
+    { sliceId: "b", t: T + 900, action: "BUY", evidenceHash: "e2", fill: { spentUsd: 1 }, memo: { signature: "s2", cluster: "devnet", text: "harbor:v1|m=abcd1234|s=b|a=BUY|usd=1.00|e=e2" } },
+    { sliceId: "c", t: T + 1500, action: "WAIT", evidenceHash: "e3" },
+  ];
+  const roots = [{ hour, root: "R", decisions: 3, signature: "s3" }];
+  over.roots?.(roots);
+  const tx = (memo: string, blockTime: number, extra: Partial<TxSummary> = {}): TxSummary => ({
+    err: null, blockTime, signers: ["PAYER", "EXEC"], memos: [memo], accounts: ["EXEC"], programs: ["MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"], ...extra,
+  });
+  const txs: Record<string, TxSummary> = {
+    s1: tx(recs[0].memo.text, T + 5),
+    s2: tx(recs[1].memo.text, T + 905, { accounts: ["EXEC", "LIMIT"], programs: [SQUADS, "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"] }),
+    s3: tx(`harbor:v1|m=abcd1234|root|h=${hour}|n=3|r=R`, T + 1600),
+  };
+  over.chain?.(txs);
+  // The ledger is edited after the chain is built from it, as a tamperer would.
+  over.ledger?.(recs);
+  writeFileSync(store.ledgerPath, recs.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  return checkOnchain(store, treasury, roots, "abcd1234", SQUADS, async (s) => txs[s] ?? null);
+}
+
+describe("verify --onchain", () => {
+  it("passes a ledger whose memos and root all landed as recorded, and discloses the decision without a memo", async () => {
+    const o = await setup();
+    expect(o.problems).toEqual([]);
+    expect([o.memosOk, o.memosChecked, o.rootsOk, o.rootsChecked]).toEqual([2, 2, 1, 1]);
+    expect(o.unmemoed).toEqual(["c"]);
+  });
+  it("catches a ledger memo edited after it was sent", async () => {
+    const o = await setup({ ledger: (r) => (r[0].memo.text = r[0].memo.text.replace("SKIP", "BUY")) });
+    expect(o.problems.join()).toMatch(/a: no memo with exactly/);
+  });
+  it("catches a memo someone else signed", async () => {
+    const o = await setup({ chain: (t) => (t.s1.signers = ["PAYER", "SOMEONE"]) });
+    expect(o.problems.join()).toMatch(/a: not signed by the treasury's executor/);
+  });
+  it("catches a ledger backfilled long after the decision it claims", async () => {
+    const o = await setup({ chain: (t) => (t.s1.blockTime = T + 7200) });
+    expect(o.problems.join()).toMatch(/a: landed at/);
+  });
+  it("catches a BUY that never went through the Squads spending limit", async () => {
+    const o = await setup({ chain: (t) => (t.s2.programs = ["MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"]) });
+    expect(o.problems.join()).toMatch(/b: a BUY that did not go through/);
+  });
+  it("catches failed and missing transactions", async () => {
+    const o = await setup({ chain: (t) => ((t.s1.err = { InstructionError: [0, "x"] }), delete t.s2) });
+    expect(o.problems.join()).toMatch(/a: transaction failed onchain/);
+    expect(o.problems.join()).toMatch(/b: transaction s2… not found/);
+  });
+  it("catches a root whose memo does not match, or that landed before the decisions it covers", async () => {
+    expect((await setup({ roots: (r) => (r[0].root = "OTHER") })).problems.join()).toMatch(/root .*: no memo with exactly/);
+    expect((await setup({ chain: (t) => (t.s3.blockTime = T + 100) })).problems.join()).toMatch(/root .*: landed at/);
+  });
+});
