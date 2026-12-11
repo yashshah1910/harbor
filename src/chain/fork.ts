@@ -103,32 +103,35 @@ export async function mintSupply(chain: Chain, mint: PublicKey): Promise<bigint>
   return MintLayout.decode(d).supply;
 }
 
+/** A burner venue on any chain: the DAMM v2 pool it buys from, and the mints it was created for. */
+export type BurnerVenue = Pick<Fork, "chain" | "cfg" | "pool" | "tokenDecimals">;
+
 /**
- * A treasury on the fork: autonomous 2-of-2 Squads multisig, its vault holding real-mint USDC (written into the
- * vault's token account, since nobody can mint USDC on a fork), the burner, and a spending limit whose only
- * destination is the burner.
+ * A treasury that pays the burner: autonomous 2-of-2 Squads multisig, its vault funded with USDC by `fundVault`,
+ * the burner, and a spending limit whose only destination is the burner.
  */
-export async function setupForkTreasury(f: Fork, payer: Keypair, keys: TreasuryKeys, hardCapUsd: number, vaultUsd: number, mandateHash: string) {
-  const { chain, cfg } = f;
+export async function setupBurnerTreasury(
+  v: BurnerVenue,
+  payer: Keypair,
+  keys: TreasuryKeys,
+  hardCapUsd: number,
+  mandateHash: string,
+  fundVault: (vaultUsdc: PublicKey, vaultPda: PublicKey) => Promise<void>,
+) {
+  const { chain, cfg } = v;
   const [multisigPda] = multisig.getMultisigPda({ createKey: keys.createKey.publicKey });
   const [vaultPda] = multisig.getVaultPda({ multisigPda, index: 0 });
   const [spendingLimitPda] = multisig.getSpendingLimitPda({ multisigPda, createKey: keys.limitCreateKey.publicKey });
   const burner = burnerPda(cfg.usdcMint, cfg.tokenMint, cfg.pool);
-  const t: Treasury = { multisigPda, vaultPda, spendingLimitPda, usdcMint: cfg.usdcMint, tokenMint: cfg.tokenMint, usdcDecimals: 6, tokenDecimals: f.tokenDecimals, venuePool: burner, keys };
+  const t: Treasury = { multisigPda, vaultPda, spendingLimitPda, usdcMint: cfg.usdcMint, tokenMint: cfg.tokenMint, usdcDecimals: 6, tokenDecimals: v.tokenDecimals, venuePool: burner, keys };
   const sigs: { label: string; signature: string }[] = [];
-  await chain.fund(payer.publicKey, 10_000_000_000);
   for (const k of [...keys.members, keys.executor]) await chain.fund(k.publicKey, 50_000_000);
   sigs.push(await createMultisig(chain, payer, t));
-
   const vaultUsdc = getAssociatedTokenAddressSync(cfg.usdcMint, vaultPda, true, cfg.usdcTokenProgram);
-  const acct = Buffer.alloc(ACCOUNT_SIZE);
-  AccountLayout.encode(
-    { mint: cfg.usdcMint, owner: vaultPda, amount: BigInt(Math.round(vaultUsd * 1e6)), delegateOption: 0, delegate: PublicKey.default, state: 1, isNativeOption: 0, isNative: 0n, delegatedAmount: 0n, closeAuthorityOption: 0, closeAuthority: PublicKey.default },
-    acct,
-  );
-  await chain.setAccount!(vaultUsdc, acct, cfg.usdcTokenProgram ?? TOKEN_PROGRAM_ID, await chain.rentExempt(ACCOUNT_SIZE));
-
-  sigs.push({ label: "burner created", signature: must(await chain.send([burnerInitIx(payer.publicKey, cfg)], [payer]), "burner init").signature });
+  await fundVault(vaultUsdc, vaultPda);
+  // initialize is init_if_needed on the token accounts but plain init on the burner itself: one per (USDC, token, pool).
+  if (!(await chain.accountData(burner)))
+    sigs.push({ label: "burner created", signature: must(await chain.send([burnerInitIx(payer.publicKey, cfg)], [payer]), "burner init").signature });
   sigs.push(
     ...(await configChange(
       chain,
@@ -151,6 +154,22 @@ export async function setupForkTreasury(f: Fork, payer: Keypair, keys: TreasuryK
   return { treasury: t, signatures: sigs, vaultUsdc };
 }
 
+/**
+ * A treasury on the fork: the vault's USDC token account is written directly (nobody can mint real USDC on a
+ * fork).
+ */
+export async function setupForkTreasury(f: Fork, payer: Keypair, keys: TreasuryKeys, hardCapUsd: number, vaultUsd: number, mandateHash: string) {
+  await f.chain.fund(payer.publicKey, 10_000_000_000);
+  return setupBurnerTreasury(f, payer, keys, hardCapUsd, mandateHash, async (vaultUsdc, vaultPda) => {
+    const acct = Buffer.alloc(ACCOUNT_SIZE);
+    AccountLayout.encode(
+      { mint: f.cfg.usdcMint, owner: vaultPda, amount: BigInt(Math.round(vaultUsd * 1e6)), delegateOption: 0, delegate: PublicKey.default, state: 1, isNativeOption: 0, isNative: 0n, delegatedAmount: 0n, closeAuthorityOption: 0, closeAuthority: PublicKey.default },
+      acct,
+    );
+    await f.chain.setAccount!(vaultUsdc, acct, f.cfg.usdcTokenProgram ?? TOKEN_PROGRAM_ID, await f.chain.rentExempt(ACCOUNT_SIZE));
+  });
+}
+
 export interface ForkSlice {
   result: SendResult;
   usdcSpent: number;
@@ -161,7 +180,7 @@ export interface ForkSlice {
 }
 
 /** What the pool would return for `sizeUsd` right now: the same slice simulated with a floor of 1 atomic unit. */
-export async function forkQuote(f: Fork, t: Treasury, sizeUsd: number): Promise<bigint> {
+export async function forkQuote(f: BurnerVenue, t: Treasury, sizeUsd: number): Promise<bigint> {
   const r = await f.chain.simulate([spendIx(t, sizeUsd), burnerSwapIx(f.cfg, f.pool, 1n)], [t.keys.executor]);
   const m = r.logs.join("\n").match(/harbor-burner: in=\d+ bought=(\d+)/);
   if (!r.ok || !m) throw new Error(`quote failed: ${r.error}\n${r.logs.slice(-6).join("\n")}`);
@@ -197,12 +216,20 @@ export async function forkImpactQuote(f: Fork, sizeUsd: number, feePayer: Keypai
 }
 
 /** The mainnet slice: spendingLimitUse → burner (swap through the real pool, burn) → memo, executor signs alone. */
-export async function forkSlice(f: Fork, t: Treasury, sizeUsd: number, minOut: bigint, memo: string, ixOver: Parameters<typeof burnerSwapIx>[3] = {}): Promise<ForkSlice> {
+export async function forkSlice(
+  f: BurnerVenue,
+  t: Treasury,
+  sizeUsd: number,
+  minOut: bigint,
+  memo: string,
+  ixOver: Parameters<typeof burnerSwapIx>[3] = {},
+  opts: { skipPreflight?: boolean } = {},
+): Promise<ForkSlice> {
   const { chain, cfg, pool } = f;
   const usdcVault = cfg.usdcMint.equals(pool.tokenAMint) ? pool.tokenAVault : pool.tokenBVault;
   const vaultUsdc = getAssociatedTokenAddressSync(cfg.usdcMint, t.vaultPda, true, cfg.usdcTokenProgram);
   const before = { vault: await tokenBalance(chain, vaultUsdc), supply: await mintSupply(chain, cfg.tokenMint), pool: await tokenBalance(chain, usdcVault) };
-  const result = await chain.send([spendIx(t, sizeUsd, memo.slice(0, 64)), burnerSwapIx(cfg, pool, minOut, ixOver), memoIx(memo, t.keys.executor.publicKey)], [t.keys.executor]);
+  const result = await chain.send([spendIx(t, sizeUsd, memo.slice(0, 64)), burnerSwapIx(cfg, pool, minOut, ixOver), memoIx(memo, t.keys.executor.publicKey)], [t.keys.executor], opts);
   if (!result.ok) return { result, usdcSpent: 0, bought: 0, supplyBurned: 0, poolUsdcIn: 0, fillPrice: NaN };
   const after = { vault: await tokenBalance(chain, vaultUsdc), supply: await mintSupply(chain, cfg.tokenMint), pool: await tokenBalance(chain, usdcVault) };
   const m = result.logs.join("\n").match(/harbor-burner: in=(\d+) bought=(\d+) burned=(\d+)/);

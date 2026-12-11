@@ -106,7 +106,7 @@ export async function tokenBalance(chain: Chain, account: PublicKey): Promise<bi
   return AccountLayout.decode(d).amount;
 }
 
-async function createMint(chain: Chain, payer: Keypair, mint: Keypair, decimals: number, authority: PublicKey) {
+export async function createMint(chain: Chain, payer: Keypair, mint: Keypair, decimals: number, authority: PublicKey) {
   const lamports = await chain.rentExempt(MINT_SIZE);
   must(
     await chain.send(

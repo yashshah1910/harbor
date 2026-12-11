@@ -69,7 +69,12 @@ its pool at all.
   against 101.1 bps predicted by Harbor's model on CoinGecko's reserves; that is mostly the fee, and larger quotes
   on the same state show the model overstating impact on this concentrated pool (1% of the USDC side: 163 bps
   real, 202 modeled), so it sizes conservatively. A floor above the pool's output fails
-  the slice; any other pool is refused. Not deployed: nothing is signed on mainnet.
+  the slice; any other pool is refused. Nothing is signed on mainnet.
+- **The burner on devnet** (`npm run devnet:burner`): [deployed immutable](https://explorer.solana.com/address/HkgMWJrWGePRBj5Jb4NJHSVDYErpMeinA6ubwsdYstNs?cluster=devnet), byte-for-byte the
+  committed build, buying through a full-range DAMM v2 pool of test mints on devnet's DAMM v2 program, paid by a
+  Squads spending limit: [one slice](https://explorer.solana.com/tx/21hnFU6M341yn2TfammqCgx3FNYUQA7BJgTVDAz6MU4aian196q8QpWGZZaaunwMFc7bq6fewsiwSV6R4amKMWsf?cluster=devnet) ($5, 29.46 tokens bought and burned, 103.5 bps over spot as
+  modeled), and refusals onchain for [a floor the pool can't meet](https://explorer.solana.com/tx/4PAZpLpM6JErbg9mRCTNdJp4ZqJEmFbhbQm6SGWgDZeH1o7JeTYfVy31QAGs1mohppodc4nzj1ScAH2wY7j7uLt8?cluster=devnet), [another pool](https://explorer.solana.com/tx/2fF6m8ebobuxjQA9Z61y1BA7RtM2v7bLceMBBghZoNwTAUcC8fPvuei7N73NXE8d1P4aUJ4sm9TRpzkKYVG6Sh2G?cluster=devnet),
+  [an overspend](https://explorer.solana.com/tx/21MyVnc2Ji8n7gkFCs5D7ZNPyPneNZdqg5kpFzYp6rWfFqfULxaGjZxXbZKd3Q4JVScMXUTkjGuKN9HkwchS2mdy?cluster=devnet) and [paying the executor](https://explorer.solana.com/tx/6ZYi2VFwKDpUFpzjwKqHQApEh1fL8UY9ihZ2NjEnHk7TTATw4zkVzoFPhZ3DjZpq8TaRC7deaBgXamAz8DXPB3T?cluster=devnet).
 
 ## Feedback on building with the CoinGecko API (optional)
 

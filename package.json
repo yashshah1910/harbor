@@ -22,7 +22,8 @@
     "backtest:run": "tsx src/cli/backtest-run.ts",
     "verify": "tsx src/cli/verify.ts",
     "web": "tsx src/cli/web.ts",
-    "fork": "tsx src/cli/fork.ts"
+    "fork": "tsx src/cli/fork.ts",
+    "devnet:burner": "tsx src/cli/devnet-burner.ts"
   },
   "dependencies": {
     "@solana/kit": "^8.6.0",
@@ -34,6 +35,7 @@
     "litesvm": "^1.6.4"
   },
   "devDependencies": {
+    "@meteora-ag/cp-amm-sdk": "^1.5.1",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

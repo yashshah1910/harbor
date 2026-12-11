@@ -42,7 +42,7 @@ async function load() {
     // Static hosting: read the committed snapshot files directly.
     const get = async (p) => { try { const r = await fetch(p); return r.ok ? r.json() : null; } catch { return null; } };
     const snap = await get("data/snapshot.json");
-    S = { mandate: null, desks: snap?.desks ?? [], watch: snap?.watch ?? [], source: snap ? `snapshot ${snap.generatedAt}` : "none", controls: (await get("data/controls-devnet.json")) ?? (await get("data/controls-local.json")), fork: await get("data/fork.json"), backtest: await get("data/backtest.json"), calibration: await get("data/calibration.json") };
+    S = { mandate: null, desks: snap?.desks ?? [], watch: snap?.watch ?? [], source: snap ? `snapshot ${snap.generatedAt}` : "none", controls: (await get("data/controls-devnet.json")) ?? (await get("data/controls-local.json")), fork: await get("data/fork.json"), burnerDevnet: await get("data/burner-devnet.json"), backtest: await get("data/backtest.json"), calibration: await get("data/calibration.json") };
   }
   render();
 }
@@ -227,16 +227,28 @@ function renderControls() {
     ${drain.error ? `<li><span class="t">6. Venue drain.</span> The executor tries to take the USDC the pool received: <span class="pill SKIP">${esc(drain.error)}</span> from the token program; only the pool PDA could sign that, and the program never does. ${drain.signature ? link(drain.signature) : ""}</li>` : ""}
     <li><span class="t">${drain.error ? 7 : 6}. Kill switch.</span> Both members execute RemoveSpendingLimit. Limit account exists: ${kill.limitExists}. Desk decision: <span class="pill HALT">${esc(kill.deskAction)}</span>. A $1 spend afterwards: <span class="pill SKIP">${esc(kill.spendAfterKill)}</span>${kill.spendAfterKillSignature ? ` ${link(kill.spendAfterKillSignature)}` : ""}.${(kill.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
   </ol>`;
+  el.innerHTML += burnerDevnetHtml(S.burnerDevnet);
   el.innerHTML += forkHtml(S.fork);
 }
 
 
 // The mainnet path on a fork: the burner swapping through a real Meteora DAMM v2 pool's accounts and program bytes.
+function burnerDevnetHtml(b) {
+  if (!b) return "";
+  const x = (sig) => `https://explorer.solana.com/tx/${esc(sig)}?cluster=devnet`;
+  const a = (addr) => `https://explorer.solana.com/address/${esc(addr)}?cluster=devnet`;
+  const s = b.slice;
+  return `<h2>The burner on devnet</h2>
+  <div class="card"><p class="note">Harbor's burner, deployed on Solana devnet as <a href="${a(b.burner.id)}" target="_blank" rel="noopener">${short(b.burner.id, 12)}</a>: ${b.burner.immutable ? "<b>immutable</b>" : "upgradeable"}, ${b.burner.matchesCommittedBuild ? "byte-for-byte the committed build" : "NOT the committed build"}. Devnet has no MET, so it buys from a full-range Meteora DAMM v2 <a href="${a(b.pool.address)}" target="_blank" rel="noopener">pool of two test mints</a> on devnet's DAMM v2 program, priced like MET/USDC with the same ${b.pool.baseFeeBps} bps fee. The <a href="${a(b.treasury.spendingLimit)}" target="_blank" rel="noopener">spending limit</a> ($${b.treasury.hardCapUsd}/day) pays only the burner.</p>
+  <ol class="steps">${b.steps.map((st) => `<li><span class="t">${st.ok ? pill("PASS") : pill("FAIL")}</span> <a href="${x(st.signature)}" target="_blank" rel="noopener">${esc(st.label)}</a>${st.error ? ` · <span class="mono">${esc(st.error)}</span>` : ""}</li>`).join("")}</ol>
+  <p class="note">The slice: ${usd(s.usdcSpent)} out of the vault, ${s.bought.toFixed(4)} tokens bought and ${s.supplyBurned.toFixed(4)} burned, ${s.fillVsSpotBps.toFixed(1)} bps over the pool's spot against ${s.modeledBps.toFixed(1)} modeled (a full-range pool is constant-product). Each refusal was sent without preflight, so the failed transaction is onchain. Reproduce with <code>npm run devnet:burner</code> (needs a funded devnet payer).</p></div>`;
+}
+
 function forkHtml(f) {
   if (!f) return "";
   const s = f.slice, cg = f.coingecko;
   return `<h2>The mainnet path, on a mainnet fork</h2>
-  <div class="card"><p class="note">On mainnet the spending limit's destination is Harbor's <b>burner</b> program (<span class="mono">${short(f.programs.burner.id, 12)}</span>): it swaps the USDC it receives through one pinned Meteora DAMM v2 pool by CPI, requires at least <code>min_out</code>, and burns everything it gets back. This ran in LiteSVM on the real DAMM v2 program bytes (sha256 <span class="mono">${short(f.programs.dammV2.sha256, 12)}</span>${f.programs.dammV2.pinned ? ", pinned" : ""}) and the real pool's accounts copied from mainnet at slot ${f.snapshot.slot.toLocaleString()}, with the Squads v4 mainnet build. Nothing was signed on mainnet, and the burner is not deployed.</p>
+  <div class="card"><p class="note">On mainnet the spending limit's destination is Harbor's <b>burner</b> program (<span class="mono">${short(f.programs.burner.id, 12)}</span>): it swaps the USDC it receives through one pinned Meteora DAMM v2 pool by CPI, requires at least <code>min_out</code>, and burns everything it gets back. This ran in LiteSVM on the real DAMM v2 program bytes (sha256 <span class="mono">${short(f.programs.dammV2.sha256, 12)}</span>${f.programs.dammV2.pinned ? ", pinned" : ""}) and the real pool's accounts copied from mainnet at slot ${f.snapshot.slot.toLocaleString()}, with the Squads v4 mainnet build. Nothing was signed on mainnet, and the burner is deployed immutable on devnet (card above), not on mainnet.</p>
   <ul class="steps">
     <li><span class="t">Slice.</span> ${usd(s.usdcSpent)} out of the vault through the spending limit, ${usd(s.poolUsdcIn)} into the real pool's USDC vault, ${s.bought.toFixed(4)} tokens bought and ${s.supplyBurned.toFixed(4)} burned (the mint's supply fell by exactly that), one transaction signed by the executor alone.</li>
     <li><span class="t">Price.</span> Fill ${s.fillPrice.toPrecision(6)}: ${f.pool.fillVsSpotBps.toFixed(1)} bps over the pool's own spot (its base fee is ${f.pool.baseFeeBps} bps).${cg ? ` Harbor's model on CoinGecko's reserves predicted ${cg.modeledBps.toFixed(1)} bps; CoinGecko's price was ${cg.priceVsSpotBps.toFixed(1)} bps from the pool's spot at the snapshot.` : ""}</li>

@@ -1,0 +1,98 @@
+{
+ "at": "2026-12-11T08:45:44.783Z",
+ "cluster": "devnet",
+ "burner": {
+  "id": "HkgMWJrWGePRBj5Jb4NJHSVDYErpMeinA6ubwsdYstNs",
+  "sha256": "f7061c6523070ea96a3dc89cb0f2f2d8f1e53c8e21ecc904483e8142d9298233",
+  "matchesCommittedBuild": true,
+  "immutable": true
+ },
+ "dammV2": {
+  "id": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+  "sha256": "82bb9375921bb8007551cb65f9ca43b191597496cc9922926468b36671081ec2"
+ },
+ "pool": {
+  "address": "58f2Ttzu7DJzQuVpsC8rDLb6p5eSX9dG9gDQtfnURsLv",
+  "tokenMint": "4YPkaDCyu8NtP58wFTtBWDdFLTrKbt4VHWyYdfXBNkPS",
+  "usdcMint": "FpyYyU9F1sFcqMegPKkRg3EC1btcnvHj1y8qczFY3z9o",
+  "spotUsdc": 0.16800000007886345,
+  "baseFeeBps": 100,
+  "note": "test mints; full range; seeded at 20000 test USDC and 0.168 USDC per token"
+ },
+ "treasury": {
+  "multisig": "sutPZj58wzVYuJUBBbqNfP6kS97WTakVv7dDe5jNdgk",
+  "vault": "Bfuq8uZ41bNvL4gGPPSLdAGgNvQi9dZNVekoaYg3oY3f",
+  "spendingLimit": "G88z5RywQui47re7GrjVwNdDbEhYnx577jA4eWU9g9bx",
+  "executor": "o73UbDQv3ecBwDUvgzfAaUJmKXXAu8o9BEfM7BkihmF",
+  "burner": "8c8pzn2zQYnumaCqZ3RZWpzGGHJH38ByrVbVC2ub6ZfG",
+  "hardCapUsd": 30
+ },
+ "slice": {
+  "sizeUsd": 5,
+  "quote": "29456921",
+  "minOut": "29309636",
+  "usdcSpent": 5,
+  "bought": 29.456921,
+  "supplyBurned": 29.456921,
+  "poolUsdcIn": 5,
+  "fillPrice": 0.16973939672785215,
+  "fillVsSpotBps": 103.53551477215284,
+  "modeledBps": 103.53535353535337
+ },
+ "steps": [
+  {
+   "label": "DAMM v2 pool created (full range, 100 bps)",
+   "signature": "FkCeyPZM9FCDz7bAxkBMTPoQdErY6wynnzmc5MevtxYQ3h6Q7ptuRT9U11r9ne2yGkN84ZUGxCpPwP8oSAEMiGJ",
+   "ok": true
+  },
+  {
+   "label": "multisig created",
+   "signature": "49RicFCoZk65Ui4bFMmqQmheqiBiuCGWLaADhG4FQ63X1xob2srmP6dws4j7DbAGbNqatGSG15LHAWXqk4yJwoXC",
+   "ok": true
+  },
+  {
+   "label": "burner created",
+   "signature": "3ysxqTodNq7VcA3KpsmzkmrVdLMd2eZ9wfVoyKhbAdmSgbc2twJAkKFVysSePgw3wK8xc91t1pVzAqxD8fUd6oCj",
+   "ok": true
+  },
+  {
+   "label": "config #1 proposed and approved 2/2 (harbor:mandate:burner-devnet)",
+   "signature": "2jXUjUELdvQCeU4ZDmvNw5enhDZ2WYBSvfz9AMYsmNPz4cHxJJEipXvqE7Y6DtEVAiGZvDH1ED2WpSisdLny5mHq",
+   "ok": true
+  },
+  {
+   "label": "config #1 executed",
+   "signature": "Ffd97FY45QAM3AGSzvkFm7Y5S4gcBscyDpmHVnYcRJFGK3vWNxn1wje1gUkRgMBVmDYQiR7M7oVupTXo9vien6X",
+   "ok": true
+  },
+  {
+   "label": "slice: $5.00 out of the vault, 29.4569 tokens bought from the pool and 29.4569 burned",
+   "signature": "21hnFU6M341yn2TfammqCgx3FNYUQA7BJgTVDAz6MU4aian196q8QpWGZZaaunwMFc7bq6fewsiwSV6R4amKMWsf",
+   "ok": true
+  },
+  {
+   "label": "a floor above what the pool gives fails the whole slice",
+   "signature": "4PAZpLpM6JErbg9mRCTNdJp4ZqJEmFbhbQm6SGWgDZeH1o7JeTYfVy31QAGs1mohppodc4nzj1ScAH2wY7j7uLt8",
+   "ok": true,
+   "error": "ExceededSlippage"
+  },
+  {
+   "label": "any pool but the pinned one is refused",
+   "signature": "2fF6m8ebobuxjQA9Z61y1BA7RtM2v7bLceMBBghZoNwTAUcC8fPvuei7N73NXE8d1P4aUJ4sm9TRpzkKYVG6Sh2G",
+   "ok": true,
+   "error": "ConstraintAddress"
+  },
+  {
+   "label": "more than the cap left is refused by Squads",
+   "signature": "21MyVnc2Ji8n7gkFCs5D7ZNPyPneNZdqg5kpFzYp6rWfFqfULxaGjZxXbZKd3Q4JVScMXUTkjGuKN9HkwchS2mdy",
+   "ok": true,
+   "error": "SpendingLimitExceeded"
+  },
+  {
+   "label": "paying the executor is refused by Squads",
+   "signature": "6ZYi2VFwKDpUFpzjwKqHQApEh1fL8UY9ihZ2NjEnHk7TTATw4zkVzoFPhZ3DjZpq8TaRC7deaBgXamAz8DXPB3T",
+   "ok": true,
+   "error": "InvalidDestination"
+  }
+ ]
+}

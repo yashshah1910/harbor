@@ -65,6 +65,7 @@ function state() {
     controls: report("controls-devnet") ?? report("controls-local"),
     controlsLocal: report("controls-local"),
     fork: report("fork"),
+    burnerDevnet: report("burner-devnet"),
     backtest: readJson("results/results.json") ?? readJson("web/data/backtest.json"),
     calibration: readJson("results/calibration.json"),
   };
