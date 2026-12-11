@@ -5,25 +5,25 @@
  "steps": [
   {
    "step": "setup",
-   "multisig": "5xy362A9F6LyBS23wfXJHbaQmLLyNju8fpdDVQVnAGMm",
-   "vault": "7Dz7FbHnB6ZTTEyrJVi9qkiNLGRigQRadNGRfPYZHvdr",
-   "spendingLimit": "8ADbVHHPqSaN3A479DHds4spBv2ZPihgiaW2uekhCdsj",
+   "multisig": "2jVp6Ln9cf37BKicn6zBVdseeTbBdnnAUi6WRZE9PCso",
+   "vault": "3aHg1N88VVGiz43oXcPZW9LuQrhwg3acNXgY9L8n4Hrs",
+   "spendingLimit": "GvcBPkpGVT8k7jkpTGgyQiXLfe6XmjFvxjfi3LCkigG1",
    "signatures": [
     {
      "label": "multisig created",
-     "signature": "43otHyVMoQTTeebF11L2rwnfUaKMU3UYTirnn12s5djwk3W2amzXCXMPBfbSDns2WMXytswDuXXxX7VsMuTRyudF"
+     "signature": "5MCNNPAMJad6DuwvCzEhzZs1Eq3JSGpFbqAjuZLBppheVBqyFEA7iwt64mymo6rgHXmZvbEZsxXUEWfeDQwNarAf"
     },
     {
      "label": "vault funded",
-     "signature": "4cRDd4EXnMCj69kRv1pEBXhFGHZUvGCE2uB1EXvqn9Sed2PtvqJ7AvhB9aVLXk6TwLGsDfv8yggF17dQnZfpBB9C"
+     "signature": "2BwhheRqADNKdqid1hV2uyhEj9Js9QHZLuDhPrjGh4fLpmpJ1P3CbxSWcPoxUjbdUyrR1xHy7oFKaJCcH6Eifxid"
     },
     {
      "label": "config #1 proposed and approved 2/2 (harbor:mandate:bd84a306758f15af80f65b07987e87d9d0b8b47e47324aec7dda897087180fc7)",
-     "signature": "WR4qmMVDGMqnunJSdcQqeM93amzYuQoHaAkEbQtDt9r62mhqCjESzeuLw1L6nTnKfDHcSS1rRiQn2dKAutuWfaE"
+     "signature": "3joaCkTgSqeHQXgFD6C8J7sN6gVaJd3UvUZkcwHEoycEjsqYceddGk6tYDBCNjH76J2mTv7XycxqGfVhao4dHwfn"
     },
     {
      "label": "config #1 executed",
-     "signature": "2CuN99XQjrgEe3RURZVUDrbtcwW79SRzT64jroxCMTgG8PySWVbz7PhCwzkTJMCpX5YLjFfhHX2S5keffrmbYf5N"
+     "signature": "44QrcxVc6STNp6SKxChRzDtgtsFqAWHkaviHeWj4XB5fi6K6xNNpUQwRGTaqbfLGkvQcMgnbDXiHQZRWbUnobyzj"
     }
    ]
   },
@@ -32,18 +32,18 @@
    "exists": true,
    "amount": 30,
    "remaining": 30,
-   "lastReset": 1796967904,
+   "lastReset": 1796968596,
    "members": [
     "HNaCZnyBE8e7WXfTgSiaEPh1uk3w6MGWPfAbG9RYxv8s"
    ],
    "destinations": [
     "Hm4UykfKA7w75ho3LHRojGLeXWpxhYTELn7cAeNwuY4K"
    ],
-   "mint": "9jqMQDy42B999Ca19wGufJNtPT8eqzZxoc3V5ipg9UkM"
+   "mint": "6hFHon8NURK3DxGc6Q3zzNMZwXBSrisc8QQyrocTe2qP"
   },
   {
    "step": "slice",
-   "signature": "45hPQUqMEpH7drqfL7f7UTZKys9A4ScjgLVyWbxVnzE1i1NoaLytMBgPLTnSbJ2g3mJMiU38Wv27GwW2xt7R4LZg",
+   "signature": "3CAQDC8mVxiaJxd5wsmdLjMLdRvk7GMGz6AWNXEdsp1QdhrAaQveToZe87bKyw4NYUzmyS4eS1Sf3Aem1JxVrsks",
    "usdcSpent": 3,
    "tokensBurned": 1233.290604,
    "fillPrice": 0.002432516707959935,
@@ -54,7 +54,7 @@
    "step": "rogue",
    "rejected": true,
    "error": "SpendingLimitExceeded",
-   "signature": "4CWN3HkHtJSQuXswKQaZW5bxzngqJVxr5Gp8jZLb9bNAiQyAxhd2oPSscRtwLLDJdje6yHAySnGSaLoTUemJAtU5",
+   "signature": "3naQS7oghjr7wcrdq4NvYTbc86gX5jueVyEQRTBV8dsN7hSPxKP8aCeBgSP2XEztHzKpfmnV6TrLuWxjHAd8Ffi3",
    "logs": [
     "Program log: AnchorError occurred. Error Code: SpendingLimitExceeded. Error Number: 6026. Error Message: Spending limit exceeded.",
     "Program SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf failed: custom program error: 0x178a"
@@ -63,24 +63,30 @@
   {
    "step": "wrongDestination",
    "rejected": true,
-   "error": "InvalidDestination"
+   "error": "InvalidDestination",
+   "signature": "3ZqPLddAVmz5PpCwnipmfiqqEJBMbcxFPieN4GG2xqL8zhJjVwfRmZ4GfYuSimqMDgik6TAjoiNqWyzdatzZQoPQ",
+   "logs": [
+    "Program log: AnchorError thrown in programs/squads_multisig_program/src/instructions/spending_limit_use.rs:125. Error Code: InvalidDestination. Error Number: 6025. Error Message: Invalid destination.",
+    "Program SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf failed: custom program error: 0x1789"
+   ]
   },
   {
    "step": "kill",
    "signatures": [
     {
      "label": "config #2 proposed and approved 2/2 (harbor:kill)",
-     "signature": "2nNZSifsYiyZibBpDzGuKtjffUQ6QpCRZPXwjmbdVqefMYpXG1Whrn1qrAgQeDfKyiAfGT9Sb4SfUd8xigH8pkDw"
+     "signature": "3rbvXRcQtT8AXMSUSYHHt3cSix1bKHsKU7tEDayjYcJWTGHCdM2a4wu3M5PopxTJ2o7NBDWWPceeLqURr5EP3oFU"
     },
     {
      "label": "config #2 executed",
-     "signature": "5s2JVKDBzGodsTAZyNfb7HDZBM2MHcKNf8S3s7Gtr6huBrsDjcu3wGET8CJi412nuqdDvfWpPnBS5xVcVrN9KYgh"
+     "signature": "3ZfusjtSYeArzYoi98P5UzxsRsWsRENGibh5vwUz8mHuKLMJAiCtVhWVp3ufYDQVHwE2skekgCvSnXySstHXBxma"
     }
    ],
    "limitExists": false,
    "deskAction": "HALT",
-   "spendAfterKill": "AccountNotInitialized"
+   "spendAfterKill": "AccountNotInitialized",
+   "spendAfterKillSignature": "291S2stvszo6owZf8Yinu9DL9MY6NN7FXM69Ae34gNGifTK8ZrBPbyabhRfetiB1mwG8fJAnBmy37XfqrbBpPnYD"
   }
  ],
- "at": "2026-12-11T05:44:48.300Z"
+ "at": "2026-12-11T05:56:23.407Z"
 }
