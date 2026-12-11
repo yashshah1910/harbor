@@ -24,7 +24,7 @@ async function load() {
     // Static hosting: read the committed snapshot files directly.
     const get = async (p) => { try { const r = await fetch(p); return r.ok ? r.json() : null; } catch { return null; } };
     const snap = await get("data/snapshot.json");
-    S = { mandate: null, desks: snap?.desks ?? [], watch: snap?.watch ?? [], source: snap ? `snapshot ${snap.generatedAt}` : "none", controls: await get("data/controls-local.json"), backtest: await get("data/backtest.json"), calibration: await get("data/calibration.json") };
+    S = { mandate: null, desks: snap?.desks ?? [], watch: snap?.watch ?? [], source: snap ? `snapshot ${snap.generatedAt}` : "none", controls: (await get("data/controls-devnet.json")) ?? (await get("data/controls-local.json")), backtest: await get("data/backtest.json"), calibration: await get("data/calibration.json") };
   }
   render();
 }
@@ -172,14 +172,15 @@ function renderControls() {
   const get = (n) => c.steps.find((s) => s.step === n) ?? {};
   const setup = get("setup"), lim = get("limit"), slice = get("slice"), rogue = get("rogue"), wd = get("wrongDestination"), kill = get("kill");
   const link = (sig) => (c.chain === "devnet" ? `<a class="mono" target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${esc(sig)}?cluster=devnet">${short(sig, 14)}</a>` : `<span class="mono">${short(sig, 14)}</span>`);
+  const acct = (a) => (c.chain === "devnet" ? `<a class="mono" target="_blank" rel="noopener" href="https://explorer.solana.com/address/${esc(a)}?cluster=devnet">${short(a, 12)}</a>` : `<span class="mono">${short(a, 12)}</span>`);
   el.innerHTML = `<p class="note">The budget is enforced by the Squads v4 program, not by Harbor's code. Run ${c.chain === "local" ? `locally on LiteSVM with the mainnet Squads v4 program bytes${c.squadsProgram ? ` (sha256 <span class="mono">${short(c.squadsProgram.sha256, 12)}</span>${c.squadsProgram.pinned ? ", the pinned build" : ", NOT the pinned build"})` : ""} (keyless, free)` : "on Solana devnet"} at ${esc(c.at)}. Reproduce with <code>npm run devnet:controls</code>.</p>
   <ol class="steps">
-    <li><span class="t">1. Treasury.</span> Autonomous 2-of-2 multisig <span class="mono">${short(setup.multisig, 12)}</span>; vault funded with 1,000 mock USDC. ${(setup.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
-    <li><span class="t">2. Spending limit.</span> ${usd(lim.amount)}/day, members = [executor], destinations = [venue]. The executor is not a multisig member and cannot pay itself. The config transaction's memo carries the mandate hash <span class="mono">${short(c.mandateHash, 16)}</span>.</li>
+    <li><span class="t">1. Treasury.</span> Autonomous 2-of-2 multisig ${acct(setup.multisig)}; vault funded with 1,000 mock USDC. ${(setup.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
+    <li><span class="t">2. Spending limit.</span> ${setup.spendingLimit ? `${acct(setup.spendingLimit)}: ` : ""}${usd(lim.amount)}/day, members = [executor], destinations = [venue]. The executor is not a multisig member and cannot pay itself. The config transaction's memo carries the mandate hash <span class="mono">${short(c.mandateHash, 16)}</span>.</li>
     <li><span class="t">3. One atomic slice.</span> spendingLimitUse → swap → burnChecked → memo in one transaction: spent ${usd(slice.usdcSpent)}, burned ${(slice.tokensBurned ?? 0).toFixed(2)} tokens at ${slice.fillPrice?.toPrecision(5)}. Cap left ${usd(slice.remainingAfter)}. ${link(slice.signature)}</li>
-    <li><span class="t">4. Rogue overspend.</span> A compromised desk asks for more than the cap left: <span class="pill SKIP">${esc(rogue.error)}</span> from the Squads program.</li>
+    <li><span class="t">4. Rogue overspend.</span> A compromised desk asks for more than the cap left: <span class="pill SKIP">${esc(rogue.error)}</span> from the Squads program.${rogue.signature ? ` ${link(rogue.signature)}${c.chain === "devnet" ? " (a failed transaction, kept onchain)" : ""}` : ""}</li>
     <li><span class="t">5. Wrong destination.</span> The executor tries to pay itself: <span class="pill SKIP">${esc(wd.error)}</span>.</li>
-    <li><span class="t">6. Kill switch.</span> Both members execute RemoveSpendingLimit. Limit account exists: ${kill.limitExists}. Desk decision: <span class="pill HALT">${esc(kill.deskAction)}</span>. A $1 spend afterwards: <span class="pill SKIP">${esc(kill.spendAfterKill)}</span>.</li>
+    <li><span class="t">6. Kill switch.</span> Both members execute RemoveSpendingLimit. Limit account exists: ${kill.limitExists}. Desk decision: <span class="pill HALT">${esc(kill.deskAction)}</span>. A $1 spend afterwards: <span class="pill SKIP">${esc(kill.spendAfterKill)}</span>.${(kill.signatures ?? []).map((s) => `<div class="reason">✓ ${esc(s.label)} ${link(s.signature)}</div>`).join("")}</li>
   </ol>`;
 }
 

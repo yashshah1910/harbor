@@ -100,7 +100,8 @@ console.log(`   ${green("✓")} rejected: ${red(errorName(wd))}`);
 report.steps.push({ step: "wrongDestination", rejected: true, error: errorName(wd) });
 
 step(6, "Kill switch: both members execute RemoveSpendingLimit");
-for (const s of await killSwitch(chain, t)) show(chain, s.label, s.signature);
+const killSigs = await killSwitch(chain, t);
+for (const s of killSigs) show(chain, s.label, s.signature);
 const lim3 = await readSpendingLimit(chain, t);
 const d = decide({
   mandate: m,
@@ -119,7 +120,7 @@ const d = decide({
 console.log(`   spending limit account exists: ${lim3.exists} → desk decision: ${red(bold(d.action))} (${d.reason})`);
 const after = await rogueProbe(chain, t, 1);
 console.log(`   ${green("✓")} a $1 spend after the kill switch fails too: ${red(errorName(after))}`);
-report.steps.push({ step: "kill", limitExists: lim3.exists, deskAction: d.action, spendAfterKill: errorName(after) });
+report.steps.push({ step: "kill", signatures: killSigs, limitExists: lim3.exists, deskAction: d.action, spendAfterKill: errorName(after) });
 
 // The checked-in report under web/data is only replaced with --export, so a judge's run leaves the repo clean.
 const outDir = flag("export") ? "web/data" : "state";

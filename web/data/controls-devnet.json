@@ -1,0 +1,86 @@
+{
+ "chain": "devnet",
+ "mandateHash": "bd84a306758f15af80f65b07987e87d9d0b8b47e47324aec7dda897087180fc7",
+ "squadsProgram": null,
+ "steps": [
+  {
+   "step": "setup",
+   "multisig": "5xy362A9F6LyBS23wfXJHbaQmLLyNju8fpdDVQVnAGMm",
+   "vault": "7Dz7FbHnB6ZTTEyrJVi9qkiNLGRigQRadNGRfPYZHvdr",
+   "spendingLimit": "8ADbVHHPqSaN3A479DHds4spBv2ZPihgiaW2uekhCdsj",
+   "signatures": [
+    {
+     "label": "multisig created",
+     "signature": "43otHyVMoQTTeebF11L2rwnfUaKMU3UYTirnn12s5djwk3W2amzXCXMPBfbSDns2WMXytswDuXXxX7VsMuTRyudF"
+    },
+    {
+     "label": "vault funded",
+     "signature": "4cRDd4EXnMCj69kRv1pEBXhFGHZUvGCE2uB1EXvqn9Sed2PtvqJ7AvhB9aVLXk6TwLGsDfv8yggF17dQnZfpBB9C"
+    },
+    {
+     "label": "config #1 proposed and approved 2/2 (harbor:mandate:bd84a306758f15af80f65b07987e87d9d0b8b47e47324aec7dda897087180fc7)",
+     "signature": "WR4qmMVDGMqnunJSdcQqeM93amzYuQoHaAkEbQtDt9r62mhqCjESzeuLw1L6nTnKfDHcSS1rRiQn2dKAutuWfaE"
+    },
+    {
+     "label": "config #1 executed",
+     "signature": "2CuN99XQjrgEe3RURZVUDrbtcwW79SRzT64jroxCMTgG8PySWVbz7PhCwzkTJMCpX5YLjFfhHX2S5keffrmbYf5N"
+    }
+   ]
+  },
+  {
+   "step": "limit",
+   "exists": true,
+   "amount": 30,
+   "remaining": 30,
+   "lastReset": 1796967904,
+   "members": [
+    "HNaCZnyBE8e7WXfTgSiaEPh1uk3w6MGWPfAbG9RYxv8s"
+   ],
+   "destinations": [
+    "Hm4UykfKA7w75ho3LHRojGLeXWpxhYTELn7cAeNwuY4K"
+   ],
+   "mint": "9jqMQDy42B999Ca19wGufJNtPT8eqzZxoc3V5ipg9UkM"
+  },
+  {
+   "step": "slice",
+   "signature": "45hPQUqMEpH7drqfL7f7UTZKys9A4ScjgLVyWbxVnzE1i1NoaLytMBgPLTnSbJ2g3mJMiU38Wv27GwW2xt7R4LZg",
+   "usdcSpent": 3,
+   "tokensBurned": 1233.290604,
+   "fillPrice": 0.002432516707959935,
+   "memo": "harbor:v1|m=bd84a306|s=controls-001|a=BUY|usd=3.00",
+   "remainingAfter": 27
+  },
+  {
+   "step": "rogue",
+   "rejected": true,
+   "error": "SpendingLimitExceeded",
+   "signature": "4CWN3HkHtJSQuXswKQaZW5bxzngqJVxr5Gp8jZLb9bNAiQyAxhd2oPSscRtwLLDJdje6yHAySnGSaLoTUemJAtU5",
+   "logs": [
+    "Program log: AnchorError occurred. Error Code: SpendingLimitExceeded. Error Number: 6026. Error Message: Spending limit exceeded.",
+    "Program SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf failed: custom program error: 0x178a"
+   ]
+  },
+  {
+   "step": "wrongDestination",
+   "rejected": true,
+   "error": "InvalidDestination"
+  },
+  {
+   "step": "kill",
+   "signatures": [
+    {
+     "label": "config #2 proposed and approved 2/2 (harbor:kill)",
+     "signature": "2nNZSifsYiyZibBpDzGuKtjffUQ6QpCRZPXwjmbdVqefMYpXG1Whrn1qrAgQeDfKyiAfGT9Sb4SfUd8xigH8pkDw"
+    },
+    {
+     "label": "config #2 executed",
+     "signature": "5s2JVKDBzGodsTAZyNfb7HDZBM2MHcKNf8S3s7Gtr6huBrsDjcu3wGET8CJi412nuqdDvfWpPnBS5xVcVrN9KYgh"
+    }
+   ],
+   "limitExists": false,
+   "deskAction": "HALT",
+   "spendAfterKill": "AccountNotInitialized"
+  }
+ ],
+ "at": "2026-12-11T05:44:48.300Z"
+}
