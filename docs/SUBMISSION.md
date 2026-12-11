@@ -60,8 +60,14 @@ its pool at all.
     [a spend afterwards](https://explorer.solana.com/tx/5iMrWENs6GHLPSaFLZxK5ndy1Dc4Rm7ETScny6SUZHwzaJpCfyYdHCZ7BHZAerkM15WYRdRVaFb6qqRZbiEp7yq5?cluster=devnet) fails.
 - **And against the mainnet Squads v4 build** (pinned sha256) in LiteSVM, keyless, in the test suite. Devnet runs a
   different build, so the controls are shown on both. All tokens are test tokens; nothing touches mainnet. The
-  venue pool trades test tokens from the live pool's starting reserves; the mainnet version (the same shape
-  wrapping a CPI into the real pool) is not built.
+  devnet venue pool trades test tokens from the live pool's starting reserves.
+- **The mainnet path, on a mainnet fork** (`npm run fork`): Harbor's burner program
+  ([`programs/harbor-burner`](../programs/harbor-burner)) is the spending limit's destination; it swaps through
+  one pinned Meteora DAMM v2 pool by CPI and burns what it buys. In LiteSVM, on DAMM v2's real program bytes
+  (pinned sha256) and the real MET/USDC pool's accounts copied from mainnet at one slot: $5 through the cap,
+  29.45 MET bought from the real pool and burned (supply down by exactly that), 101.0 bps over the pool's spot
+  against 101.1 bps predicted by Harbor's model on CoinGecko's reserves. A floor above the pool's output fails
+  the slice; any other pool is refused. Not deployed: nothing is signed on mainnet.
 
 ## Feedback on building with the CoinGecko API (optional)
 

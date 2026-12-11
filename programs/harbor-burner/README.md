@@ -1,0 +1,33 @@
+# harbor-burner
+
+The mainnet shape of Harbor's venue. The treasury's Squads spending limit pays USDC to this program's PDA. In the same transaction the permissionless `swap_and_burn(min_out)`:
+
+1. swaps every USDC the PDA holds through **one pinned Meteora DAMM v2 pool**, by CPI signed by the PDA;
+2. requires at least `min_out` tokens back (DAMM v2 enforces the same floor);
+3. burns every token the PDA holds.
+
+There is no withdraw and no admin. The PDA's seeds are the whole configuration (`"burner"`, USDC mint, token mint, pool), so creating it is permissionless and nobody can create it with other parameters. The referral slot of the swap is always empty, so nobody, the executor included, takes a referral fee.
+
+## Proven on a mainnet fork, not deployed
+
+`npm run fork` (and `test/fork.test.ts`) run it in LiteSVM with:
+
+- Meteora DAMM v2's real program bytes, read once from mainnet and checked against a pinned sha256 (`967ff9fb…`);
+- the MET/USDC pool `BnztueWcXv93mgW7yJe8WYpnCxpz34nujPhfjQT6SLu1`'s five accounts (pool, both vaults, both mints) as they were at one mainnet slot, committed in [`fork/met-usdc.json`](fork/met-usdc.json) with CoinGecko's view of the pool at the same moment;
+- the Squads v4 mainnet build, with a spending limit whose only destination is the burner.
+
+On that fork a $5 slice moved $5 out of the vault and into the real pool's USDC vault, bought 29.45 MET and burned all of it (the mint's supply fell by exactly that), at 101.0 bps over the pool's own spot: its 100 bps base fee plus impact. Harbor's model on CoinGecko's reserves predicted 101.1 bps. A floor above what the pool gives fails the whole slice with DAMM v2's `ExceededSlippage`; any other pool fails `ConstraintAddress`; the Squads cap and destination lock still hold.
+
+Refresh the snapshot (read-only) with `npm run fork -- --snapshot`.
+
+## What a stolen executor key can still do
+
+Make the treasury buy and burn through that one pool, up to the Squads cap (2 × H across a period reset), with a `min_out` it chooses. With a floor of 1 it could sandwich its own buys and capture part of the capped amount as price impact. It can never receive the USDC or the tokens. The desk sets `min_out` from the market (this size at the live mid, less the slippage R6 approved), but the program can't tell an honest floor from a dishonest one without an onchain oracle.
+
+## Build
+
+```bash
+cargo-build-sbf --tools-version v1.58 --arch v3
+```
+
+Anchor 1.2.2 with anchor-spl's `token` and `token_2022` interfaces, so Token-2022 mints work too. The committed `harbor_burner.so` (sha256 `4184ea96bd64f30187ef04cbbe6a9340041233adc54e9a11cd5e358f94d9bb2a`) is what the fork loads.

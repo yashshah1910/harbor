@@ -58,6 +58,7 @@ function state() {
     source: live.length ? "live state/" : snapshot ? `snapshot ${snapshot.generatedAt}` : "none",
     controls: readJson("state/controls-devnet.json") ?? readJson("web/data/controls-devnet.json") ?? readJson("state/controls-local.json") ?? readJson("web/data/controls-local.json"),
     controlsLocal: readJson("state/controls-local.json") ?? readJson("web/data/controls-local.json"),
+    fork: readJson("state/fork.json") ?? readJson("web/data/fork.json"),
     backtest: readJson("results/results.json") ?? readJson("web/data/backtest.json"),
     calibration: readJson("results/calibration.json"),
   };

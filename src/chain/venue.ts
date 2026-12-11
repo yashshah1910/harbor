@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 export const VENUE_PROGRAM_ID = new PublicKey("2LMJr8o1emaPfXJXXPRAAJ4bNre79MHThFrUaZ5jySff");
-/** The committed build (sbpf v0), so the local chain and tests need no Rust toolchain. */
+/** The committed build (SBPF v3), so the local chain and tests need no Rust toolchain. */
 export const VENUE_SO_PATH = "programs/harbor-venue/harbor_venue.so";
 
 const disc = (name: string) => createHash("sha256").update(name).digest().subarray(0, 8);
@@ -23,7 +23,7 @@ const u16 = (n: number) => {
 };
 
 export function venueBytes(): Buffer {
-  if (!existsSync(VENUE_SO_PATH)) throw new Error(`${VENUE_SO_PATH} missing: build it with cargo-build-sbf --arch v0 in programs/harbor-venue`);
+  if (!existsSync(VENUE_SO_PATH)) throw new Error(`${VENUE_SO_PATH} missing: build it with cargo-build-sbf --arch v3 in programs/harbor-venue`);
   return readFileSync(VENUE_SO_PATH);
 }
 

@@ -21,12 +21,17 @@ npm run devnet:controls
 ```
 
 ```bash
+npm run fork
+```
+
+```bash
 npm run web
 ```
 
-- `npm test` runs the guard, sizing, chain, venue-program, backtest and verify tests (101 of them).
+- `npm test` runs the guard, sizing, chain, venue-program, mainnet-fork, backtest and verify tests (106 of them).
 - `verify` re-derives a real 10-decision run on PUMP from its stored CoinGecko data: 2 buys, two R2 refusals for round-trip volume (55.9% and 45.1%), every hourly root, and each cap reading chained to the one before.
 - `devnet:controls` runs the onchain controls in LiteSVM against the pinned mainnet Squads v4 program and Harbor's venue program (its report goes to `state/`; the repo stays clean): the cap, the destination lock, a drain attempt on the venue and the kill switch. The same controls already ran on Solana devnet; [the transactions are linked below](#how-solana-is-used).
+- `fork` runs the mainnet path on a mainnet fork: Harbor's burner program swapping through a real Meteora DAMM v2 pool (its program bytes and accounts copied from mainnet) and burning what it bought, paid by a Squads spending limit. See [below](#the-mainnet-path-on-a-fork).
 - `web` opens the dashboard at http://localhost:4173. Follow the demo script below: **Onchain controls**, then **Desk** and **Ledger**, then **Backtest**.
 - Optional, needs network: `npm run verify -- --state examples/desk-pump --market` checks the stored inputs themselves: each decision's settled 1-minute candles re-fetched from CoinGecko, and every stored trade's signature on Solana mainnet.
 
@@ -88,7 +93,7 @@ The chain layer is [`src/chain`](src/chain). It uses Squads v4 (`@sqds/multisig`
    - destinations = [the venue pool] (not the executor)
 
    The config transaction also carries a Memo-program copy of that memo, so it reads on the explorer.
-3. **The venue program** ([`programs/harbor-venue`](programs/harbor-venue), Anchor). A constant-product pool owned by a PDA, with fixed starting reserves and fee, a permissionless `swap_and_burn` that prices the USDC that arrived since its last call and burns that many tokens from its own inventory, and no withdraw instruction and no admin. On devnet it is deployed **immutable**, and `devnet:controls` checks the deployed bytes equal the committed build before it runs.
+3. **The venue.** On mainnet: the **burner** ([`programs/harbor-burner`](programs/harbor-burner), Anchor), which swaps through one pinned real pool by CPI and burns what it buys ([proven on a mainnet fork](#the-mainnet-path-on-a-fork), not deployed). On local and devnet, where test tokens have no market: the **venue program** ([`programs/harbor-venue`](programs/harbor-venue), Anchor), A constant-product pool owned by a PDA, with fixed starting reserves and fee, a permissionless `swap_and_burn` that prices the USDC that arrived since its last call and burns that many tokens from its own inventory, and no withdraw instruction and no admin. On devnet it is deployed **immutable**, and `devnet:controls` checks the deployed bytes equal the committed build before it runs.
 4. **One slice is one atomic transaction, signed by the executor alone:**
    - `spendingLimitUse` (vault → the pool's USDC account; the executor never holds USDC)
    - `swap_and_burn` (the pool burns what the USDC buys; `min_out` is the market floor: this size at the live pool's mid, less the slippage R6 approved)
@@ -123,13 +128,23 @@ The four refused transactions were sent without preflight, so each refusal is on
 - Without one, in **LiteSVM** on the Squads v4 program bytes read from **mainnet**, the build real treasuries use. They are read once from the public RPC, cached, and checked against a sha256 pinned in [`src/chain/chain.ts`](src/chain/chain.ts). Real signatures, real program errors, no network after the first run.
 - **Nothing here signs a mainnet transaction or touches real funds.**
 
+### The mainnet path, on a fork
+
+The burner ([`programs/harbor-burner`](programs/harbor-burner)) is what the spending limit pays on mainnet. `npm run fork` runs it in LiteSVM on Meteora DAMM v2's real program bytes (pinned sha256 `967ff9fb…`) and the real MET/USDC pool's accounts as they were at one mainnet slot (committed in [`programs/harbor-burner/fork/met-usdc.json`](programs/harbor-burner/fork/met-usdc.json), with CoinGecko's view of the pool at that moment), with a Squads v4 treasury whose spending limit pays only the burner. Report: [`web/data/fork.json`](web/data/fork.json).
+
+- A $5 slice, signed by the executor alone: $5 out of the vault, $5 into the real pool's USDC vault, 29.45 MET bought and burned; the mint's supply fell by exactly that.
+- The fill was 101.0 bps over the pool's own spot price (its base fee is 100 bps). Harbor's impact model on CoinGecko's reserves predicted 101.1 bps.
+- A floor above what the pool gives fails the whole slice with DAMM v2's own `ExceededSlippage`; any other pool fails `ConstraintAddress`; the cap and the destination lock still hold.
+
+It is not deployed, and nothing is signed on mainnet. Running it for real needs a treasury that wants it, and a decision about what sets `min_out` onchain (see the blast radius).
+
 ### Blast radius
 
 What a stolen executor key can do:
 
 - Squads resets a daily limit on its own clock: one day after `lastReset`, not at midnight UTC. A thief who drains the remaining cap just before a reset and the fresh H just after can therefore move **2 × H within a few minutes**. The destination rule only bounds where it goes.
 - The destination is the venue program's pool. What reaches it can only be priced on its curve and burned: it has no withdraw, no admin, and on devnet no upgrade authority. So even a fully compromised desk *server* can only make the treasury buy and burn up to 2 × H at the pool's price. It can't pay itself, and it can't take what the pool received (shown onchain: owner does not match).
-- What is still a stand-in: the pool trades test tokens, its reserves start at the live pool's (from CoinGecko) and then move only with Harbor's own buys, so it can't be manipulated by anyone else, but it isn't the real market either. On mainnet the same shape (USDC in, swap, burn, nothing back to the caller) would wrap a CPI into the real pool; that program is the remaining step before mainnet, and it is not built.
+- On devnet the pool trades test tokens; its reserves start at the live pool's (from CoinGecko) and then move only with Harbor's own buys, so it isn't the real market. On mainnet the destination is the burner, which swaps through one pinned real pool: a stolen key could still set a low `min_out` and sandwich its own buys, so up to 2 × H could be lost to price impact, but the key never receives USDC or tokens.
 - Routing through Jupiter from the executor's own wallet would mean naming the executor as the destination. That is simpler, but then a thief can keep up to 2 × H. Harbor does not do that.
 
 ## The rules
@@ -296,7 +311,7 @@ src/core      mandate, guards, sizing, decide, impact math, stats, hashing      
 src/data      CoinGecko / GeckoTerminal client and parsers, Jupiter quotes (read-only)
 src/desk      view assembly from raw responses, tick, local store
 src/chain     LiteSVM / devnet chain, Squads treasury, venue-program client, atomic slice, probes, kill switch
-programs/     harbor-venue: the buy-and-burn pool the spending limit pays (Anchor; committed build)
+programs/     harbor-venue: the devnet buy-and-burn pool; harbor-burner: the mainnet burner (CPI into DAMM v2) + fork snapshot
 src/backtest  universe selection, replay engine, report
 src/cli       mandate, tick, desk, watchlist, calibrate, doctor, devnet-controls, verify, backtest-fetch, backtest-run, web
 prereg/       preregistration (committed before the window data was fetched; amendments dated)
@@ -337,7 +352,7 @@ web/          dashboard (static; served by src/cli/web.ts)
 
 ## Limits (read before trusting it)
 
-- **The venue is a test pool, not a buyback venue.** On local and devnet the spending limit pays Harbor's venue program, which burns test tokens on its own constant-product curve. Its reserves start at the live pool's and then move only with Harbor's buys, so its fills are recorded as *settlement*, not as market prices. The receipt's price claims come from the live market at decision time: the Jupiter quote when one was recorded, else the CPMM on live reserves, each against the mid of the same snapshot. As built it isn't a market: its reserves are virtual, the tokens it burns were minted into it in advance, and the USDC it receives stays there, so on mainnet it would lock USDC and burn tokens the treasury already owned. Its `initialize` is permissionless. The mainnet version (the same shape wrapping a CPI into the real pool, its PDA seeded by the treasury) is not built. See [`programs/harbor-venue`](programs/harbor-venue#what-it-is-not).
+- **The venue is a test pool, not a buyback venue.** On local and devnet the spending limit pays Harbor's venue program, which burns test tokens on its own constant-product curve. Its reserves start at the live pool's and then move only with Harbor's buys, so its fills are recorded as *settlement*, not as market prices. The receipt's price claims come from the live market at decision time: the Jupiter quote when one was recorded, else the CPMM on live reserves, each against the mid of the same snapshot. It isn't a market: its reserves are virtual, the tokens it burns were minted into it in advance, and the USDC it receives stays there. The mainnet version is the burner, which buys from the real pool; it is proven on a mainnet fork but not deployed, so no live run has bought on mainnet. See [`programs/harbor-venue`](programs/harbor-venue#what-it-is-not).
 - **Backtest fills are modeled too.** Fills are at the next candle open, plus the CPMM premium, plus decaying displacement from our own buys. Pool depth is reconstructed from the current snapshot under a constant-L assumption, with a turnover floor for collapsed pools. Results are only as good as that model; the sensitivity grid in RESULTS.md shows how much they move.
 - **Keyless R1 is weaker.** Without the Analyst key, LP pulls are inferred from reserve snapshots rather than read from liquidity events.
 - **R2 sees at most the last 300 trades.** On a busy pool that can be well under an hour. The pass reason says how many minutes it judged on, and under 10 minutes R2 can't check (so the slice is skipped).

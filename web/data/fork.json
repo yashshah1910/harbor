@@ -1,0 +1,48 @@
+{
+ "at": "2026-12-11T06:55:17.374Z",
+ "chain": "mainnet fork (LiteSVM)",
+ "snapshot": {
+  "path": "programs/harbor-burner/fork/met-usdc.json",
+  "slot": 480108848,
+  "pool": "BnztueWcXv93mgW7yJe8WYpnCxpz34nujPhfjQT6SLu1",
+  "sha256": "52def2c3a5e0ccf695c08212277f5879ef09319fb46642b2138c0fea98cc4580"
+ },
+ "programs": {
+  "dammV2": {
+   "sha256": "967ff9fb161eec2e62f66d2c899100739fb747c445f697b8625c86b31b9a2022",
+   "pinned": true
+  },
+  "burner": {
+   "id": "HkgMWJrWGePRBj5Jb4NJHSVDYErpMeinA6ubwsdYstNs",
+   "sha256": "4184ea96bd64f30187ef04cbbe6a9340041233adc54e9a11cd5e358f94d9bb2a"
+  }
+ },
+ "pool": {
+  "spotUsdc": 0.16807649139143177,
+  "baseFeeBps": 100,
+  "fillVsSpotBps": 101.04561872398943
+ },
+ "coingecko": {
+  "priceUsd": 0.16840144280768532,
+  "priceVsSpotBps": 19.333543529105324,
+  "modeledBps": 101.06819099629848,
+  "fetchedAt": 1796972052,
+  "responseSha256": "430e6a06bf4dafb837f8cb0085953d8818fe92b3267ba39cab6d899e252f49ea"
+ },
+ "slice": {
+  "sizeUsd": 5,
+  "quote": "29450773",
+  "minOut": "29303519",
+  "usdcSpent": 5,
+  "bought": 29.450773,
+  "supplyBurned": 29.450773,
+  "poolUsdcIn": 5,
+  "fillPrice": 0.1697748306979922
+ },
+ "refusals": {
+  "floorAboveQuote": "ExceededSlippage",
+  "otherPool": "ConstraintAddress",
+  "overCap": "SpendingLimitExceeded",
+  "toExecutor": "InvalidDestination"
+ }
+}

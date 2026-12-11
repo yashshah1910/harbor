@@ -21,7 +21,8 @@
     "backtest:fetch": "tsx src/cli/backtest-fetch.ts",
     "backtest:run": "tsx src/cli/backtest-run.ts",
     "verify": "tsx src/cli/verify.ts",
-    "web": "tsx src/cli/web.ts"
+    "web": "tsx src/cli/web.ts",
+    "fork": "tsx src/cli/fork.ts"
   },
   "dependencies": {
     "@solana/kit": "^8.6.0",

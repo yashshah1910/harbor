@@ -58,7 +58,7 @@ export const memoIx = (text: string, signer: PublicKey): TransactionInstruction 
 
 const ata = (mint: PublicKey, owner: PublicKey) => getAssociatedTokenAddressSync(mint, owner, true);
 
-function must(r: SendResult, what: string): SendResult {
+export function must(r: SendResult, what: string): SendResult {
   if (!r.ok) throw new Error(`${what} failed: ${r.error}\n${r.logs.slice(-8).join("\n")}`);
   return r;
 }
@@ -75,10 +75,13 @@ export async function ensureProgramConfig(chain: Chain, source: { data: Buffer; 
  * A LiteSVM chain running the mainnet Squads v4 program bytes (fetched once, cached, checked against
  * the pinned sha256), with the ProgramConfig account copied from devnet (multisig creation fee 0).
  */
-export async function localSquadsChain(log: (s: string) => void = () => {}): Promise<{ chain: Chain; program: { sha256: string; pinned: boolean; source: string } }> {
+export async function localSquadsChain(
+  log: (s: string) => void = () => {},
+  extra: { programId: PublicKey; bytes: Buffer }[] = [],
+): Promise<{ chain: Chain; program: { sha256: string; pinned: boolean; source: string } }> {
   const so = await squadsProgramBytes("data/cache/squads_v4_mainnet.so", "https://api.mainnet-beta.solana.com");
   if (!so.pinned) log(`warning: Squads program bytes sha256 ${so.sha256} differ from the pinned mainnet build ${SQUADS_MAINNET_SHA256} (upgraded since 11 Dec 2026?)`);
-  const chain = await localChain(so.bytes, [{ programId: VENUE_PROGRAM_ID, bytes: venueBytes() }]);
+  const chain = await localChain(so.bytes, [{ programId: VENUE_PROGRAM_ID, bytes: venueBytes() }, ...extra]);
   const PC = "data/cache/squads_program_config.json";
   let src: { data: Buffer; lamports: number } | null = null;
   if (existsSync(PC)) {
@@ -117,6 +120,38 @@ async function createMint(chain: Chain, payer: Keypair, mint: Keypair, decimals:
   );
 }
 
+/** An autonomous 2-of-2 Squads multisig (no config authority: every change needs both members). */
+export async function createMultisig(chain: Chain, payer: Keypair, t: Treasury): Promise<{ label: string; signature: string }> {
+  const keys = t.keys;
+  const [m1, m2] = keys.members;
+  const [pc] = multisig.getProgramConfigPda({});
+  const pcData = await chain.accountData(pc);
+  if (!pcData) throw new Error("Squads ProgramConfig not found");
+  const [programConfig] = multisig.accounts.ProgramConfig.deserialize(pcData);
+
+  const create = await chain.send(
+    [
+      multisig.instructions.multisigCreateV2({
+        treasury: programConfig.treasury,
+        creator: payer.publicKey,
+        multisigPda: t.multisigPda,
+        configAuthority: null, // autonomous: every config change needs the members' approval
+        threshold: 2,
+        members: [
+          { key: m1.publicKey, permissions: Permissions.all() },
+          { key: m2.publicKey, permissions: Permissions.all() },
+        ],
+        timeLock: 0,
+        createKey: keys.createKey.publicKey,
+        rentCollector: null,
+        memo: "harbor:treasury",
+      }),
+    ],
+    [payer, keys.createKey],
+  );
+  return { label: "multisig created", signature: must(create, "multisigCreateV2").signature };
+}
+
 export interface SetupResult {
   treasury: Treasury;
   signatures: { label: string; signature: string }[];
@@ -150,32 +185,7 @@ export async function setupTreasury(
   await createMint(chain, payer, keys.usdcMint, 6, payer.publicKey);
   await createMint(chain, payer, keys.tokenMint, p.tokenDecimals, payer.publicKey);
 
-  const [pc] = multisig.getProgramConfigPda({});
-  const pcData = await chain.accountData(pc);
-  if (!pcData) throw new Error("Squads ProgramConfig not found");
-  const [programConfig] = multisig.accounts.ProgramConfig.deserialize(pcData);
-
-  const create = await chain.send(
-    [
-      multisig.instructions.multisigCreateV2({
-        treasury: programConfig.treasury,
-        creator: payer.publicKey,
-        multisigPda: t.multisigPda,
-        configAuthority: null, // autonomous: every config change needs the members' approval
-        threshold: 2,
-        members: [
-          { key: m1.publicKey, permissions: Permissions.all() },
-          { key: m2.publicKey, permissions: Permissions.all() },
-        ],
-        timeLock: 0,
-        createKey: keys.createKey.publicKey,
-        rentCollector: null,
-        memo: "harbor:treasury",
-      }),
-    ],
-    [payer, keys.createKey],
-  );
-  sigs.push({ label: "multisig created", signature: must(create, "multisigCreateV2").signature });
+  sigs.push(await createMultisig(chain, payer, t));
 
   // Fund the vault with mock USDC.
   const fund = await chain.send(

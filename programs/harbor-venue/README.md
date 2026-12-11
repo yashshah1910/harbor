@@ -8,7 +8,7 @@ The spending limit's only destination: a constant-product pool owned by a PDA th
 
 So the Squads spending limit pays USDC into a program that can only buy and burn. A stolen executor key can make the treasury buy at the pool's price, at most the cap per day, and nothing else: it can't pay itself (Squads: `InvalidDestination`), and it can't take what the pool received (token program: owner does not match).
 
-It stands in for a real AMM on devnet, where the test tokens have no market. Its reserves start at the live pool's (from CoinGecko) and then move only with Harbor's own buys, so fills on it are recorded as *settlement*. The receipt's price claims come from the live market. On mainnet the same shape (USDC in, swap, burn, nothing back to the caller) would wrap a CPI into a real pool.
+It stands in for a real AMM on devnet, where the test tokens have no market. Its reserves start at the live pool's (from CoinGecko) and then move only with Harbor's own buys, so fills on it are recorded as *settlement*. The receipt's price claims come from the live market. On mainnet the same shape (USDC in, swap, burn, nothing back to the caller) wraps a CPI into a real pool: that is [`harbor-burner`](../harbor-burner), proven on a mainnet fork.
 
 ## Deployed
 
@@ -26,6 +26,6 @@ SBPF v3, because devnet no longer accepts new v0–v2 programs (SIMD-0500). Rebu
 
 ## What it is not
 
-- **Not a market.** Reserves are virtual numbers set at `initialize` (the live pool's, read from CoinGecko). The tokens it burns are test tokens minted into its inventory in advance, and the USDC it receives stays in it forever. On mainnet, as built, a treasury would lock USDC and burn tokens it already owned, which is not a buyback. The mainnet version must CPI into the real pool so the tokens come from the market; that is not built.
+- **Not a market.** Reserves are virtual numbers set at `initialize` (the live pool's, read from CoinGecko). The tokens it burns are test tokens minted into its inventory in advance, and the USDC it receives stays in it forever. On mainnet, as built, a treasury would lock USDC and burn tokens it already owned, which is not a buyback. The mainnet version is [`harbor-burner`](../harbor-burner), which CPIs into a real Meteora DAMM v2 pool so the tokens come from the market; it is proven on a mainnet fork, not deployed.
 - **Anyone can create a pool.** `initialize` is permissionless and the pool PDA is seeded only by the two mints, so on a real mint someone could create it first with other reserves or fee. Setup would then fail rather than reuse it. A mainnet version should seed the PDA with the treasury too.
 - **Its own slippage check is weak by itself.** `min_out` is whatever the caller passes. The desk passes the market floor: this size at the live pool's mid, less the slippage R6 approved, so a venue worse than the market fails the slice.

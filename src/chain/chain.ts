@@ -45,6 +45,8 @@ export interface Chain {
   setAccount?(pk: PublicKey, data: Buffer, owner: PublicKey, lamports: number): Promise<void>;
   /** Moves the local clock forward (local only; devnet throws). */
   warp?(seconds: number): Promise<void>;
+  /** Sets the local clock (local only): a mainnet fork runs at its snapshot's slot and time. */
+  setClock?(unixTimestamp: number, slot: number): Promise<void>;
 }
 
 // ---------- local (LiteSVM) ----------
@@ -61,6 +63,17 @@ export async function squadsProgramBytes(
   rpc = "https://api.mainnet-beta.solana.com",
   programId: PublicKey = SQUADS_PROGRAM_ID,
 ): Promise<{ bytes: Buffer; sha256: string; source: string; pinned: boolean }> {
+  return programBytes(cachePath, rpc, programId, SQUADS_MAINNET_SHA256);
+}
+
+/** A program's bytes from a public RPC's ProgramData account, cached locally and compared with a pinned sha256. */
+export async function programBytes(
+  cachePath: string,
+  rpc: string,
+  programId: PublicKey,
+  pinnedSha256: string,
+): Promise<{ bytes: Buffer; sha256: string; source: string; pinned: boolean }> {
+  const SQUADS_MAINNET_SHA256 = pinnedSha256;
   if (existsSync(cachePath)) {
     const bytes = readFileSync(cachePath);
     const sha256 = sha256Hex(bytes);
@@ -148,6 +161,13 @@ export async function localChain(squadsBytes: Buffer, extra: { programId: Public
     },
     async setAccount(pk, data, owner, lamports) {
       svm.setAccount({ address: A(pk), data: new Uint8Array(data), executable: false, lamports: kitLamports(BigInt(lamports)), programAddress: A(owner), space: BigInt(data.length) } as any);
+    },
+    async setClock(unixTimestamp, slot) {
+      const c = svm.getClock();
+      c.unixTimestamp = BigInt(unixTimestamp);
+      c.slot = BigInt(slot);
+      svm.setClock(c);
+      svm.warpToSlot(BigInt(slot));
     },
     async warp(seconds) {
       const c = svm.getClock();
