@@ -1,39 +1,22 @@
 # Harbor
 
-**A buyback desk for Solana project treasuries that runs on fixed rules.** A Squads spending limit caps its daily USDC onchain. CoinGecko volume and VWAP set the size of every slice. It won't buy right after liquidity is pulled, into volume concentrated in a few wallets, or into a price spike. The cap pays only an immutable program that burns what it buys, and every buy and every refusal is recorded onchain.
+**Harbor runs a Solana project's token buyback on fixed rules.** CoinGecko market data sizes every purchase and blocks buys into pulled liquidity, concentrated volume or price spikes. A Squads multisig spending limit caps the daily spend onchain and can pay only a program that burns what it buys. Every buy and every refusal leaves an onchain receipt that anyone can re-check.
 
 Entry for the CoinGecko × Superteam *Long Tail* hackathon, Trading & Financial Markets track.
 
 > Harbor promises **execution quality you can check**, not price support. Each slice comes with what you paid against the market, how much supply you removed, and what the desk refused to buy and why.
 
-**Judge quickstart** (no keys, no wallet, about two minutes):
+**Judge quickstart** (Node 20+, no keys or wallet; the first run fetches two program builds from mainnet, about two minutes in all):
 
 ```bash
-npm install && npm test
+npm install && npm test && npm run verify -- --state examples/desk-devnet && npm run devnet:controls && npm run fork && npm run web
 ```
 
-```bash
-npm run verify -- --state examples/desk-pump
-```
-
-```bash
-npm run devnet:controls
-```
-
-```bash
-npm run fork
-```
-
-```bash
-npm run web
-```
-
-- `npm test` runs the guard, sizing, chain, venue-program, mainnet-fork, backtest and verify tests (106 of them).
-- `verify` re-derives a real 10-decision run on PUMP from its stored CoinGecko data: 2 buys, two R2 refusals for round-trip volume (55.9% and 45.1%), every hourly root, and each cap reading chained to the one before.
-- `devnet:controls` runs the onchain controls in LiteSVM against the pinned mainnet Squads v4 program and Harbor's venue program (its report goes to `state/`; the repo stays clean): the cap, the destination lock, a drain attempt on the venue and the kill switch. The same controls already ran on Solana devnet; [the transactions are linked below](#how-solana-is-used).
-- `fork` runs the mainnet path on a mainnet fork: Harbor's burner program swapping through a real Meteora DAMM v2 pool (its program bytes and accounts copied from mainnet) and burning what it bought, paid by a Squads spending limit. See [below](#the-mainnet-path-on-a-fork).
-- `web` opens the dashboard at http://localhost:4173. Follow the demo script below: **Onchain controls**, then **Desk** and **Ledger**, then **Backtest**.
-- Optional, needs network: `npm run verify -- --state examples/desk-pump --market` checks the stored inputs themselves: each decision's settled 1-minute, 15-minute and hourly candles re-fetched from CoinGecko, and every stored trade's signature on Solana mainnet.
+- `npm test`: the guard, sizing, chain, program, mainnet-fork, backtest and verify tests (112 of them).
+- `verify` re-derives a live desk run on Solana devnet (`examples/desk-devnet`: a PUMP mandate, 11 decisions over 3 hours on 11 Dec 2026, 6 buys settled onchain through the venue and 5 refusals, 4 for concentrated volume and 1 for stale data) from the CoinGecko data stored with each decision, every hourly root, and each cap reading against the one before. Add `--onchain` to re-read the run from devnet (the spending limit, every memo, every buy to the atomic unit), or `--market` to re-fetch its inputs from CoinGecko and Solana mainnet.
+- `devnet:controls` runs the onchain controls in LiteSVM against the mainnet Squads v4 build and Harbor's venue program: the cap, the destination lock, a drain attempt and the kill switch. The same controls ran on devnet; [the transactions are linked below](#how-solana-is-used).
+- `fork` runs the mainnet path: Harbor's burner buying from a real Meteora DAMM v2 pool (its program and accounts copied from mainnet) and burning what it bought, paid by a Squads spending limit. See [below](#the-mainnet-path-on-a-fork).
+- `web` opens the dashboard at http://localhost:4173. Start with **Desk**, then **Ledger**, **Onchain controls** and **Backtest**. The [three-minute demo](docs/DEMO.md) walks through it.
 
 ---
 
@@ -93,7 +76,7 @@ The chain layer is [`src/chain`](src/chain). It uses Squads v4 (`@sqds/multisig`
    - destinations = [the venue pool] (not the executor)
 
    The config transaction also carries a Memo-program copy of that memo, so it reads on the explorer.
-3. **The venue.** On mainnet: the **burner** ([`programs/harbor-burner`](programs/harbor-burner), Anchor), which swaps through one pinned real pool by CPI and burns what it buys ([proven on a mainnet fork](#the-mainnet-path-on-a-fork), not deployed). On local and devnet, where test tokens have no market: the **venue program** ([`programs/harbor-venue`](programs/harbor-venue), Anchor): a constant-product pool owned by a PDA, with fixed starting reserves and fee, a permissionless `swap_and_burn` that prices the USDC that arrived since its last call and burns that many tokens from its own inventory, and no withdraw instruction and no admin. On devnet it is deployed **immutable**, and `devnet:controls` checks the deployed bytes equal the committed build before it runs.
+3. **The venue.** On mainnet: the **burner** ([`programs/harbor-burner`](programs/harbor-burner), Anchor), which swaps through one pinned real pool by CPI and burns what it buys ([proven on a mainnet fork](#the-mainnet-path-on-a-fork) and [deployed immutable on devnet](#the-burner-on-devnet), not on mainnet). On local and devnet, where test tokens have no market: the **venue program** ([`programs/harbor-venue`](programs/harbor-venue), Anchor): a constant-product pool owned by a PDA, with fixed starting reserves and fee, a permissionless `swap_and_burn` that prices the USDC that arrived since its last call and burns that many tokens from its own inventory, and no withdraw instruction and no admin. On devnet it is deployed **immutable**, and `devnet:controls` checks the deployed bytes equal the committed build before it runs.
 4. **One slice is one atomic transaction, signed by the executor alone:**
    - `spendingLimitUse` (vault → the pool's USDC account; the executor never holds USDC)
    - `swap_and_burn` (the pool burns what the USDC buys; `min_out` is the market floor: this size at the live pool's mid, less the slippage R6 approved)
@@ -101,16 +84,7 @@ The chain layer is [`src/chain`](src/chain). It uses Squads v4 (`@sqds/multisig`
 
    If any step fails, nothing moves.
 5. **Refusals are onchain too.** SKIP, WAIT and PAUSE get a memo of their own. Each hour, a memo commits the Merkle root of every decision in that hour.
-6. **Proven guarantees,** run against the mainnet Squads v4 program bytes and the venue program:
-   - an overspend by the executor fails with `SpendingLimitExceeded`;
-   - a transfer to any other destination, including the executor itself, fails with `InvalidDestination`;
-   - the executor trying to take the pool's USDC fails in the token program (owner does not match);
-   - a slippage floor the pool can't meet fails the whole slice, and nothing moves;
-   - a burn shrinks the token supply by exactly what the pool quoted;
-   - `RemoveSpendingLimit` stops the desk on its next tick (`HALT`);
-   - the limit resets after a day.
-
-   See [`test/controls.test.ts`](test/controls.test.ts), [`web/data/controls-local.json`](web/data/controls-local.json) and, on devnet, [`web/data/controls-devnet.json`](web/data/controls-devnet.json).
+6. **Tested against the mainnet Squads v4 bytes and the venue program** ([`test/controls.test.ts`](test/controls.test.ts), reports in [`web/data`](web/data)): an overspend, a payment anywhere but the venue, the executor taking the pool's USDC, and a floor the pool can't meet all fail; a burn shrinks supply by exactly what the pool quoted; `RemoveSpendingLimit` halts the desk; the limit resets after a day.
 
 **On Solana devnet** (2026-12-11; report in [`web/data/controls-devnet.json`](web/data/controls-devnet.json)). Every link opens the transaction or account on the explorer:
 - the venue program [`2LMJr8o1…`](https://explorer.solana.com/address/2LMJr8o1emaPfXJXXPRAAJ4bNre79MHThFrUaZ5jySff?cluster=devnet), **immutable** (no upgrade authority), byte-for-byte the committed [`harbor_venue.so`](programs/harbor-venue) (sha256 `5e84ec1d240e052f…`, which a rebuild from the source reproduces), and this run's [pool](https://explorer.solana.com/address/62hqxnqegA6wJat1X8upjyyX1jrZiVC5JTZi7U2R2bVz?cluster=devnet), [created](https://explorer.solana.com/tx/4a4igyxBbVVtjLA5tZxVaD534Zpo19QJNioP8221VxjZmp7Mh3ghcMHr6uY6cv49HPFZ7Nczyy6imM42HYugSEW3?cluster=devnet) at PUMP/USDC's live reserves;
@@ -136,7 +110,14 @@ The burner ([`programs/harbor-burner`](programs/harbor-burner)) is what the spen
 - The fill was 101.0 bps over the pool's own spot price (its base fee is 100 bps). Harbor's impact model on CoinGecko's reserves predicted 101.1 bps. At $5 that is almost all fee (the model's impact term is 1 bp), so the fork also quotes larger sizes on the same pool state: $1,000 costs 108 bps on the real pool against 113 modeled, $8,694 (1% of the USDC side) 163 against 202, $43,471 (5%) 409 against 606. DAMM v2 concentrates liquidity, so the pool is deeper than a constant-product pool with the same reserves; Harbor's model overstates impact on it and sizes conservatively.
 - A floor above what the pool gives fails the whole slice with DAMM v2's own `ExceededSlippage`; any other pool fails `ConstraintAddress`; the cap and the destination lock still hold.
 
-It is not deployed, and nothing is signed on mainnet. Running it for real needs a treasury that wants it, and a decision about what sets `min_out` onchain (see the blast radius).
+It is not deployed on mainnet, and nothing is signed there. Running it for real needs a treasury that wants it, and a decision about what sets `min_out` onchain (see the blast radius).
+
+### The burner on devnet
+
+`npm run devnet:burner` runs the same path on a public chain. The burner is deployed on devnet as [`HkgMWJrW…`](https://explorer.solana.com/address/HkgMWJrWGePRBj5Jb4NJHSVDYErpMeinA6ubwsdYstNs?cluster=devnet), **immutable** and byte-for-byte the committed `harbor_burner.so` (sha256 `f7061c65…`). Devnet has no MET, so it buys from a [full-range DAMM v2 pool](https://explorer.solana.com/address/58f2Ttzu7DJzQuVpsC8rDLb6p5eSX9dG9gDQtfnURsLv?cluster=devnet) of two test mints on devnet's Meteora DAMM v2 program ([created](https://explorer.solana.com/tx/FkCeyPZM9FCDz7bAxkBMTPoQdErY6wynnzmc5MevtxYQ3h6Q7ptuRT9U11r9ne2yGkN84ZUGxCpPwP8oSAEMiGJ?cluster=devnet) at MET/USDC's price with its 100 bps fee). The [spending limit](https://explorer.solana.com/address/G88z5RywQui47re7GrjVwNdDbEhYnx577jA4eWU9g9bx?cluster=devnet) ($30/day) pays only the burner. Report: [`web/data/burner-devnet.json`](web/data/burner-devnet.json).
+
+- [One slice](https://explorer.solana.com/tx/21hnFU6M341yn2TfammqCgx3FNYUQA7BJgTVDAz6MU4aian196q8QpWGZZaaunwMFc7bq6fewsiwSV6R4amKMWsf?cluster=devnet), signed by the executor alone: $5 out of the vault, 29.46 tokens bought from the pool and burned, 103.5 bps over the pool's spot against 103.5 modeled (a full-range pool is constant-product).
+- Refused onchain, each sent without preflight so the failure is public: [a floor above the pool's output](https://explorer.solana.com/tx/4PAZpLpM6JErbg9mRCTNdJp4ZqJEmFbhbQm6SGWgDZeH1o7JeTYfVy31QAGs1mohppodc4nzj1ScAH2wY7j7uLt8?cluster=devnet) (`ExceededSlippage`, from DAMM v2), [any other pool](https://explorer.solana.com/tx/2fF6m8ebobuxjQA9Z61y1BA7RtM2v7bLceMBBghZoNwTAUcC8fPvuei7N73NXE8d1P4aUJ4sm9TRpzkKYVG6Sh2G?cluster=devnet) (`ConstraintAddress`), [more than the cap left](https://explorer.solana.com/tx/21MyVnc2Ji8n7gkFCs5D7ZNPyPneNZdqg5kpFzYp6rWfFqfULxaGjZxXbZKd3Q4JVScMXUTkjGuKN9HkwchS2mdy?cluster=devnet) (`SpendingLimitExceeded`), [paying the executor](https://explorer.solana.com/tx/6ZYi2VFwKDpUFpzjwKqHQApEh1fL8UY9ihZ2NjEnHk7TTATw4zkVzoFPhZ3DjZpq8TaRC7deaBgXamAz8DXPB3T?cluster=devnet) (`InvalidDestination`).
 
 ### Blast radius
 
@@ -215,15 +196,7 @@ Limits: R1 and R2 need liquidity events and per-trade wallets for past months, w
 
 ## Run it
 
-Requires Node 20+. Everything below works **without any API key**.
-
-```bash
-npm install
-```
-
-```bash
-npm test
-```
+Requires Node 20+. Everything below works **without any API key**; the quickstart above covers install, tests, `devnet:controls`, `fork` and the dashboard.
 
 **Check what this machine can run** (data tier, Analyst endpoints, devnet payer; never prints a key):
 
@@ -245,12 +218,6 @@ At $5,000/day, PUMP/USDC passes: about 96 slices of about $52, each a modeled 30
 npm run tick
 ```
 
-**Prove the onchain controls**, locally in LiteSVM with the real Squads v4 program:
-
-```bash
-npm run devnet:controls
-```
-
 **The desk.** Each tick it makes a live decision, runs an atomic slice through Squads in LiteSVM, and writes a memo for every decision plus an hourly Merkle root:
 
 ```bash
@@ -259,7 +226,12 @@ npm run desk -- --exec local --ticks 8
 
 `--exec fork` settles each BUY on a mainnet fork instead: just before the slice, the pool's accounts are re-read from mainnet (read-only), and the slice runs through the burner and the real DAMM v2 program on them. It needs a DAMM v2 USDC pool (`npm run mandate -- --token METvsvVRapdj9cFLzq4Tr43xK4tAjQfwX76z3n6mWQL --budget 20 --write --out state/mandates/met-20.json`, then `--mandate state/mandates/met-20.json`).
 
-One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` (raw evidence in `examples/desk-pump/`) holds a 10-decision run on PUMP (about 2.5 hours on 10–11 Dec 2026, local execution: 2 buys of $1, 3 refusals: two live R2 refusals at 45.1% and 55.9% round-trip volume and one R2 "can't check", 5 waits; `verify` re-derives all 10 and the 3 hourly roots) plus the paper watchlist.
+One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). With a funded devnet payer, `--exec devnet` runs the same desk on Solana devnet.
+
+**Checked-in runs**, each with its raw evidence (about 550 KB per decision) so `verify` works on a fresh clone; the dashboard shows them:
+
+- [`examples/desk-devnet`](examples/desk-devnet): 11 decisions on Solana devnet under a PUMP mandate ($200/day, $300 cap). Six buys, each one transaction through the [spending limit](https://explorer.solana.com/address/GmqcPizAuAXrLDhc8HmkPXtYArqiyH69Nbt1We8eCbbZ?cluster=devnet) into the venue ([one of them](https://explorer.solana.com/tx/3CuMfxnBVPRsEAETMRHYBvNDF6YBmmjWSdpxhkstLno6xPZkE3p2XemHU2MGMAYsmJvodX2hSayKa1LEg6NrcZcm?cluster=devnet)), and five refusals with their own memos ([R2: one wallet was 47.3% of buys](https://explorer.solana.com/tx/3BXbJQoCSN1vTWhfperRH88LDXZ8jsoxTj6tsXiU1MfV3vq8ApX9RQb67dpE25pKCxFMFcWpjwDZH3HdqRmCUT5C?cluster=devnet)), plus [hourly roots](https://explorer.solana.com/tx/32vB8YhmCE8CZrgSbyCV97q7thGEz8xJB8fo19d687VKVorkc327ymRQwBPwDKWcAvzBSGrxtTkpHYJYtp1RiYsw?cluster=devnet). `npm run verify -- --state examples/desk-devnet --onchain` re-reads all of it from devnet: the limit, 11/11 memos, 4/4 roots, and the six buys to the atomic unit.
+- [`examples/desk-pump`](examples/desk-pump): an earlier 10-decision run on PUMP in LiteSVM (2 buys, two R2 refusals at 45.1% and 55.9% round-trip volume, one R2 "can't check", 5 waits). Its stored inputs pass `--market`: 29,907 candles equal to CoinGecko's, 1,973/1,973 trades found on mainnet.
 
 **Re-derive every decision** from the stored inputs and check hashes, memos, roots and the context carried between decisions. Tampering tests are in [`test/verify.test.ts`](test/verify.test.ts):
 
@@ -267,7 +239,6 @@ One decision per 15-minute slot is the design, so 8 ticks take about two hours (
 npm run verify -- --state state/desk-local
 ```
 
-`examples/desk-pump/` is the checked-in run behind the dashboard snapshot, with its raw evidence (about 550 KB per decision), so `npm run verify -- --state examples/desk-pump` works on a fresh clone. The desk was stopped mid-hour by the old code, so its last decision is re-derived but not under a root, and `verify` says so. The desk now commits the open hour's root when stopped.
 
 **Shadow watchlist.** The same rules in paper mode on several pools at once; every refusal is stored with its evidence:
 
@@ -281,11 +252,7 @@ npm run watch -- --rounds 1
 npm run calibrate
 ```
 
-**Dashboard** at http://localhost:4173:
-
-```bash
-npm run web
-```
+**Dashboard.** `npm run web` shows the checked-in runs; `npm run web -- --live` shows your own runs and reports in `state/`.
 
 **Backtest.** Print the committed results:
 
@@ -316,53 +283,25 @@ src/desk      view assembly from raw responses, tick, local store
 src/chain     LiteSVM / devnet chain, Squads treasury, venue-program client, atomic slice, probes, kill switch
 programs/     harbor-venue: the devnet buy-and-burn pool; harbor-burner: the mainnet burner (CPI into DAMM v2) + fork snapshot
 src/backtest  universe selection, replay engine, report
-src/cli       mandate, tick, desk, watchlist, calibrate, doctor, devnet-controls, fork, verify, backtest-fetch, backtest-run, web
+src/cli       mandate, tick, desk, watchlist, calibrate, doctor, devnet-controls, devnet-burner, fork, verify, backtest-fetch, backtest-run, web
 prereg/       preregistration (committed before the window data was fetched; amendments dated)
 results/      backtest output
 web/          dashboard (static; served by src/cli/web.ts)
 ```
 
-## Three-minute demo script
+## Three-minute demo
 
-**0:00–0:20 · Hook.**
-- Pump.fun commits half its net revenue to buying and burning PUMP ([The Block, Apr 2026](https://www.theblock.co/news/ecosystems/2026-04-28-pump-fun-burns-370-million-pump-399288)). CoinGecko Research counted over $1.4B of token buybacks from 1 Jan to 15 Oct 2025 ([CoinGecko](https://www.coingecko.com/research/publications/token-buybacks)).
-- Someone clicks those buttons. Jupiter's co-founder publicly asked whether its $70M+ of 2025 buybacks did anything ([KuCoin News](https://www.kucoin.com/news/flash/jupiter-co-founder-considers-halting-jup-buybacks-community-proposes-staking-and-protocol-asset-rewards)).
-- Harbor runs a buyback on rules anyone can check, and it cannot overspend even if it is hacked.
-
-**0:20–0:50 · The mandate and the cap.** Open the dashboard's **Onchain controls** tab.
-- The mandate: $20/day, $30 hard cap, 5% participation, 4% premium limit, burn.
-- The multisig, the vault, and the spending limit: amount, remaining, executor and destination.
-- The config transaction's memo carries the mandate hash. "The multisig approved exactly these rules."
-
-**0:50–1:25 · A live slice.** Run `npm run tick`, or show the **Desk** tab.
-- The sizing chain shows each cap and which one binds.
-- The guards show green or red, each with its evidence.
-- A BUY row shows the receipt: the price against the pool's mid (Jupiter quote, or the CPMM on live reserves, both shown), and the atomic transaction that settled it on the venue pool: spend, swap-and-burn, memo.
-
-**1:25–1:55 · Refusals.**
-1. **Data refusal.** In the **Ledger** tab, open a SKIP or WAIT row and read its reason (in the checked-in run, R2 "round-trip 55.9% of volume" on PUMP; watchlist pools show R0 "data is stale" refusals). Its evidence hash is in that hour's Merkle root, onchain.
-2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. Then it tries to take the USDC the venue pool received, and the token program refuses. Click through to the failed transactions on the devnet explorer: the logs show each error. "Even with the executor key stolen, the treasury can only buy and burn, at most the cap, and the key gets nothing."
-3. **The real pool.** Scroll to *The mainnet path, on a mainnet fork*: the same slice through Harbor's burner into the real MET/USDC Meteora DAMM v2 pool (its program bytes and accounts copied from mainnet). 29.45 MET bought and burned, 101.0 bps over the pool's spot, against 101.1 bps predicted from CoinGecko's reserves. "Our cost model, checked against the real AMM program."
-
-**1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
-- Read the warning card first. The headline (cheaper than TWAP in 14/20) is mostly a 48% falling market, and 6 pools never let Harbor buy at all (the Forced column at 100%).
-- What it does support: the premium rule halves the spend in reverted spikes (by design, and at about 57 bps on detrended paths). With the trend removed Harbor is cheaper than TWAP in only 4 of 14 pools. A same-dollars timing comparison looked good but wins just as much on random paths, so we show the null and claim nothing. At $10k/day the caps cost money, which is why `npm run mandate` checks feasibility first.
-- "We preregistered it, ran it, and report what it says, including where it doesn't flatter us."
-
-**2:35–3:00 · Kill switch and close.**
-- In the controls run, a member removes the spending limit, and the desk's next decision is `HALT`.
-- `npm run verify` re-derives every decision from stored CoinGecko data.
-- "CoinGecko data decides every slice, and Squads caps every dollar onchain. Every buy and every refusal gets a receipt."
+The script, timed to the dashboard's tabs, is in [`docs/DEMO.md`](docs/DEMO.md).
 
 ## Limits (read before trusting it)
 
-- **The venue is a test pool, not a buyback venue.** On local and devnet the spending limit pays Harbor's venue program, which burns test tokens on its own constant-product curve. Its reserves start at the live pool's and then move only with Harbor's buys, so its fills are recorded as *settlement*, not as market prices. The receipt's price claims come from the live market at decision time: the Jupiter quote when one was recorded, else the CPMM on live reserves, each against the mid of the same snapshot. It isn't a market: its reserves are virtual, the tokens it burns were minted into it in advance, and the USDC it receives stays there. The mainnet version is the burner, which buys from the real pool; it is proven on a mainnet fork but not deployed, so no live run has bought on mainnet. See [`programs/harbor-venue`](programs/harbor-venue#what-it-is-not).
+- **The venue is a test pool, not a buyback venue.** On local and devnet the spending limit pays Harbor's venue program, which burns test tokens on its own constant-product curve. Its reserves start at the live pool's and then move only with Harbor's buys, so its fills are recorded as *settlement*, not as market prices. The receipt's price claims come from the live market at decision time: the Jupiter quote when one was recorded, else the CPMM on live reserves, each against the mid of the same snapshot. It isn't a market: its reserves are virtual, the tokens it burns were minted into it in advance, and the USDC it receives stays there. The mainnet version is the burner, which buys from the real pool; it is proven on a mainnet fork and deployed on devnet against a test-mint DAMM v2 pool, but not on mainnet, so no live run has bought a real token. See [`programs/harbor-venue`](programs/harbor-venue#what-it-is-not).
 - **Backtest fills are modeled too.** Fills are at the next candle open, plus the CPMM premium, plus decaying displacement from our own buys. Pool depth is reconstructed from the current snapshot under a constant-L assumption, with a turnover floor for collapsed pools. Results are only as good as that model; the sensitivity grid in RESULTS.md shows how much they move. The plan fixed a 30 bps fee for every pool. Reading the seven Meteora DAMM v2 pools' accounts on 11 Dec 2026 shows base fees of 25, 50, 100, 120, 200 and 600 bps, and 4,500 bps on one collapsed pool still in a launch fee schedule (PumpSwap fees were not checked onchain). A fee proportional to spend costs every strategy the same on the same dollars, so the comparisons between strategies stand, but absolute cost figures understate those pools. Live mandates now read a DAMM v2 pool's fee from its account when CoinGecko doesn't list one.
 - **Keyless R1 is weaker.** Without the Analyst key, LP pulls are inferred from reserve snapshots rather than read from liquidity events.
 - **R2 sees at most the last 300 trades.** On a busy pool that can be well under an hour. The pass reason says how many minutes it judged on, and under 10 minutes R2 can't check (so the slice is skipped).
 - **Local memos are not checkable later.** In local mode the chain lives inside the desk process, so `verify` can check that each memo text carries its evidence hash but not that it landed. On devnet, `verify --onchain` re-reads every memo and hourly root from the chain.
 - **Stored inputs are checked against the market only with `--market`, and only partly.** Offline, `verify` proves each decision follows from its stored inputs, but an operator who edited those inputs and recomputed every hash would still pass. `verify --market` re-fetches each decision's settled 1-minute, 15-minute and hourly candles from CoinGecko and compares them both ways (edited, invented or dropped candles all show), and looks up every stored trade's signature on Solana mainnet, checking block time and wallet for a sample. On the PUMP run: 29,907 candles equal field for field, 1,973/1,973 trades found. It does not re-check trade sizes and sides (which R2 weighs), liquidity events (R1) or the pool snapshot, since no source serves reserves as of a past time; an operator could still shade those.
-- **Missing slots are listed, not explained.** `verify` lists every slot between the first and last decision that has no decision, since a dropped decision would leave only that gap. The PUMP run has one (slot 083: the old scheduler's jitter drifted past it; the desk now picks a random time inside each slot).
+- **Missing slots are listed, not explained.** `verify` lists every slot between the first and last decision that has no decision, since a dropped decision would leave only that gap. Each checked-in run has one: slot 083 of the PUMP run (the old scheduler's jitter drifted past it) and slot 033 of the devnet run (a buy that started at 14:34 into slot 032 confirmed after the slot ended, and the next tick was counted from then). The desk now schedules from the slot a tick started in, and decides at once if a slow tick spilled into the next slot.
 - **Cap readings are checked against each other, not re-read.** `verify` chains every recorded cap reading to the one before within a Squads period (the previous reading less the previous fill), so a doctored reading or an unrecorded spend breaks the chain. It can't re-read a local chain afterwards; on devnet, `verify --onchain` also lists every transaction that touched the spending limit and requires each spend to be a BUY in the ledger.
 - **One pinned pool can cost more than the best route.** The destination lock needs a fixed venue. On PUMP, Jupiter's best route quoted 56–60 bps cheaper than the pinned PumpSwap pool at $10 to $1,000 ([`results/calibration.json`](results/calibration.json)), more than any effect the backtest measures. Squads allows several destinations, so a later version could allowlist a few pools and pick the cheapest per slice.
 - **R2's trader baseline is a lower bound.** It is CoinGecko's 24-hour unique traders ÷ 24. Someone who trades in several hours counts once, so a typical hour has more unique traders than that, and the "volume without new traders" check fires less often than its threshold reads. The rule is part of every recorded decision, so changing it means a new rule version, not an edit.

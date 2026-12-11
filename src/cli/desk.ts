@@ -211,6 +211,7 @@ for (const sig of ["SIGINT", "SIGTERM"] as const)
 for (let n = 0; ticks === 0 || n < ticks; n++) {
   if (stopping) break;
   busy = true;
+  const tickStarted = Date.now();
   const t = Math.floor(Date.now() / 1000);
   const hour = Math.floor(t / 3600);
   if (hour !== hourLeaves.hour) {
@@ -324,13 +325,15 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
   const slotSec = m.slotMinutes * 60;
   let wait: number;
   if (interval === slotSec) {
-    // One decision in every slot: the next slot's start plus a random offset inside it, so the time is hard to
-    // predict but no slot is skipped (jitter around the last tick let drift skip one; verify lists such gaps).
-    const next = (Math.floor(Date.now() / 1000 / slotSec) + 1) * slotSec;
+    // One decision in every slot: the slot after the one this tick started in, at a random offset inside it, so
+    // the time is hard to predict but no slot is skipped. Counting from the clock after the tick skipped one when
+    // a slice that started near a slot's end confirmed after it (verify lists such gaps).
+    const next = (Math.floor(tickStarted / 1000 / slotSec) + 1) * slotSec;
+    const left = (next + slotSec - 60) * 1000 - Date.now(); // time left to decide inside that slot
     const offset = jitter ? Math.random() * Math.min(2 * jitter, slotSec - 120) : 0;
-    wait = (next + offset) * 1000 - Date.now();
+    wait = Math.min((next + offset) * 1000 - Date.now(), Math.max(0, left - 5000));
   } else wait = interval * 1000 + (jitter ? Math.round((Math.random() * 2 - 1) * jitter * 1000) : 0);
-  await sleep(Math.max(5000, wait));
+  await sleep(Math.max(interval === slotSec ? 0 : 5000, wait));
 }
 await commitHour();
 console.log(

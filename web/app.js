@@ -109,6 +109,8 @@ function renderDesk(d) {
   const cap = last?.ctx?.onchain;
   const counts = recs.reduce((a, r) => ((a[r.action] = (a[r.action] ?? 0) + 1), a), {});
   const t = d.treasury;
+  // Runs settled on a Harbor program record the settlement on each fill; the oldest example predates the venue.
+  const settledOnProgram = !!t?.venuePool || recs.some((r) => r.fill?.settlement);
   // The cap reading is taken before the decision's own fill; subtract it for what is left now.
   const left = cap?.remainingUsd != null ? Math.max(0, cap.remainingUsd - (last?.fill?.spentUsd ?? 0)) : null;
   el.innerHTML = `
@@ -119,7 +121,7 @@ function renderDesk(d) {
     <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${plural(recs.length, "decision")})</div></div>
     <div class="kpi"><div class="v">${(d.roots ?? []).length}</div><div class="l">hourly Merkle roots committed</div></div>
   </div>
-  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to ${t.venuePool ? "the venue pool, which can only buy and burn" : "the venue (in this run, the stand-in from before the venue program)"}: at most the ${usd(left)} left this period plus a fresh ${usd(t.limit?.amount)} once Squads resets the limit (worst case 2 × the cap, a few minutes apart across the reset), and never to itself. Nothing else in the vault is reachable. Squads multisig ${addrLink(t, t.multisig)}, spending limit ${addrLink(t, t.spendingLimit)} on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
+  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to ${settledOnProgram ? "the venue pool, which can only buy and burn" : "the venue (in this run, the stand-in from before the venue program)"}: at most the ${usd(left)} left this period plus a fresh ${usd(t.limit?.amount)} once Squads resets the limit (worst case 2 × the cap, a few minutes apart across the reset), and never to itself. Nothing else in the vault is reachable. Squads multisig ${addrLink(t, t.multisig)}, spending limit ${addrLink(t, t.spendingLimit)} on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
   ${(d.roots ?? []).length ? `<div class="card"><div class="row"><b>Hourly Merkle roots</b><span class="reason">Each commits every decision of its hour, refusals included. ${t?.chain === "devnet" ? "Re-check them against the chain with <code>npm run verify -- --onchain</code>." : ""}</span></div>${d.roots.map((r) => `<div class="reason mono">${esc(r.hour)}:00 · ${plural(r.decisions, "decision")} · root ${short(r.root, 16)} ${r.signature ? txLink({ signature: r.signature, cluster: t?.chain ?? "local" }) : ""}</div>`).join("")}</div>` : ""}
   ${last ? `<h2>Latest decision · ${time(last.t)}</h2>
   <div class="card">

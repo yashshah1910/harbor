@@ -1,0 +1,23 @@
+{
+ "chain": "devnet",
+ "multisig": "27jWJQ3YdfqWDBH5XvyNKpGRNAtLcvnhkUEYKFN27uE9",
+ "vault": "6siymkuaNZw8ar3NpLkx8RsMBuX6CpzgRzzeongNcdnw",
+ "spendingLimit": "GmqcPizAuAXrLDhc8HmkPXtYArqiyH69Nbt1We8eCbbZ",
+ "executor": "6oZgFxWDmLtJLgtPmttryqRVesWvDW43h6JsXSTnaXDr",
+ "mockUsdcMint": "FGfExjnam6nNpWcCFuhpxMv21wiJNNkpbxvzgHunSLTe",
+ "mockTokenMint": "H3xqqsBdugLwYaymaW7JEZw1nrBKTvnGxcu12zLQJDu8",
+ "limit": {
+  "exists": true,
+  "amount": 300,
+  "remaining": 300,
+  "lastReset": 1796969984,
+  "members": [
+   "6oZgFxWDmLtJLgtPmttryqRVesWvDW43h6JsXSTnaXDr"
+  ],
+  "destinations": [
+   "6hXvSpYsgyqBhBmQFKZDtxymRNSNb6z1qzj5wB7daN8F"
+  ],
+  "mint": "FGfExjnam6nNpWcCFuhpxMv21wiJNNkpbxvzgHunSLTe"
+ },
+ "note": "Solana devnet"
+}
