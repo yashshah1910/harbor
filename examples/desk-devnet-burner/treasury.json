@@ -1,0 +1,27 @@
+{
+ "multisig": "DLv5EtM7X3SybxbytzbsGNPPYtQgPQLYAHjAu4WpDCKz",
+ "vault": "5gWdVqCNa4Pf9sLAywFQU8L4nzS1PasCzdT8kXRMfM5n",
+ "spendingLimit": "2HEJzXiWWph2ny1hnZyZUvUvmwuJv2qwfSAEyLhkaEo4",
+ "executor": "AY2ssBn5Lupar5KjbzWiRT8URgwXPkJNSufack4cGhoV",
+ "venueProgram": "HkgMWJrWGePRBj5Jb4NJHSVDYErpMeinA6ubwsdYstNs",
+ "venuePool": "Fv1wyGp6sj6axo1viF72aWWFuojS2awnHk4JSWFHnR7v",
+ "settlement": "burner",
+ "dammPool": "DVEDLxXaYLMZPiXKbonDekLsf3NuYA73JDvVJuAbLEX8",
+ "mockUsdcMint": "7ihvyHFd47Ag8uubAVx1BAJcdUqoCvoUDdk8ejtqkqcn",
+ "mockTokenMint": "99mt2qDra9paPmwx1vm1wNYJR1M6AxPqX2jsq8qqtvx4",
+ "limit": {
+  "exists": true,
+  "amount": 300,
+  "remaining": 300,
+  "lastReset": 1796992912,
+  "members": [
+   "AY2ssBn5Lupar5KjbzWiRT8URgwXPkJNSufack4cGhoV"
+  ],
+  "destinations": [
+   "Fv1wyGp6sj6axo1viF72aWWFuojS2awnHk4JSWFHnR7v"
+  ],
+  "mint": "7ihvyHFd47Ag8uubAVx1BAJcdUqoCvoUDdk8ejtqkqcn"
+ },
+ "chain": "devnet",
+ "note": "Solana devnet: the spending limit pays Harbor's burner, which buys through a DAMM v2 pool of test mints and burns"
+}

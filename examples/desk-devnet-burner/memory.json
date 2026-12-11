@@ -1,0 +1,25 @@
+{
+  "mandateHash": "1b51e73e3a0a283636971d45d56458950262a9a45a4f0750d808cc15fb69df1c",
+  "ledger": {
+    "day": 20798,
+    "carryIn": 0,
+    "spent": 6.546756,
+    "startSlot": 50
+  },
+  "state": {
+    "cooldowns": [],
+    "pausedUntil": null,
+    "pauseReason": null
+  },
+  "lHistory": [],
+  "totals": {
+    "spentUsd": 6.546756,
+    "tokensBought": 2787.565912,
+    "tokensBurned": 2772.3085250000004,
+    "buys": 4,
+    "skips": 7,
+    "waits": 0,
+    "pauses": 0,
+    "forfeitedUsd": 0
+  }
+}

@@ -1,0 +1,26 @@
+[
+ {
+  "hour": "2026-12-11T12",
+  "root": "c9f4b402080cfa1a244544a78545abbc32e8e1a1de0134dcfd171e17618bc936",
+  "decisions": 2,
+  "signature": "E5j4FvVbAGytwUbTzaJgFkq3rqJvVGEJ6pfdmdT42AuoEMJ2GJ9jRTVADTFK33hQVC1noF8ykQHxgVSyR3HaZmm"
+ },
+ {
+  "hour": "2026-12-11T13",
+  "root": "89a3f568fae73bb16876170484f729085fc9c23639636d33aeac0cc9c8ec4df0",
+  "decisions": 4,
+  "signature": "2Zt5CtSDRs9evY8YLDmpQwvVSmmbF9dSG7LShoLiK3McYkJ4jZ4ZmT5pKfQHVgPoZJhgKNiPSYtjAiePp4YevoiK"
+ },
+ {
+  "hour": "2026-12-11T14",
+  "root": "ee2b3ed49312b498c0118564b3b56805c08c5cfc201f3c0798f608e0b309fff4",
+  "decisions": 4,
+  "signature": "5pyvS5Ubb91xPvVWmyVULCxRh3cKnQ3qr3gLAV8YKNijiwXDsbSSqUmCo9ENqumYyDAwKP56uYEpj5hrYBn7gTfj"
+ },
+ {
+  "hour": "2026-12-11T15",
+  "root": "160c0f2a1c218aff8b1487375f004c90cc20aae45f9aba517412a05314d912d4",
+  "decisions": 1,
+  "signature": "3FZnGtg1hejDfGuKbgQMkYcJ1vS1sLcSWGezwK2bfsjgkWKGiAdrktU99Z4dwygMxbgadZH94YARnEtixrrAoUTu"
+ }
+]

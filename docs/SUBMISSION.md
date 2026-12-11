@@ -60,13 +60,21 @@ preregistered backtest.
     is a constant-product pool with no withdraw and no admin, used where test tokens have no market.
 - **One atomic transaction per slice, signed by the executor alone:** `spendingLimitUse` → swap and burn with a
   slippage floor set from the market → memo with the evidence hash. If any step fails, nothing moves.
-- **A live desk on devnet** ([`examples/desk-devnet`](../examples/desk-devnet)): 11 decisions under a PUMP mandate,
-  6 buys each settled in one transaction through the [spending limit](https://explorer.solana.com/address/GmqcPizAuAXrLDhc8HmkPXtYArqiyH69Nbt1We8eCbbZ?cluster=devnet) ([one](https://explorer.solana.com/tx/3CuMfxnBVPRsEAETMRHYBvNDF6YBmmjWSdpxhkstLno6xPZkE3p2XemHU2MGMAYsmJvodX2hSayKa1LEg6NrcZcm?cluster=devnet)), 5 refusals
-  with their own memos ([one wallet was 47.3% of buys](https://explorer.solana.com/tx/3BXbJQoCSN1vTWhfperRH88LDXZ8jsoxTj6tsXiU1MfV3vq8ApX9RQb67dpE25pKCxFMFcWpjwDZH3HdqRmCUT5C?cluster=devnet)), and [hourly Merkle roots](https://explorer.solana.com/tx/32vB8YhmCE8CZrgSbyCV97q7thGEz8xJB8fo19d687VKVorkc327ymRQwBPwDKWcAvzBSGrxtTkpHYJYtp1RiYsw?cluster=devnet).
-  `npm run verify -- --state examples/desk-devnet --onchain` re-reads the limit, 11/11 memos, 4/4 roots and every
-  buy to the atomic unit from devnet. A second run on a thinner pool
-  ([`examples/desk-devnet-codec`](../examples/desk-devnet-codec)) never bought: it waited, refused routes 54–72 bps
-  worse than CoinGecko's model, and one BUY was stopped by the market floor before it was sent.
+- **A live desk on devnet, settling through the burner**
+  ([`examples/desk-devnet-burner`](../examples/desk-devnet-burner)): 11 decisions on PUMP's live CoinGecko data.
+  4 buys, each one transaction in which the [spending limit](https://explorer.solana.com/address/2HEJzXiWWph2ny1hnZyZUvUvmwuJv2qwfSAEyLhkaEo4?cluster=devnet)
+  paid the burner, which bought test tokens from a DAMM v2 pool on devnet and burned them all
+  ([one](https://explorer.solana.com/tx/3LS1cyUsPKkcgRyD59ncZXbPQPErXmHJdvsXpU4qhJnzJDDZhdDDxbW8uJTJyhPy4YshmXAxVLGVHE3oxVQU6Qip?cluster=devnet)).
+  3 slices were refused by the onchain floor when PUMP fell 1–3% and the test pool, which has no arbitrageurs,
+  didn't follow ([one](https://explorer.solana.com/tx/4uS3Yr32AxkcdettjaV1E8dr3zSrxCMnkAVi8TapVoua7AfM1Vkhfxfk5SRBLPmXrHcWkAKbiV7RjR7NUiUZNtgZ?cluster=devnet)),
+  and 4 by the rules (stale data, one wallet at 37% and 48% of buys). `npm run verify -- --state examples/desk-devnet-burner --onchain`
+  re-reads the limit, 11/11 memos, 4/4 [hourly Merkle roots](https://explorer.solana.com/tx/E5j4FvVbAGytwUbTzaJgFkq3rqJvVGEJ6pfdmdT42AuoEMJ2GJ9jRTVADTFK33hQVC1noF8ykQHxgVSyR3HaZmm?cluster=devnet)
+  and each buy and burn to the atomic unit. The example stops at 15:00 UTC: the machine running the desk then
+  slept, and the next root landed later than `verify` accepts (the README says what came after).
+- **Two earlier devnet runs settled on the venue.** [`examples/desk-devnet`](../examples/desk-devnet): 6 buys and
+  5 refusals ([one wallet was 47.3% of buys](https://explorer.solana.com/tx/3BXbJQoCSN1vTWhfperRH88LDXZ8jsoxTj6tsXiU1MfV3vq8ApX9RQb67dpE25pKCxFMFcWpjwDZH3HdqRmCUT5C?cluster=devnet)).
+  [`examples/desk-devnet-codec`](../examples/desk-devnet-codec), on a thinner pool, never bought: it waited,
+  refused routes 54–72 bps worse than CoinGecko's model, and one BUY was stopped by the market floor before it was sent.
 - **The controls on devnet** ([all transactions](../web/data/controls-devnet.json)):
   [overspend](https://explorer.solana.com/tx/5VMq55db7nCbXcrdHL8sY2JXLJhcPsCnZi3cnzgtqsoynZuM77srh96PRg6Sz1uNZSe1ynJfdscDZj5k7kdatGCg?cluster=devnet) → `SpendingLimitExceeded`;
   [paying the executor](https://explorer.solana.com/tx/1wYt1mB9fWKZnHRc8dKaKk1FN96kJzJdLaWFmDXyC8BNfobyXUFoGT46cfucDSNof7E56mkJBFgx2WDiWR5eydq?cluster=devnet) → `InvalidDestination`;
@@ -87,7 +95,7 @@ and the known limits are listed in [`results/RESULTS.md`](../results/RESULTS.md)
 
 ## Links
 
-- Code: this repository. Quickstart (no keys or wallet): `npm install && npm test`, then `npm run verify -- --state examples/desk-devnet`, `npm run devnet:controls`, `npm run fork`, `npm run web`.
+- Code: this repository. Quickstart (no keys or wallet): `npm install && npm test`, then `npm run verify -- --state examples/desk-devnet-burner`, `npm run devnet:controls`, `npm run fork`, `npm run web`.
 - Dashboard: `npm run web` (http://localhost:4173), from the checked-in runs.
 - Demo video: _link to add_. Script: [`docs/DEMO.md`](DEMO.md).
 

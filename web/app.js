@@ -68,7 +68,7 @@ let lastSig = "";
 let deskChoice = new URLSearchParams(location.search).get("desk");
 function mainDesk() {
   if (!S.desks?.length) return null;
-  return S.desks.find((d) => d.name === deskChoice) ?? S.desks.find((d) => d.name === "devnet") ?? S.desks.find((d) => d.name === "local") ?? S.desks[0];
+  return S.desks.find((d) => d.name === deskChoice) ?? S.desks.find((d) => d.name === "devnet-burner") ?? S.desks.find((d) => d.name === "devnet") ?? S.desks.find((d) => d.name === "local") ?? S.desks[0];
 }
 
 function render() {
