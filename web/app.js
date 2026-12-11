@@ -25,15 +25,20 @@ const ages = (s) => failed(String(s)).replace(/(\d+)s old/g, (_, n) => (n >= 360
 
 const addrLink = (t, a) => (t?.chain === "devnet" ? `<a class="mono" href="https://explorer.solana.com/address/${esc(a)}?cluster=devnet" target="_blank" rel="noopener">${short(a, 12)}</a>` : `<span class="mono">${short(a, 12)}</span>`);
 
-// The receipt. Price claims come from the live market at decision time: the recorded Jupiter quote when there is one,
-// else the CPMM on the pool's live reserves, each against the mid of the same reserve snapshot. A local/devnet fill
-// on the venue pool is shown apart, as settlement: that pool's reserves move only with Harbor's own buys.
+// The receipt. The spending limit pays one pinned pool, so the headline price is that pool's: the CPMM on its live
+// reserves, against the mid of the same snapshot. Jupiter's best route across all pools (what the desk recorded as
+// its quote) is shown apart, as a price the destination lock can't reach. A local/devnet fill on the venue pool is
+// settlement: that pool's reserves move only with Harbor's own buys.
+const pinnedBps = (f) => (f.cpmmPrice && f.arrivalPrice ? (f.cpmmPrice / f.arrivalPrice - 1) * 1e4 : f.isBps);
 function receiptHtml(f, memo) {
-  const src = f.priceSource === "jupiter" ? "Jupiter quote" : f.priceSource === "cpmm" ? "CPMM on live reserves" : "fill";
-  const both = f.priceSource && f.cpmmPrice ? ` CPMM on live reserves ${f.cpmmPrice.toPrecision(5)}${f.jupiterPrice ? `, Jupiter ${f.jupiterPrice.toPrecision(5)} (${bps((f.jupiterPrice / f.cpmmPrice - 1) * 1e4)} bps vs the pool alone)` : ", no Jupiter quote recorded"}.` : "";
-  const extra = `${f.vsRecentVwapBps != null ? `, ${bps(f.vsRecentVwapBps)} bps vs the last 5 min of trades` : ""}${f.slotParticipation != null ? `, ${pct(f.slotParticipation, 2)} of slot volume` : ""}`;
+  const price = f.cpmmPrice ?? f.fillPrice;
+  const src = f.cpmmPrice ? "the pinned pool, on its live reserves" : f.priceSource === "jupiter" ? "Jupiter quote" : "fill";
+  // Recorded against the stored fill price; restate it for the pinned pool's price.
+  const vsRecent = f.vsRecentVwapBps != null ? ((1 + f.vsRecentVwapBps / 1e4) * (price / f.fillPrice) - 1) * 1e4 : null;
+  const extra = `${vsRecent != null ? `, ${bps(vsRecent)} bps vs the last 5 min of trades` : ""}${f.slotParticipation != null ? `, ${pct(f.slotParticipation, 2)} of slot volume` : ""}`;
+  const route = f.jupiterPrice && f.cpmmPrice ? ` <span class="muted">Best route across all pools (Jupiter) ${f.jupiterPrice.toPrecision(5)}, ${bps((f.jupiterPrice / f.cpmmPrice - 1) * 1e4)} bps vs the pinned pool: not reachable, since the spending limit pays one pool.</span>` : "";
   const settle = f.settlement ? `<div class="reason">Settled onchain on the venue pool: ${f.settlement.tokensBurned.toFixed(2)} test tokens burned at ${f.settlement.price.toPrecision(5)} ${txLink(memo)}</div>` : memo ? ` ${txLink(memo)}` : "";
-  return `<p><b>Bought</b> ${usd(f.spentUsd)} at ${f.fillPrice.toPrecision(5)} (${src}): ${bps(f.isBps)} bps vs the pool mid${extra}.${both}${settle}</p>`;
+  return `<p><b>Bought</b> ${usd(f.spentUsd)} at ${price.toPrecision(5)} (${src}): ${bps(pinnedBps(f))} bps vs the pool mid${extra}.${route}${settle}</p>`;
 }
 
 let S = null;
@@ -49,8 +54,13 @@ async function load() {
     const snap = await get("data/snapshot.json");
     S = { mandate: null, desks: snap?.desks ?? [], watch: snap?.watch ?? [], source: snap ? `snapshot ${snap.generatedAt}` : "none", controls: (await get("data/controls-devnet.json")) ?? (await get("data/controls-local.json")), fork: await get("data/fork.json"), burnerDevnet: await get("data/burner-devnet.json"), backtest: await get("data/backtest.json"), calibration: await get("data/calibration.json") };
   }
+  // Re-render only when the data changed, so an expanded row stays open (the page polls every minute).
+  const sig = JSON.stringify([S.source, S.desks.map((d) => [d.name, d.records.length, d.records.at(-1)?.sliceId]), S.watch.map((w) => w.records?.at(-1)?.sliceId)]);
+  if (sig === lastSig) return;
+  lastSig = sig;
   render();
 }
+let lastSig = "";
 
 let deskChoice = new URLSearchParams(location.search).get("desk");
 function mainDesk() {
@@ -122,8 +132,8 @@ function renderDesk(d) {
   <div class="kpis">
     <div class="kpi"><div class="v">${usd(left)}</div><div class="l">left under the onchain cap after the latest decision${t ? ` (of ${usd(t.limit?.amount)})` : ""}</div></div>
     <div class="kpi"><div class="v">${usd(tot.spentUsd)}</div><div class="l">spent since start</div></div>
-    <div class="kpi"><div class="v">${(tot.tokensBurned ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</div><div class="l">tokens bought and burned</div></div>
-    <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${plural(recs.length, "decision")})</div></div>
+    <div class="kpi"><div class="v">${(tot.tokensBurned ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</div><div class="l">${recs.some((r) => r.fill?.mode === "fork") ? "tokens bought and burned (on a mainnet fork)" : "test tokens burned (not mainnet)"}</div></div>
+    <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${plural(recs.length, "decision")}${(counts.PAUSE ?? 0) + (counts.HALT ?? 0) ? `, ${(counts.PAUSE ?? 0) + (counts.HALT ?? 0)} paused or halted` : ""})</div></div>
     <div class="kpi"><div class="v">${(d.roots ?? []).length}</div><div class="l">hourly Merkle roots committed</div></div>
   </div>
   ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to ${settledOnProgram ? "the venue pool, which can only buy and burn" : "the venue (in this run, the stand-in from before the venue program)"}: at most the ${usd(left)} left this period plus a fresh ${usd(t.limit?.amount)} once Squads resets the limit (worst case 2 × the cap, a few minutes apart across the reset), and never to itself. Nothing else in the vault is reachable. Squads multisig ${addrLink(t, t.multisig)}, spending limit ${addrLink(t, t.spendingLimit)} on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
@@ -148,10 +158,10 @@ function renderLedger(d) {
   const rows = [...d.records].reverse();
   el.innerHTML = `<p class="note">Every decision, newest first: buys, refusals and waits. Each carries the hash of its full evidence (the parsed CoinGecko responses it used, each with its raw sha256), memo'd onchain and rolled into an hourly Merkle root. <code>npm run verify</code> re-derives each one. Click a row for the rule evidence.</p>
   <div class="table-wrap"><table>
-  <thead><tr><th>Time (UTC)</th><th>Action</th><th class="num">Slice</th><th>Binding</th><th>Reason</th><th class="num">Premium</th><th class="num">vs mid (bps)</th><th>Onchain</th></tr></thead>
+  <thead><tr><th>Time (UTC)</th><th>Action</th><th class="num">Slice</th><th>Binding</th><th>Reason</th><th class="num">Premium</th><th class="num" title="the pinned pool's price for this size vs its mid, from the same reserve snapshot">Pinned pool vs mid (bps)</th><th>Onchain</th></tr></thead>
   <tbody>${rows
     .map(
-      (r, i) => `<tr class="click" data-i="${i}"><td class="mono">${time(r.t)}</td><td>${pill(r.action)}</td><td class="num">${r.fill ? usd(r.fill.spentUsd) : r.decision.sizing ? `<span class="muted">${usd(r.decision.sizing.raw)}</span>` : ""}</td><td>${esc(r.decision.sizing?.binding ?? "")}</td><td class="reason">${r.fill ? esc(r.fill.priceSource === "jupiter" ? "receipt: Jupiter quote" : r.fill.priceSource === "cpmm" ? "receipt: CPMM on live reserves" : "bought") + (r.fill.settlement ? esc(", settled on the venue") : "") : esc(ages(r.reason))}</td><td class="num">${pct(r.market.premium, 2)}</td><td class="num">${r.fill ? bps(r.fill.isBps) : ""}</td><td>${txLink(r.memo)}</td></tr>`,
+      (r, i) => `<tr class="click" data-i="${i}"><td class="mono">${time(r.t)}</td><td>${pill(r.action)}</td><td class="num">${r.fill ? usd(r.fill.spentUsd) : r.decision.sizing ? `<span class="muted">${usd(r.decision.sizing.raw)}</span>` : ""}</td><td>${esc(r.decision.sizing?.binding ?? "")}</td><td class="reason">${r.fill ? esc(r.fill.cpmmPrice ? "receipt: pinned pool on live reserves" : r.fill.priceSource === "jupiter" ? "receipt: Jupiter quote" : "bought") + (r.fill.settlement ? esc(", settled on the venue") : "") : esc(ages(r.reason))}</td><td class="num">${pct(r.market.premium, 2)}</td><td class="num">${r.fill ? bps(pinnedBps(r.fill)) : ""}</td><td>${txLink(r.memo)}</td></tr>`,
     )
     .join("")}</tbody></table></div>`;
   el.querySelectorAll("tr.click").forEach((tr) =>
@@ -204,7 +214,7 @@ function renderWatch() {
       </tr>`;
     })
     .join("");
-  el.innerHTML = `<p class="note">The same rules as the desk, run in paper mode on several pools at once. Nothing is bought. Every decision is stored with the CoinGecko data it was made from (parsed responses, each with its raw sha256), and its evidence hash, so each refusal was on record before anyone knew whether it was right. R2 refuses volume concentrated in few wallets (round trips, one dominant buyer, few effective traders). On busy pools much of that is arbitrage bots, not wash trading, so R2 is conservative by design; its refusal rate per pool is in the second-to-last column.</p>
+  el.innerHTML = `${S.watchSource === "snapshot" ? `<p class="note">A snapshot of the operator's watchlist (<code>web/data/snapshot.json</code>); its evidence is not checked in. Run <code>npm run watch</code>, then <code>npm run web -- --live</code>, for your own.</p>` : ""}<p class="note">The same rules as the desk, run in paper mode on several pools at once. Nothing is bought. Every decision is stored with the CoinGecko data it was made from (parsed responses, each with its raw sha256), and its evidence hash, so each refusal was on record before anyone knew whether it was right. R2 refuses volume concentrated in few wallets (round trips, one dominant buyer, few effective traders). On busy pools much of that is arbitrage bots, not wash trading, so R2 is conservative by design; its refusal rate per pool is in the second-to-last column.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Token</th><th>Latest</th><th>Why</th><th>Reserve</th><th>Premium vs 7d VWAP</th><th>Buy / refuse / wait</th><th>Share of decisions each guard refused or couldn't check</th><th>Decided · evidence</th></tr></thead>
     <tbody>${rows}</tbody>
@@ -281,8 +291,8 @@ function renderBacktest() {
     <span class="reason">${b.drivers.untested.length} of ${s.pools} pools never tested Harbor: too thin for even one $1 slice, so 100% of their budget was forced after the window (Forced column). On the ${b.drivers.testedSummary.pools} tested pools: ${line(b.drivers.testedSummary)}
     The median pool moved ${pct(b.drivers.medianWindowReturn, 0)}, so spending later won. Mean gap on tested pools ${bps(b.drivers.steps.mean.total)} bps = caps and deferral ${bps(b.drivers.steps.mean.capsAndDeferral)} + premium rule ${bps(b.drivers.steps.mean.premiumRule)} + guards ${bps(b.drivers.steps.mean.guards)}.<br>
     The premium rule's step is largely drift too (median ${bps(b.drivers.steps.median.premiumRule)} bps; caps and deferral median ${bps(b.drivers.steps.median.capsAndDeferral)}).<br>
-    <b>No evidence of timing skill.</b> A same-dollars comparison gives Harbor ${bps(b.drivers.matched.medianBps)} bps, but randomized (sign-flipped) price paths give it ${b.exploratoryDetrended.drivers.nullMatched.map((x) => bps(x.medianBps, 0)).join(", ")} bps: the benchmark favours Harbor by construction.<br>
-    <b>With the trend removed</b> (exploratory): ${line(b.exploratoryDetrended.summary)}<br>
+    <b>No evidence of timing skill.</b> A same-dollars comparison gives Harbor ${bps(b.drivers.matched.medianBps)} bps, but randomized (sign-flipped) price paths give it ${(b.exploratoryDetrended?.drivers?.nullMatched ?? []).map((x) => bps(x.medianBps, 0)).join(", ")} bps: the benchmark favours Harbor by construction.<br>
+    ${b.exploratoryDetrended ? `<b>With the trend removed</b> (exploratory): ${line(b.exploratoryDetrended.summary)}<br>` : ""}
     <b>At $10k/day the caps cost money:</b> ${line(b.fixedBudgets["$10000/day"])}</span></div>` : ""}
   <div class="grid2">
     <div class="card"><b>Whole window (preregistered).</b> ${line(s)}<br><span class="reason">Significant vs TWAP: ${s.significantlyBetterThanTwap} better, ${s.significantlyWorseThanTwap} worse.</span></div>

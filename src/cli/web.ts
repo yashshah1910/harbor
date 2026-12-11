@@ -58,9 +58,11 @@ function state() {
     mandateHash: mandateHash(m),
     desks: found.length ? found : snapshot?.desks ?? [],
     watch: (() => {
-      const w = watch();
+      // The operator's own watchlist only with --live: its evidence lives in state/watch, which isn't checked in.
+      const w = live ? watch() : [];
       return w.length ? w : snapshot?.watch ?? [];
     })(),
+    watchSource: live && watch().length ? "state/watch" : "snapshot",
     source: found.length ? `${DESK_ROOT}/` : snapshot ? `snapshot ${snapshot.generatedAt}` : "none",
     controls: report("controls-devnet") ?? report("controls-local"),
     controlsLocal: report("controls-local"),

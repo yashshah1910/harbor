@@ -64,7 +64,9 @@ preregistered backtest.
   6 buys each settled in one transaction through the [spending limit](https://explorer.solana.com/address/GmqcPizAuAXrLDhc8HmkPXtYArqiyH69Nbt1We8eCbbZ?cluster=devnet) ([one](https://explorer.solana.com/tx/3CuMfxnBVPRsEAETMRHYBvNDF6YBmmjWSdpxhkstLno6xPZkE3p2XemHU2MGMAYsmJvodX2hSayKa1LEg6NrcZcm?cluster=devnet)), 5 refusals
   with their own memos ([one wallet was 47.3% of buys](https://explorer.solana.com/tx/3BXbJQoCSN1vTWhfperRH88LDXZ8jsoxTj6tsXiU1MfV3vq8ApX9RQb67dpE25pKCxFMFcWpjwDZH3HdqRmCUT5C?cluster=devnet)), and [hourly Merkle roots](https://explorer.solana.com/tx/32vB8YhmCE8CZrgSbyCV97q7thGEz8xJB8fo19d687VKVorkc327ymRQwBPwDKWcAvzBSGrxtTkpHYJYtp1RiYsw?cluster=devnet).
   `npm run verify -- --state examples/desk-devnet --onchain` re-reads the limit, 11/11 memos, 4/4 roots and every
-  buy to the atomic unit from devnet.
+  buy to the atomic unit from devnet. A second run on a thinner pool
+  ([`examples/desk-devnet-codec`](../examples/desk-devnet-codec)) never bought: it waited, refused routes 54–72 bps
+  worse than CoinGecko's model, and one BUY was stopped by the market floor before it was sent.
 - **The controls on devnet** ([all transactions](../web/data/controls-devnet.json)):
   [overspend](https://explorer.solana.com/tx/5VMq55db7nCbXcrdHL8sY2JXLJhcPsCnZi3cnzgtqsoynZuM77srh96PRg6Sz1uNZSe1ynJfdscDZj5k7kdatGCg?cluster=devnet) → `SpendingLimitExceeded`;
   [paying the executor](https://explorer.solana.com/tx/1wYt1mB9fWKZnHRc8dKaKk1FN96kJzJdLaWFmDXyC8BNfobyXUFoGT46cfucDSNof7E56mkJBFgx2WDiWR5eydq?cluster=devnet) → `InvalidDestination`;
