@@ -1,7 +1,7 @@
 # Submission draft (Trading & Financial Markets track)
 
-Draft answers for the submission form. Numbers marked ⟨…⟩ are filled in from `results/RESULTS.md`
-and the live desk before submitting.
+Draft answers for the submission form. Backtest numbers come from `results/RESULTS.md`; onchain links are
+devnet transactions recorded by `npm run devnet:controls -- --devnet`.
 
 ## Project name and one-line pitch
 
@@ -43,12 +43,16 @@ its pool at all.
 - **One atomic transaction per slice:** `spendingLimitUse` → swap → `burnChecked` of everything bought → memo
   with the evidence hash. If any step fails, nothing moves.
 - **Memos for refusals,** and hourly Merkle roots of all decisions.
-- **Proven against the mainnet Squads v4 program** (pinned sha256), in LiteSVM:
-  - overspend → `SpendingLimitExceeded`;
-  - paying anyone but the venue (including the executor itself) → `InvalidDestination`;
-  - `RemoveSpendingLimit` → the desk halts.
-
-  ⟨With a funded payer, the same runs on devnet, with explorer links.⟩
+- **Run on Solana devnet**, against the Squads v4 program deployed there
+  ([spending limit](https://explorer.solana.com/address/23frLWyHrXv6UA3b4eJeaMh1kM59s6UAsxxHkn9tC1Mx?cluster=devnet); all transactions in
+  [`web/data/controls-devnet.json`](../web/data/controls-devnet.json)):
+  - [one atomic slice](https://explorer.solana.com/tx/65heCib4Ra5SSriubDQ5Fs1W8qwai6rjjhio6ajzGS3GgC1UJgB1RE7wV2DZmh9TwDsVnWtTWSoeDkub74ecHgur?cluster=devnet): $3 through the limit, tokens bought and burned, memo;
+  - [overspend](https://explorer.solana.com/tx/17SCvaLvxDcndLB4UXPWaG9cojMGGfjE14JwHEEWyzHukzbS92hzqNrPDHZqeESVXQhKZK15khp1yN8HTpncfaG?cluster=devnet) → `SpendingLimitExceeded`, a failed transaction kept onchain;
+  - [paying the executor itself](https://explorer.solana.com/tx/4ypLxtJNCZHxsQWkGuLPRzzLi1UJhc2pxKMjcSg1J6VNu7siTbqoRigoyjVrsBjE11r39nD6KTfiXZZFZUy6WumZ?cluster=devnet) → `InvalidDestination`;
+  - [`RemoveSpendingLimit`](https://explorer.solana.com/tx/5LmeWfMQpyupB7JfnURY8ZfoknZJSvogQzYGjBM5EqijEnf13w626jv6vtR438kERBVT1obAaEa1VrGVJje5b8LC?cluster=devnet) → the desk decides `HALT`, and
+    [a spend afterwards](https://explorer.solana.com/tx/5A2BLmcPgFxdLSC9QyaXiYboZ2ETfoivYJeT5Bpp14RgpGsCDQcATLZe7EYffTXD22rA9WA6MnaWLQeq7rXUF919?cluster=devnet) fails.
+- **And against the mainnet Squads v4 build** (pinned sha256) in LiteSVM, keyless, in the test suite. Devnet runs a
+  different build, so the controls are shown on both. All tokens are test tokens; nothing touches mainnet.
 
 ## Feedback on building with the CoinGecko API (optional)
 
