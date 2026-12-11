@@ -34,6 +34,22 @@ if (!listed) {
 const pf = await g.get(`/networks/solana/pools/${listed.address}`, { include: "base_token,quote_token,dex", include_composition: "true" });
 const pool = parsePool(pf);
 const feePct = Number(pf.data?.data?.attributes?.pool_fee_percentage);
+// The fee drives the impact model and R6. CoinGecko doesn't list it for every pool; for a Meteora DAMM v2 pool,
+// read the base fee from the pool account itself (read-only), rather than assume one.
+let poolFeeBps = 30;
+let feeSource = "assumed (CoinGecko lists no fee for this pool)";
+if (Number.isFinite(feePct) && feePct > 0) {
+  poolFeeBps = Math.round(feePct * 100);
+  feeSource = "CoinGecko";
+} else if (pool.dex === "meteora-damm-v2") {
+  const { Connection, PublicKey } = await import("@solana/web3.js");
+  const { decodeDammPool } = await import("../chain/burner.js");
+  const acct = await new Connection(process.env.SOLANA_MAINNET_RPC || "https://api.mainnet-beta.solana.com", "confirmed").getAccountInfo(new PublicKey(pool.address));
+  if (acct) {
+    poolFeeBps = Number(decodeDammPool(Buffer.from(acct.data)).baseFeeNumerator) / 1e5;
+    feeSource = "the pool account's base fee (Solana mainnet)";
+  }
+}
 if (!CPMM.has(pool.dex)) console.log(yellow(`warning: ${pool.dex} is not constant-product; the impact model and R6 will be approximate.`));
 
 const tok = await g.get(`/networks/solana/tokens/${mint}`, {});
@@ -49,7 +65,7 @@ const m: Mandate = demoMandate({
   name: `${symbol.toLowerCase()}-buyback`,
   token: { mint, symbol, decimals },
   pool: pool.address,
-  poolFeeBps: Number.isFinite(feePct) && feePct > 0 ? Math.round(feePct * 100) : 30,
+  poolFeeBps,
   dailyBudgetUsd: budget,
   hardCapUsd: Math.round((1 + 0.5) * budget * 1e6) / 1e6,
   // The multisig approves the authorities as they are today; any change later pauses the desk (R5).
@@ -63,7 +79,7 @@ if (problems.length) {
 }
 
 console.log(bold(`${symbol} buyback mandate`) + dim(` · ${pool.name} on ${pool.dex} · ${pool.address}`));
-console.log(`  reserve ${usd(pool.reserveUsd)} (quote side ${usd(yEff)}) · 28-day median volume ${usd(adtv28)}/day · fee ${m.poolFeeBps} bps`);
+console.log(`  reserve ${usd(pool.reserveUsd)} (quote side ${usd(yEff)}) · 28-day median volume ${usd(adtv28)}/day · fee ${m.poolFeeBps} bps (${feeSource})`);
 console.log(`  budget ${usd(budget)}/day · onchain cap H ${usd(m.hardCapUsd)}/day · carry up to ${usd(m.carryCap * budget)}`);
 if (info.mintAuthority && info.mintAuthority !== "no") console.log(yellow(`  note: mint authority is set (${info.mintAuthority}); buying back a token whose supply can still grow is the treasury's call`));
 if (info.freezeAuthority && info.freezeAuthority !== "no") console.log(yellow(`  note: freeze authority is set (${info.freezeAuthority})`));
@@ -84,11 +100,12 @@ if (flag("write")) {
     console.log(red("\nCoinGecko returned no mint/freeze authority for this token, so R5 has no baseline; not writing mandate.json"));
     process.exit(1);
   }
-  if (existsSync("mandate.json") && !flag("force")) {
-    console.log(red("\nmandate.json exists; pass --force to replace it"));
+  const out = arg("out", "mandate.json")!;
+  if (existsSync(out) && !flag("force")) {
+    console.log(red(`\n${out} exists; pass --force to replace it`));
     process.exit(1);
   }
-  writeFileSync("mandate.json", JSON.stringify(m, null, 2) + "\n");
-  console.log(green(`\nwrote mandate.json (hash ${mandateHash(m).slice(0, 16)}…). npm run tick / desk / verify now use it.`));
+  writeFileSync(out, JSON.stringify(m, null, 2) + "\n");
+  console.log(green(`\nwrote ${out} (hash ${mandateHash(m).slice(0, 16)}…).${out === "mandate.json" ? " npm run tick / desk / verify now use it." : ` Pass --mandate ${out} to tick / desk.`}`));
 } else console.log(dim("\n(pass --write to save it as mandate.json)"));
 console.log(dim("Data by CoinGecko API"));
