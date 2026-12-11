@@ -145,6 +145,16 @@ describe("verify", () => {
     writeFileSync(join(dir, "ledger.jsonl"), lines.join("\n") + "\n");
   });
 
+  it("lists decisions left without a memo in a run that memos", () => {
+    const lines = ledgerLines();
+    const recs = lines.map((l) => JSON.parse(l));
+    const memoed = recs.map((r, i) => (i === 1 ? r : { ...r, memo: r.memo ?? { signature: "local:x", cluster: "local", text: `harbor:v1|${r.evidenceHash}` } }));
+    delete memoed[1].memo;
+    writeFileSync(join(dir, "ledger.jsonl"), memoed.map((r) => JSON.stringify(r)).join("\n") + "\n");
+    expect(verifyStore(m, new DeskStore(dir)).unmemoed).toEqual([recs[1].sliceId]);
+    writeFileSync(join(dir, "ledger.jsonl"), lines.join("\n") + "\n");
+  });
+
   it("catches a decision recorded under another mandate", () => {
     const other = demoMandate({ dailyBudgetUsd: 40, hardCapUsd: 60 });
     expect(verifyStore(other, new DeskStore(dir)).problems.length).toBeGreaterThan(0);

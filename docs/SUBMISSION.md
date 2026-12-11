@@ -88,6 +88,6 @@ The script is in the README ("Three-minute demo script"). Shot list:
 3. **Onchain controls** tab: the seven steps, the `SpendingLimitExceeded` and `InvalidDestination` refusals,
    HALT after the kill switch, then the mainnet-fork card: the burner buying from the real DAMM v2 pool.
 4. **Ledger** and **Watchlist** tabs: a refusal and its evidence hash, then `npm run verify` passing (offline),
-   and `--market` (needs network: CoinGecko and the public Solana mainnet RPC) re-checking the stored candles and trades.
+   and `--market` (needs network: CoinGecko and the public Solana mainnet RPC) re-checking the stored candles (three timeframes, both ways) and trades.
 5. **Backtest** tab: summary cards, the per-pool table including the rows Harbor loses, sensitivity, and
    the calibration table (model vs Jupiter).

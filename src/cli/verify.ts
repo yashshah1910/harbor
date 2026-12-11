@@ -45,6 +45,8 @@ if (v.problems.length) {
   process.exit(1);
 }
 console.log(green("  ✓ every decision, the context carried between them, and every hourly root re-derive"));
+if (v.unmemoed.length)
+  console.log(red(`  ${v.unmemoed.length} decision(s) have no onchain memo (a send failed, or it was left out; their hourly root still commits them): ${v.unmemoed.slice(0, 12).join(", ")}${v.unmemoed.length > 12 ? ", …" : ""}`));
 if (v.missingSlots.length)
   console.log(dim(`  ${v.missingSlots.length} slot(s) between the first and last decision have no decision (desk down or a tick ran long; a dropped decision would show here): ${v.missingSlots.slice(0, 12).join(", ")}${v.missingSlots.length > 12 ? ", …" : ""}`));
 else console.log(dim("  no slot is missing between the first and last decision"));
@@ -122,7 +124,8 @@ if (flag("market")) {
   const mainnetRpc = process.env.SOLANA_MAINNET_RPC || "https://api.mainnet-beta.solana.com";
   const main = rateLimited(new Connection(mainnetRpc, "confirmed"));
   const r = await checkMarket(new DeskStore(dir), {
-    fetchM1: async (pool, before) => (await fetchCandles(g, pool, "minute", 1, { before })).candles,
+    fetchCandles: async (pool, series, before) =>
+      (await fetchCandles(g, pool, series === "h1" ? "hour" : "minute", series === "m15" ? 15 : 1, { before })).candles,
     sigsExist: async (sigs) => (await main.getSignatureStatuses(sigs, { searchTransactionHistory: true })).value.map((v) => v != null),
     // Straight to JSON-RPC: mainnet carries version-1 transactions, which web3.js 1.x can't decode.
     txInfo: async (sig) => {
@@ -147,11 +150,12 @@ if (flag("market")) {
     },
   });
   console.log(bold(`market: the stored inputs of ${r.decisions} decisions against CoinGecko and Solana mainnet`));
-  console.log(dim(`  ${r.candlesCompared} settled 1-minute candles re-fetched from CoinGecko and compared field by field`));
+  console.log(dim(`  ${r.candlesCompared} settled candles re-fetched from CoinGecko and compared both ways (1-minute ${r.bySeries.m1}, 15-minute ${r.bySeries.m15}, hourly ${r.bySeries.h1})`));
   console.log(dim(`  ${r.tradesFound}/${r.trades} stored trades found on mainnet by signature; ${r.tradesTimed} checked in full (block time and wallet)`));
   if (r.problems.length) {
     for (const p of r.problems.slice(0, 20)) console.log(red(`  ✗ ${p}`));
     process.exit(1);
   }
-  console.log(green("  ✓ the candles and trades the decisions were made from are the market's, not edited"));
+  console.log(green("  ✓ the stored candles match CoinGecko's and the stored trades exist on mainnet"));
+  console.log(dim("  not re-checked: trade sizes and sides, liquidity events, the pool snapshot (see the README's Limits)"));
 }

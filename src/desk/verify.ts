@@ -24,6 +24,8 @@ export interface VerifyReport {
   capChecks: number;
   /** Slots between the first and last decision with no decision recorded (desk down, or a tick ran long). */
   missingSlots: string[];
+  /** In a run that memos its decisions: the ones with no memo (a memo send failed, or one was left out). */
+  unmemoed: string[];
 }
 
 const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
@@ -92,6 +94,8 @@ export function verifyStore(m: Mandate, store: DeskStore, opts: { limitLastReset
     }
     if (evidenceHash(input, d, r.rawHash) !== r.evidenceHash) fail("evidence hash does not re-derive");
     if (r.memo && !r.memo.text.includes(r.evidenceHash)) fail("memo does not carry the evidence hash");
+    // An onchain fill carries its memo in the same transaction, so a fill without one wasn't settled as recorded.
+    if (r.fill && r.fill.mode !== "paper" && !r.memo) fail("an onchain fill with no memo");
     if (recorded.mandateHash !== mandateHash(m)) fail("recorded under a different mandate than the one being verified");
 
     // Carry the context forward exactly as the desk does.
@@ -140,6 +144,7 @@ export function verifyStore(m: Mandate, store: DeskStore, opts: { limitLastReset
     spentUsd: recs.reduce((a, r) => a + (r.fill?.spentUsd ?? 0), 0),
     burned: recs.reduce((a, r) => a + (r.fill?.burned ?? 0), 0),
     memos: recs.filter((r) => r.memo).length,
+    unmemoed: recs.some((r) => r.memo) ? recs.filter((r) => !r.memo).map((r) => r.sliceId) : [],
     capChecks,
     // A decision dropped before its hour was rooted leaves no trace except its empty slot, so list every one.
     missingSlots: (() => {
