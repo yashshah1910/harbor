@@ -39,7 +39,7 @@ its pool at all.
 ## How does your project use Solana?
 
 - **Squads v4.** The budget sits in a multisig vault. A spending limit, added by a config transaction both
-  members approve, lets one executor key move at most H USDC per day, and only to the venue pool. The memo of
+  members approve, lets one executor key move at most H USDC per Squads period (2 × H around a reset), and only to the venue pool. The memo of
   that config transaction carries the mandate's hash.
 - **A venue program of our own** (Anchor, [`programs/harbor-venue`](../programs/harbor-venue)): a PDA-owned
   constant-product pool whose permissionless `swap_and_burn` burns tokens for whatever USDC it received. No

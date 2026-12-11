@@ -14,7 +14,7 @@ Harbor cheaper than TWAP in **14 of 20** pools (median -526.3 bps; significantly
 
 **On the 14 pools where Harbor bought in the window:** Harbor cheaper than TWAP in **10 of 14** pools (median -384.8 bps; significantly better 1, significantly worse 0); cheaper than one-shot in **12 of 14** (median -427.7 bps). Harbor spent a median 69% of its budget inside the window.
 
-**But the market fell.** The median pool moved -48.1% over the window and 18 of 20 fell, so spending later wins. Splitting Harbor − TWAP on the tested pools (bps of average price; means add up, medians shown in brackets):
+**But the market fell.** The median pool moved -48.1% over the window and 18 of 20 fell, so spending later wins. Splitting Harbor − TWAP on the tested pools (each strategy's average price vs the window VWAP, in bps, differenced; means add up, medians shown in brackets):
 
 | Step | Mean | Median |
 |---|---|---|
@@ -82,6 +82,8 @@ No pool was dropped.
 - Skip efficacy compares mid prices (the later fills' fee and impact would have been paid at the skip too); fixed before any run, after review.
 - Price series are extended flat after a pool's last trade so every strategy spends its whole budget; fixed before any run, after review.
 - Survivorship: amendment 4's live pools come from megafilter sorted by today's 24h volume with reserves of at least $50k today, so the live bands are pools that survived the window. The collapsed band is the only counterweight, and its five pools were too thin for Harbor to buy at all.
+- Universe size: the plan asked for 23 pools (5, 5, 5, 3 and 5 by band). The $1M-5M band had five eligible draws and one was skipped for not trading at the window start, and the $5M+ band drew only the forced PUMP pool, so 20 were selected (all draws in prereg/universe.json).
+- Dates: the amendments' headings are in IST (UTC+5:30), the commit timezone; in UTC every amendment was committed on 10 Dec 2026, before the first results were committed (20:40 UTC).
 - Timing: the plan was committed on 10 Dec 2026, after the window (Oct-Nov 2026) had closed and its market moves were public, but before this repo fetched any window data.
 - After the first run (reported in the git history), an independent review found the headline misleading; these were added without changing any preregistered number: the tested/untested split, CIs marked not estimable when one side spends on too few days, modeled impact including Harbor's own displacement, the additive ablation, the same-dollars matched TWAP, and a detrend limited to the window.
 - A second review showed the same-dollars matched TWAP favours Harbor by construction (it wins as much on sign-flipped paths with nothing to predict); the sign-flip null was added and the matched comparison is no longer presented as evidence.
