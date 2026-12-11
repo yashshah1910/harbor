@@ -164,9 +164,9 @@ pub struct Initialize<'info> {
         bump
     )]
     pub burner: Account<'info, Burner>,
-    #[account(init, payer = payer, associated_token::mint = usdc_mint, associated_token::authority = burner, associated_token::token_program = usdc_token_program)]
+    #[account(init_if_needed, payer = payer, associated_token::mint = usdc_mint, associated_token::authority = burner, associated_token::token_program = usdc_token_program)]
     pub burner_usdc: InterfaceAccount<'info, TokenAccount>,
-    #[account(init, payer = payer, associated_token::mint = token_mint, associated_token::authority = burner, associated_token::token_program = token_program)]
+    #[account(init_if_needed, payer = payer, associated_token::mint = token_mint, associated_token::authority = burner, associated_token::token_program = token_program)]
     pub burner_token: InterfaceAccount<'info, TokenAccount>,
     pub usdc_token_program: Interface<'info, TokenInterface>,
     pub token_program: Interface<'info, TokenInterface>,

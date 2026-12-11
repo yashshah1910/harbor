@@ -22,7 +22,7 @@ The committed `harbor_venue.so` is what LiteSVM loads in the tests and what is d
 cargo-build-sbf --tools-version v1.58 --arch v3
 ```
 
-SBPF v3, because devnet no longer accepts new v0–v2 programs (SIMD-0500). Rebuilding from this source with that toolchain reproduces the committed file byte for byte (sha256 `5e84ec1d240e052fe51dd0ac8264b667a838de37fd985f1e14353737001ca3a4`; checked by cleaning the crate and recompiling), so source → `.so` → deployed bytes can each be checked. It is not a Docker-pinned `solana-verify` build, so another machine's toolchain could in principle differ.
+SBPF v3, because devnet no longer accepts new v0–v2 programs (SIMD-0500). Rebuilding from this source and the committed `Cargo.lock` with that toolchain reproduces the committed file byte for byte (sha256 `5e84ec1d240e052fe51dd0ac8264b667a838de37fd985f1e14353737001ca3a4`; checked by cleaning the crate and recompiling), so source → `.so` → deployed bytes can each be checked. It is not a Docker-pinned `solana-verify` build, so another machine's toolchain could in principle differ.
 
 ## What it is not
 

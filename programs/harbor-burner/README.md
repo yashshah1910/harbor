@@ -22,7 +22,7 @@ Refresh the snapshot (read-only) with `npm run fork -- --snapshot`.
 
 ## What a stolen executor key can still do
 
-Make the treasury buy and burn through that one pool, up to the Squads cap (2 × H across a period reset), with a `min_out` it chooses. With a floor of 1 it could sandwich its own buys and capture part of the capped amount as price impact. It can never receive the USDC or the tokens. The desk sets `min_out` from the market (this size at the live mid, less the slippage R6 approved), but the program can't tell an honest floor from a dishonest one without an onchain oracle.
+Make the treasury buy and burn through that one pool, up to the Squads cap (2 × H across a period reset), with a `min_out` it chooses. With a floor of 1 it could sandwich its own buys and capture part of the capped amount as price impact. It can never receive the USDC or the tokens. The desk sets `min_out` from the market (this size at the live mid after the pool's fee, less the slippage R6 approved), but the program can't tell an honest floor from a dishonest one without an onchain oracle.
 
 ## Build
 
@@ -30,4 +30,6 @@ Make the treasury buy and burn through that one pool, up to the Squads cap (2 ×
 cargo-build-sbf --tools-version v1.58 --arch v3
 ```
 
-Anchor 1.2.2 with anchor-spl's `token` and `token_2022` interfaces, so Token-2022 mints work too. The committed `harbor_burner.so` (sha256 `4184ea96bd64f30187ef04cbbe6a9340041233adc54e9a11cd5e358f94d9bb2a`) is what the fork loads.
+Anchor 1.2.2 with anchor-spl's `token` and `token_2022` interfaces, so Token-2022 mints work too. `Cargo.lock` is committed, so a rebuild with the same toolchain gives the same bytes. The committed `harbor_burner.so` (sha256 `f7061c6523070ea96a3dc89cb0f2f2d8f1e53c8e21ecc904483e8142d9298233`) is what the fork loads; running Harbor needs no Rust toolchain.
+
+`initialize` uses `init_if_needed` for the burner's two token accounts, so creating them first (anyone can create an associated token account) can't block it; a test does exactly that.

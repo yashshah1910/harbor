@@ -3,7 +3,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { Keypair } from "@solana/web3.js";
 import { DAMM_V2_MAINNET_SHA256, forkQuote, forkSlice, loadFork, mintSupply, setupForkTreasury, type Fork } from "../src/chain/fork.js";
-import { burnerAtas, dammSpotUsdc } from "../src/chain/burner.js";
+import { burnerAtas, burnerInitIx, dammSpotUsdc } from "../src/chain/burner.js";
+import { createAssociatedTokenAccountIdempotentInstruction } from "@solana/spl-token";
 import { errorName, rogueProbe, tokenBalance, wrongDestinationProbe, type Treasury } from "../src/chain/squads.js";
 import { marketFloorTokens } from "../src/desk/tick.js";
 import { r6Slippage } from "../src/core/guards.js";
@@ -72,6 +73,24 @@ describe("mainnet fork: the burner buys through a real DAMM v2 pool and burns", 
     expect(errorName((await forkSlice(f, t, 5, 1n, "x", { pool: f.pool.tokenAVault })).result)).toBe("ConstraintAddress");
     expect((await forkSlice(f, t, 5, 1n, "x", { tokenAVault: Keypair.generate().publicKey })).result.ok).toBe(false);
     expect((await forkSlice(f, t, 5, 1n, "x", { eventAuthority: Keypair.generate().publicKey })).result.ok).toBe(false);
+  });
+
+  it("anyone may create the burner's token accounts first; initialize still works", async () => {
+    const g = await loadFork("programs/harbor-burner/fork/met-usdc.json");
+    const squatter = Keypair.generate();
+    await g.chain.fund(squatter.publicKey, 1_000_000_000);
+    const { burner, usdc, token } = burnerAtas(g.cfg);
+    const pre = await g.chain.send(
+      [
+        createAssociatedTokenAccountIdempotentInstruction(squatter.publicKey, usdc, burner, g.cfg.usdcMint),
+        createAssociatedTokenAccountIdempotentInstruction(squatter.publicKey, token, burner, g.cfg.tokenMint),
+      ],
+      [squatter],
+    );
+    expect(pre.ok).toBe(true);
+    const payer = Keypair.generate();
+    await g.chain.fund(payer.publicKey, 1_000_000_000);
+    expect((await g.chain.send([burnerInitIx(payer.publicKey, g.cfg)], [payer])).ok).toBe(true);
   });
 
   it("Squads still caps it and still won't pay the executor", async () => {

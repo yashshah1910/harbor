@@ -1,5 +1,5 @@
 {
- "at": "2026-12-11T06:55:17.374Z",
+ "at": "2026-12-11T08:24:14.054Z",
  "chain": "mainnet fork (LiteSVM)",
  "snapshot": {
   "path": "programs/harbor-burner/fork/met-usdc.json",
@@ -14,7 +14,7 @@
   },
   "burner": {
    "id": "HkgMWJrWGePRBj5Jb4NJHSVDYErpMeinA6ubwsdYstNs",
-   "sha256": "4184ea96bd64f30187ef04cbbe6a9340041233adc54e9a11cd5e358f94d9bb2a"
+   "sha256": "f7061c6523070ea96a3dc89cb0f2f2d8f1e53c8e21ecc904483e8142d9298233"
   }
  },
  "pool": {
