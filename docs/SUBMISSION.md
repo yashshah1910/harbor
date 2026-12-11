@@ -66,7 +66,9 @@ its pool at all.
   one pinned Meteora DAMM v2 pool by CPI and burns what it buys. In LiteSVM, on DAMM v2's real program bytes
   (pinned sha256) and the real MET/USDC pool's accounts copied from mainnet at one slot: $5 through the cap,
   29.45 MET bought from the real pool and burned (supply down by exactly that), 101.0 bps over the pool's spot
-  against 101.1 bps predicted by Harbor's model on CoinGecko's reserves. A floor above the pool's output fails
+  against 101.1 bps predicted by Harbor's model on CoinGecko's reserves; that is mostly the fee, and larger quotes
+  on the same state show the model overstating impact on this concentrated pool (1% of the USDC side: 163 bps
+  real, 202 modeled), so it sizes conservatively. A floor above the pool's output fails
   the slice; any other pool is refused. Not deployed: nothing is signed on mainnet.
 
 ## Feedback on building with the CoinGecko API (optional)

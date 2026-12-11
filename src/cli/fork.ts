@@ -7,7 +7,7 @@ import { Keypair, PublicKey } from "@solana/web3.js";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { arg, bold, dim, flag, gecko, green, red } from "./common.js";
 import { fetchPool } from "../data/market.js";
-import { snapshotFork, loadFork, setupForkTreasury, forkQuote, forkSlice, mintSupply } from "../chain/fork.js";
+import { snapshotFork, loadFork, setupForkTreasury, forkImpactQuote, forkQuote, forkSlice, mintSupply } from "../chain/fork.js";
 import { errorName, rogueProbe, wrongDestinationProbe } from "../chain/squads.js";
 import { BURNER_PROGRAM_ID, burnerAtas, dammSpotUsdc } from "../chain/burner.js";
 import { sha256Hex } from "../core/hash.js";
@@ -54,6 +54,21 @@ console.log(dim(`    fill ${s.fillPrice.toPrecision(6)} USDC per ${sym}; min_out
 console.log(dim(`    the pool's own spot price (from its sqrt price) ${spot.toPrecision(6)}: the fill is ${vsSpot.toFixed(1)} bps above it; the pool's base fee is ${feeBps} bps`));
 if (cg) console.log(dim(`    Harbor's model on CoinGecko's reserves predicted ${modelBps!.toFixed(1)} bps (fee + impact); CoinGecko's price was ${cgVsSpot!.toFixed(1)} bps from the pool's spot`));
 
+// The $5 slice mostly measures the fee. To test the impact model itself, quote larger sizes on the same pool
+// state (simulated, no cap in the way) and compare with the constant-product model on CoinGecko's reserves.
+const yUsd = cg ? cg.y * cg.quotePriceUsd : null;
+const impact: { sizeUsd: number; pctOfQuoteReserve: number | null; poolBps: number; modelBps: number | null }[] = [];
+if (yUsd) {
+  for (const sz of [5, 100, 1000, Math.round(yUsd * 0.01), Math.round(yUsd * 0.05)]) {
+    const out = Number(await forkImpactQuote(f, sz, keys.executor)) / 10 ** f.tokenDecimals;
+    const poolBps = (sz / out / spot - 1) * 1e4;
+    const mBps = ((1 + sz / yUsd) / (1 - feeBps / 1e4) - 1) * 1e4;
+    impact.push({ sizeUsd: sz, pctOfQuoteReserve: (sz / yUsd) * 100, poolBps, modelBps: mBps });
+  }
+  console.log(dim(`    price impact, the real pool vs Harbor's model (bps over spot, fee included):`));
+  for (const r of impact) console.log(dim(`      $${String(r.sizeUsd).padStart(6)} (${r.pctOfQuoteReserve!.toFixed(2)}% of the USDC side): pool ${r.poolBps.toFixed(1)} · model ${r.modelBps!.toFixed(1)}`));
+}
+
 const tooHigh = await forkSlice(f, t, size, (await forkQuote(f, t, size)) + 1n, "harbor:v1|fork|too-high-floor");
 console.log(green(`  ✓ a floor one unit above the quote fails the whole slice: ${errorName(tooHigh.result)}`));
 const otherPool = await forkSlice(f, t, size, 1n, "harbor:v1|fork|other-pool", { pool: new PublicKey(f.pool.tokenAVault) });
@@ -71,6 +86,7 @@ const report = {
   programs: { dammV2: f.damm, burner: { id: BURNER_PROGRAM_ID.toBase58(), sha256: sha256Hex(readFileSync("programs/harbor-burner/harbor_burner.so")) } },
   pool: { spotUsdc: spot, baseFeeBps: feeBps, fillVsSpotBps: vsSpot },
   coingecko: cg ? { priceUsd: cg.basePriceUsd, priceVsSpotBps: cgVsSpot, modeledBps: modelBps, fetchedAt: cg.fetchedAt, responseSha256: cg.sha256 } : null,
+  impact,
   slice: { sizeUsd: size, quote: quote.toString(), minOut: minOut.toString(), usdcSpent: s.usdcSpent, bought: s.bought, supplyBurned: s.supplyBurned, poolUsdcIn: s.poolUsdcIn, fillPrice: s.fillPrice },
   refusals: { floorAboveQuote: errorName(tooHigh.result), otherPool: errorName(otherPool.result), overCap: errorName(rogue), toExecutor: errorName(self) },
 };

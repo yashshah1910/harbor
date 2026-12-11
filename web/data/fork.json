@@ -1,5 +1,5 @@
 {
- "at": "2026-12-11T08:24:14.054Z",
+ "at": "2026-12-11T08:35:40.043Z",
  "chain": "mainnet fork (LiteSVM)",
  "snapshot": {
   "path": "programs/harbor-burner/fork/met-usdc.json",
@@ -29,6 +29,38 @@
   "fetchedAt": 1796972052,
   "responseSha256": "430e6a06bf4dafb837f8cb0085953d8818fe92b3267ba39cab6d899e252f49ea"
  },
+ "impact": [
+  {
+   "sizeUsd": 5,
+   "pctOfQuoteReserve": 0.0005750908633530454,
+   "poolBps": 101.11661622003166,
+   "modelBps": 101.06819099629848
+  },
+  {
+   "sizeUsd": 100,
+   "pctOfQuoteReserve": 0.011501817267060909,
+   "poolBps": 101.78886105564277,
+   "modelBps": 102.17190073404714
+  },
+  {
+   "sizeUsd": 1000,
+   "pctOfQuoteReserve": 0.11501817267060908,
+   "poolBps": 108.16047002433882,
+   "modelBps": 112.62809824955644
+  },
+  {
+   "sizeUsd": 8694,
+   "pctOfQuoteReserve": 0.9999679931982755,
+   "poolBps": 162.63069528344997,
+   "modelBps": 202.01696900992826
+  },
+  {
+   "sizeUsd": 43471,
+   "pctOfQuoteReserve": 4.999954984164048,
+   "poolBps": 408.83696928534,
+   "modelBps": 606.05605900647
+  }
+ ],
  "slice": {
   "sizeUsd": 5,
   "quote": "29450773",

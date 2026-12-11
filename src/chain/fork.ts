@@ -8,7 +8,7 @@ import { ACCOUNT_SIZE, AccountLayout, MintLayout, TOKEN_PROGRAM_ID, getAssociate
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { programBytes, type Chain, type SendResult } from "./chain.js";
-import { BURNER_PROGRAM_ID, DAMM_V2, burnerBytes, burnerInitIx, burnerPda, burnerSwapIx, decodeDammPool, type BurnerCfg, type DammPool } from "./burner.js";
+import { BURNER_PROGRAM_ID, DAMM_V2, burnerAtas, burnerBytes, burnerInitIx, burnerPda, burnerSwapIx, decodeDammPool, type BurnerCfg, type DammPool } from "./burner.js";
 import { configChange, createMultisig, localSquadsChain, memoIx, must, spendIx, tokenBalance, type Treasury, type TreasuryKeys } from "./squads.js";
 
 export const MAINNET_USDC = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
@@ -166,6 +166,34 @@ export async function forkQuote(f: Fork, t: Treasury, sizeUsd: number): Promise<
   const m = r.logs.join("\n").match(/harbor-burner: in=\d+ bought=(\d+)/);
   if (!r.ok || !m) throw new Error(`quote failed: ${r.error}\n${r.logs.slice(-6).join("\n")}`);
   return BigInt(m[1]);
+}
+
+/**
+ * What the real pool would give the burner for `sizeUsd`, with no cap in the way: the burner's USDC account is
+ * written with that balance, the swap simulated, and the account put back. Measures DAMM v2's own price impact
+ * at sizes the $30/day cap never reaches.
+ */
+export async function forkImpactQuote(f: Fork, sizeUsd: number, feePayer: Keypair): Promise<bigint> {
+  const { usdc, burner } = burnerAtas(f.cfg);
+  const prog = f.cfg.usdcTokenProgram ?? TOKEN_PROGRAM_ID;
+  const lamports = await f.chain.rentExempt(ACCOUNT_SIZE);
+  const write = (amount: bigint) => {
+    const acct = Buffer.alloc(ACCOUNT_SIZE);
+    AccountLayout.encode(
+      { mint: f.cfg.usdcMint, owner: burner, amount, delegateOption: 0, delegate: PublicKey.default, state: 1, isNativeOption: 0, isNative: 0n, delegatedAmount: 0n, closeAuthorityOption: 0, closeAuthority: PublicKey.default },
+      acct,
+    );
+    return f.chain.setAccount!(usdc, acct, prog, lamports);
+  };
+  await write(BigInt(Math.round(sizeUsd * 1e6)));
+  try {
+    const r = await f.chain.simulate([burnerSwapIx(f.cfg, f.pool, 1n)], [feePayer]);
+    const m = r.logs.join("\n").match(/harbor-burner: in=\d+ bought=(\d+)/);
+    if (!r.ok || !m) throw new Error(`impact quote failed: ${r.error}\n${r.logs.slice(-6).join("\n")}`);
+    return BigInt(m[1]);
+  } finally {
+    await write(0n);
+  }
 }
 
 /** The mainnet slice: spendingLimitUse → burner (swap through the real pool, burn) → memo, executor signs alone. */
