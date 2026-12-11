@@ -1,0 +1,33 @@
+[package]
+name = "harbor-venue"
+version = "0.1.0"
+edition = "2021"
+description = "Harbor's devnet venue: a constant-product pool that burns what it sells"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "harbor_venue"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+custom-heap = []
+custom-panic = []
+anchor-debug = []
+
+[dependencies]
+anchor-lang = "=1.2.2"
+anchor-spl = { version = "=1.2.2", default-features = false, features = ["solana-v3", "token", "associated_token"] }
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+opt-level = "z"
+
+[workspace]

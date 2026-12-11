@@ -54,10 +54,18 @@ export interface FillRecord {
   mode: "paper" | "devnet";
   spentUsd: number;
   tokensOut: number;
+  /** The mainnet-equivalent price of this buy at decision time: the recorded Jupiter quote if there is one, else the CPMM on live reserves. */
   fillPrice: number;
+  /** The pool's mid from the same reserve snapshot (quote reserve in USD / token reserve). */
   arrivalPrice: number;
-  /** Implementation shortfall vs the arrival price, bps (positive = paid more). */
+  /** Implementation shortfall: fillPrice vs arrivalPrice, bps (positive = paid more). */
   isBps: number;
+  /** Where fillPrice came from, and both candidates, so a receipt shows the route against the pool alone. */
+  priceSource?: "jupiter" | "cpmm";
+  cpmmPrice?: number;
+  jupiterPrice?: number | null;
+  /** On local/devnet: what settled on the stand-in venue pool (devnet tokens, not a market price claim). */
+  settlement?: { venue: string; price: number; tokensBurned: number };
   modeledPremiumBps: number;
   /** Trade-weighted VWAP of the pool's trades in the 5 minutes before the decision (null if none). */
   recentVwap: number | null;
@@ -159,20 +167,29 @@ export async function runTick(m: Mandate, mem: DeskMemory, t: number, deps: Tick
 }
 
 /** Paper fill: the CPMM on the live reserves at decision time. Used when not executing onchain. */
-export function paperFill(raw: RawInputs, sizeUsd: number, feeBps: number, arrivalPrice: number, slotMinutes = 15): FillRecord {
+export function paperFill(raw: RawInputs, sizeUsd: number, feeBps: number, slotMinutes = 15, jupiterOutTokens: number | null = null): FillRecord {
   const qUsd = Number.isFinite(raw.pool.quotePriceUsd) ? raw.pool.quotePriceUsd : 1;
   const b = cpmmBuy(sizeUsd / qUsd, raw.pool.x, raw.pool.y, feeBps);
-  const fillPrice = sizeUsd / b.tokensOut;
+  // Arrival and the CPMM fill come from the same reserve snapshot, so their gap is fee + impact, not noise
+  // between two price feeds.
+  const mid = (raw.pool.y * qUsd) / raw.pool.x;
+  const cpmmPrice = sizeUsd / b.tokensOut;
+  const jupiterPrice = jupiterOutTokens && jupiterOutTokens > 0 ? sizeUsd / jupiterOutTokens : null;
+  const fillPrice = jupiterPrice ?? cpmmPrice;
+  const tokensOut = jupiterPrice ? jupiterOutTokens! : b.tokensOut;
   return {
     mode: "paper",
     spentUsd: sizeUsd,
-    tokensOut: b.tokensOut,
+    tokensOut,
     fillPrice,
-    arrivalPrice,
-    isBps: (fillPrice / arrivalPrice - 1) * 1e4,
+    arrivalPrice: mid,
+    isBps: (fillPrice / mid - 1) * 1e4,
+    priceSource: jupiterPrice ? "jupiter" : "cpmm",
+    cpmmPrice,
+    jupiterPrice,
     modeledPremiumBps: b.premiumAllIn * 1e4,
     ...receipt(raw, fillPrice, sizeUsd, slotMinutes),
-    burned: b.tokensOut,
+    burned: tokensOut,
   };
 }
 

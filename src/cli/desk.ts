@@ -11,13 +11,14 @@ import * as multisig from "@sqds/multisig";
 import { mandateHash } from "../core/mandate.js";
 import { sliceIdFor } from "../core/decide.js";
 import { merkleRoot } from "../core/hash.js";
-import { cpmmBuy } from "../core/impact.js";
-import { freshMemory, paperFill, bookFill, receipt, runTick, type FillRecord } from "../desk/tick.js";
+import { freshMemory, paperFill, bookFill, runTick, type FillRecord } from "../desk/tick.js";
 import { DeskStore } from "../desk/store.js";
 import { devnetChain, explorerTx, loadOrCreateKeypair, type Chain } from "../chain/chain.js";
-import { localSquadsChain, executeSlice, memoTx, readSpendingLimit, setupTreasury, type Treasury } from "../chain/squads.js";
+import { localSquadsChain, executeSlice, memoTx, readSpendingLimit, setupTreasury, venueQuote, type Treasury } from "../chain/squads.js";
 import { arg, bold, dim, gecko, green, loadMandate, printDecision, red, usd } from "./common.js";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
+import { fetchPool } from "../data/market.js";
 import { sleep } from "../data/gecko.js";
 
 const m = loadMandate();
@@ -38,6 +39,12 @@ let chain: Chain | null = null;
 let treasury: Treasury | null = null;
 let signer: Keypair | null = null;
 if (exec !== "paper") {
+  // The venue pool starts at the live pool's reserves (CoinGecko), so its first fills sit at today's market.
+  // Its reserves then move only with this desk's own buys; that drift is why fills on it are "settlement",
+  // and the receipt's price claims come from the live market (Jupiter quote / CPMM on live reserves).
+  const live = await fetchPool(g, m.pool);
+  const qUsd = Number.isFinite(live.quotePriceUsd) ? live.quotePriceUsd : 1;
+  const venue = { venueInventoryTokens: 1e9, venueReserves: { usdc: live.y * qUsd, tokens: live.x }, feeBps: m.poolFeeBps };
   if (exec === "local") {
     const local = await localSquadsChain((s) => console.log(red(s)));
     chain = local.chain;
@@ -50,7 +57,6 @@ if (exec !== "paper") {
       members: [Keypair.generate(), Keypair.generate()] as [Keypair, Keypair],
       createKey: Keypair.generate(),
       executor: Keypair.generate(),
-      venue: Keypair.generate(),
       usdcMint: Keypair.generate(),
       tokenMint: Keypair.generate(),
       limitCreateKey: Keypair.generate(),
@@ -59,7 +65,7 @@ if (exec !== "paper") {
       await setupTreasury(chain, payer, keys, {
         hardCapUsd: m.hardCapUsd,
         vaultFundingUsd: 1000,
-        venueInventoryTokens: 1e9,
+        ...venue,
         tokenDecimals: m.token.decimals,
         mandateHash: mHash,
       })
@@ -67,12 +73,12 @@ if (exec !== "paper") {
   } else {
     const payer = loadOrCreateKeypair(".keys/devnet/payer.json");
     chain = devnetChain(payer);
-    const k = (n: string) => loadOrCreateKeypair(`.keys/devnet/desk-${n}.json`);
+    // Each state folder has its own treasury keys (gitignored), so a new run never reuses an old treasury.
+    const k = (n: string) => loadOrCreateKeypair(`.keys/devnet/${basename(store.dir)}-${n}.json`);
     const keys = {
       members: [k("member1"), k("member2")] as [Keypair, Keypair],
       createKey: k("create"),
       executor: k("executor"),
-      venue: k("venue"),
       usdcMint: k("usdc"),
       tokenMint: k("token"),
       limitCreateKey: k("limit"),
@@ -85,7 +91,7 @@ if (exec !== "paper") {
         await setupTreasury(chain, payer, keys, {
           hardCapUsd: m.hardCapUsd,
           vaultFundingUsd: 1000,
-          venueInventoryTokens: 1e9,
+          ...venue,
           tokenDecimals: m.token.decimals,
           mandateHash: mHash,
         })
@@ -211,11 +217,11 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
         mem = res.memory;
         if (r.action === "BUY" && r.decision.sizing && r.market.price) {
           const size = r.decision.sizing.size;
-          let fill: FillRecord = paperFill(res.raw, size, m.poolFeeBps, r.market.price, m.slotMinutes);
+          // The receipt: this size at decision time on the live market (Jupiter quote if recorded, else CPMM on live reserves).
+          let fill: FillRecord = paperFill(res.raw, size, m.poolFeeBps, m.slotMinutes, r.quote ? Number(r.quote.outAmount) / 10 ** m.token.decimals : null);
           if (chain && treasury) {
-            // The stand-in venue sells at the CPMM price on live CoinGecko reserves.
-            const qUsd = Number.isFinite(res.raw.pool.quotePriceUsd) ? res.raw.pool.quotePriceUsd : 1;
-            const tokens = cpmmBuy(size / qUsd, res.raw.pool.x, res.raw.pool.y, m.poolFeeBps).tokensOut;
+            // Settlement on the venue pool, with a 0.5% floor under what its onchain reserves quote right now.
+            const tokens = (await venueQuote(chain, treasury, size)) * 0.995;
             const memo = `harbor:v1|m=${mHash.slice(0, 8)}|s=${r.sliceId}|a=BUY|usd=${size.toFixed(2)}|e=${r.evidenceHash}`;
             writeFileSync(pendingPath, JSON.stringify({ sliceId: r.sliceId, at: new Date().toISOString(), usd: size }));
             const ex = await executeSlice(chain, treasury, size, tokens, memo);
@@ -233,11 +239,8 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
                 ...fill,
                 mode: exec as "devnet",
                 spentUsd: ex.usdcSpent,
-                tokensOut: ex.tokensReceived,
                 burned: ex.tokensBurned,
-                fillPrice: ex.fillPrice,
-                isBps: (ex.fillPrice / r.market.price - 1) * 1e4,
-                ...receipt(res.raw, ex.fillPrice, ex.usdcSpent, m.slotMinutes),
+                settlement: { venue: `${chain.name} venue pool ${treasury.venuePool.toBase58()}`, price: ex.fillPrice, tokensBurned: ex.tokensBurned },
                 signature: ex.result.signature,
               };
               r.memo = { signature: ex.result.signature, cluster: chain.name, text: memo };
@@ -256,7 +259,7 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
         if (r.fill)
           console.log(
             green(
-              `  ${r.fill.mode} fill ${usd(r.fill.spentUsd)} → ${r.fill.tokensOut.toFixed(2)} ${m.token.symbol} burned @ $${r.fill.fillPrice.toPrecision(5)} (IS ${r.fill.isBps.toFixed(1)} bps)`,
+              `  ${r.fill.mode} fill ${usd(r.fill.spentUsd)}: on the live market ${r.fill.tokensOut.toFixed(2)} ${m.token.symbol} @ $${r.fill.fillPrice.toPrecision(5)} (${r.fill.priceSource}, IS ${r.fill.isBps.toFixed(1)} bps vs mid)${r.fill.settlement ? `; settled on the venue pool: ${r.fill.settlement.tokensBurned.toFixed(2)} burned` : ""}`,
             ),
           );
         if (r.memo) console.log(dim(`  memo ${explorerTx(chain!, r.memo.signature)}`));

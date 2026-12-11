@@ -59,6 +59,7 @@ export const SQUADS_MAINNET_SHA256 = "dec8d3e0fae58c7c8f2416e5f67c25e673f047afd6
 export async function squadsProgramBytes(
   cachePath: string,
   rpc = "https://api.mainnet-beta.solana.com",
+  programId: PublicKey = SQUADS_PROGRAM_ID,
 ): Promise<{ bytes: Buffer; sha256: string; source: string; pinned: boolean }> {
   if (existsSync(cachePath)) {
     const bytes = readFileSync(cachePath);
@@ -67,12 +68,12 @@ export async function squadsProgramBytes(
   }
   // Read-only: two public account reads, nothing is signed.
   const conn = new Connection(rpc, "confirmed");
-  const prog = await conn.getAccountInfo(SQUADS_PROGRAM_ID);
-  if (!prog) throw new Error("Squads program account not found");
+  const prog = await conn.getAccountInfo(programId);
+  if (!prog) throw new Error(`program ${programId.toBase58()} not found on ${rpc}`);
   // Upgradeable loader: Program account = [u32 tag=2][32-byte programdata address].
   const programData = new PublicKey(prog.data.subarray(4, 36));
   const pd = await conn.getAccountInfo(programData);
-  if (!pd) throw new Error("Squads ProgramData not found");
+  if (!pd) throw new Error(`ProgramData of ${programId.toBase58()} not found`);
   // ProgramData = [u32 tag=3][u64 slot][u8 option][32 authority] = 45-byte header, then the ELF.
   const bytes = Buffer.from(pd.data.subarray(45));
   const sha256 = sha256Hex(bytes);
@@ -81,31 +82,37 @@ export async function squadsProgramBytes(
   return { bytes, sha256, source: `${rpc} ProgramData ${programData.toBase58()}`, pinned: sha256 === SQUADS_MAINNET_SHA256 };
 }
 
-export async function localChain(squadsBytes: Buffer): Promise<Chain> {
+export async function localChain(squadsBytes: Buffer, extra: { programId: PublicKey; bytes: Buffer }[] = []): Promise<Chain> {
+  // LiteSVM 1.x (SBPF v3 support, which devnet now requires for new programs) speaks @solana/kit types;
+  // this adapter keeps the rest of Harbor on web3.js by converting at the boundary.
   const { LiteSVM, FailedTransactionMetadata } = await import("litesvm");
+  const { address, getTransactionDecoder, lamports: kitLamports } = await import("@solana/kit");
+  const A = (pk: PublicKey) => address(pk.toBase58());
   const svm = new LiteSVM().withDefaultPrograms().withBuiltins().withSysvars();
-  svm.addProgram(SQUADS_PROGRAM_ID, squadsBytes);
+  svm.addProgram(A(SQUADS_PROGRAM_ID), squadsBytes);
+  for (const p of extra) svm.addProgram(A(p.programId), p.bytes);
   // Start the clock at real time so Squads' daily period lines up with UTC timestamps.
   const clock = svm.getClock();
   clock.unixTimestamp = BigInt(Math.floor(Date.now() / 1000));
   svm.setClock(clock);
   let counter = 0;
+  const decoder = getTransactionDecoder();
 
   const build = (ixs: TransactionInstruction[], signers: Keypair[]) => {
     const tx = new Transaction();
-    // A unique no-op memo is not needed: LiteSVM rejects duplicate signatures, so bump the blockhash.
+    // LiteSVM rejects duplicate signatures, so bump the blockhash for every transaction.
     svm.expireBlockhash();
     tx.recentBlockhash = svm.latestBlockhash();
     tx.feePayer = signers[0].publicKey;
     tx.add(...ixs);
     tx.sign(...signers);
-    return tx;
+    return { tx, kitTx: decoder.decode(tx.serialize()) };
   };
   const toResult = (r: any, tx: Transaction): SendResult => {
     const sig = tx.signature ? bs58.encode(tx.signature) : `unsigned-${++counter}`;
     if (r instanceof FailedTransactionMetadata) {
       const meta = r.meta();
-      return { ok: false, signature: `local:${sig}`, logs: meta.logs(), error: String(r.err()) };
+      return { ok: false, signature: `local:${sig}`, logs: meta.logs(), error: JSON.stringify(r.err(), (_k, v) => (typeof v === "bigint" ? v.toString() : v)) };
     }
     const logs = typeof r.logs === "function" ? r.logs() : r.meta?.().logs?.() ?? [];
     return { ok: true, signature: `local:${sig}`, logs, error: null };
@@ -114,24 +121,24 @@ export async function localChain(squadsBytes: Buffer): Promise<Chain> {
     name: "local",
     explorerCluster: null,
     async send(ixs, signers) {
-      const tx = build(ixs, signers);
-      return toResult(svm.sendTransaction(tx), tx);
+      const { tx, kitTx } = build(ixs, signers);
+      return toResult(svm.sendTransaction(kitTx as any), tx);
     },
     async simulate(ixs, signers) {
-      const tx = build(ixs, signers);
-      const r: any = svm.simulateTransaction(tx);
+      const { tx, kitTx } = build(ixs, signers);
+      const r: any = svm.simulateTransaction(kitTx as any);
       if (r instanceof FailedTransactionMetadata) return toResult(r, tx);
       return { ok: true, signature: "simulation", logs: r.meta().logs(), error: null };
     },
     async accountData(pk) {
-      const a = svm.getAccount(pk);
-      return a && a.lamports > 0 ? Buffer.from(a.data) : null;
+      const a: any = svm.getAccount(A(pk));
+      return a && a.exists && a.lamports > 0n ? Buffer.from(a.data) : null;
     },
     async lamports(pk) {
-      return Number(svm.getBalance(pk) ?? 0n);
+      return Number(svm.getBalance(A(pk)) ?? 0n);
     },
     async fund(pk, lamports) {
-      svm.airdrop(pk, BigInt(lamports));
+      svm.airdrop(A(pk), kitLamports(BigInt(lamports)));
     },
     async now() {
       return Number(svm.getClock().unixTimestamp);
@@ -140,7 +147,7 @@ export async function localChain(squadsBytes: Buffer): Promise<Chain> {
       return Number(svm.minimumBalanceForRentExemption(BigInt(len)));
     },
     async setAccount(pk, data, owner, lamports) {
-      svm.setAccount(pk, { data: new Uint8Array(data), executable: false, lamports, owner, rentEpoch: 0 });
+      svm.setAccount({ address: A(pk), data: new Uint8Array(data), executable: false, lamports: kitLamports(BigInt(lamports)), programAddress: A(owner), space: BigInt(data.length) } as any);
     },
     async warp(seconds) {
       const c = svm.getClock();
@@ -153,8 +160,31 @@ export async function localChain(squadsBytes: Buffer): Promise<Chain> {
 
 // ---------- devnet ----------
 
+/**
+ * The public devnet RPC rate-limits hard. Retry any call that fails with 429, with backoff. Resending the same
+ * signed transaction is safe: the cluster dedupes it by signature.
+ */
+export function rateLimited(conn: Connection, tries = 8): Connection {
+  return new Proxy(conn, {
+    get(target, prop, receiver) {
+      const v = Reflect.get(target, prop, receiver);
+      if (typeof v !== "function") return v;
+      return async (...args: unknown[]) => {
+        for (let i = 0; ; i++) {
+          try {
+            return await v.apply(target, args);
+          } catch (e: any) {
+            if (i >= tries - 1 || !/429|Too Many Requests|rate limit/i.test(String(e?.message ?? e))) throw e;
+            await new Promise((r) => setTimeout(r, Math.min(30_000, 1000 * 2 ** i)));
+          }
+        }
+      };
+    },
+  });
+}
+
 export function devnetChain(payer: Keypair, rpc = process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com"): Chain {
-  const conn = new Connection(rpc, "confirmed");
+  const conn = rateLimited(new Connection(rpc, "confirmed"));
   const run = async (ixs: TransactionInstruction[], signers: Keypair[], skipPreflight: boolean): Promise<SendResult> => {
     const tx = new Transaction();
     const bh = await conn.getLatestBlockhash("confirmed");

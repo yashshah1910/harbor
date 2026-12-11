@@ -19,7 +19,7 @@ import { DeskStore } from "../desk/store.js";
 import { verifyStore } from "../desk/verify.js";
 import { checkOnchain, type TxSummary } from "../desk/onchain.js";
 import { mandateHash } from "../core/mandate.js";
-import { MEMO_PROGRAM_ID, SQUADS_PROGRAM_ID } from "../chain/chain.js";
+import { MEMO_PROGRAM_ID, SQUADS_PROGRAM_ID, rateLimited } from "../chain/chain.js";
 import { Connection } from "@solana/web3.js";
 import { arg, bold, dim, flag, green, loadMandate, red } from "./common.js";
 
@@ -45,7 +45,7 @@ if (flag("onchain")) {
   if (treasury?.chain !== "devnet") {
     console.log(dim(`  --onchain: ${dir} ran on ${treasury?.chain ?? "no chain"}, which cannot be re-read; only devnet ledgers can`));
   } else {
-    const conn = new Connection(process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com", "confirmed");
+    const conn = rateLimited(new Connection(process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com", "confirmed"));
     const fetchTx = async (sig: string): Promise<TxSummary | null> => {
       const tx = await conn.getParsedTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
       if (!tx) return null;

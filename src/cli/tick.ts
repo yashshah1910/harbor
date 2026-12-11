@@ -23,7 +23,7 @@ const res = await runTick(m, mem, t, {
 mem = res.memory;
 const r = res.record;
 if (r.action === "BUY" && r.decision.sizing && r.market.price) {
-  r.fill = paperFill(res.raw, r.decision.sizing.size, m.poolFeeBps, r.market.price, m.slotMinutes);
+  r.fill = paperFill(res.raw, r.decision.sizing.size, m.poolFeeBps, m.slotMinutes, r.quote ? Number(r.quote.outAmount) / 10 ** m.token.decimals : null);
   mem = bookFill(mem, r.fill);
 }
 printDecision(r.decision);

@@ -11,7 +11,6 @@ import {
   MINT_SIZE,
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
-  createBurnCheckedInstruction,
   createInitializeMint2Instruction,
   createMintToCheckedInstruction,
   createTransferCheckedInstruction,
@@ -20,6 +19,7 @@ import {
 import { Connection } from "@solana/web3.js";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { MEMO_PROGRAM_ID, SQUADS_MAINNET_SHA256, SQUADS_PROGRAM_ID, localChain, squadsProgramBytes, type Chain, type SendResult } from "./chain.js";
+import { VENUE_PROGRAM_ID, decodePool, initializeIx, poolAta, poolPda, quoteBurn, swapAndBurnIx, venueBytes } from "./venue.js";
 
 const { Permissions } = multisig.types;
 
@@ -27,8 +27,6 @@ export interface TreasuryKeys {
   members: [Keypair, Keypair];
   createKey: Keypair;
   executor: Keypair;
-  /** Stand-in market on networks without Jupiter: holds token inventory and sells at the CPMM price. */
-  venue: Keypair;
   usdcMint: Keypair;
   tokenMint: Keypair;
   limitCreateKey: Keypair;
@@ -42,6 +40,8 @@ export interface Treasury {
   tokenMint: PublicKey;
   usdcDecimals: number;
   tokenDecimals: number;
+  /** The venue program's pool PDA: the spending limit's only destination. */
+  venuePool: PublicKey;
   keys: TreasuryKeys;
 }
 
@@ -49,7 +49,8 @@ export function deriveTreasury(keys: TreasuryKeys, tokenDecimals: number): Treas
   const [multisigPda] = multisig.getMultisigPda({ createKey: keys.createKey.publicKey });
   const [vaultPda] = multisig.getVaultPda({ multisigPda, index: 0 });
   const [spendingLimitPda] = multisig.getSpendingLimitPda({ multisigPda, createKey: keys.limitCreateKey.publicKey });
-  return { multisigPda, vaultPda, spendingLimitPda, usdcMint: keys.usdcMint.publicKey, tokenMint: keys.tokenMint.publicKey, usdcDecimals: 6, tokenDecimals, keys };
+  const venuePool = poolPda(keys.usdcMint.publicKey, keys.tokenMint.publicKey);
+  return { multisigPda, vaultPda, spendingLimitPda, usdcMint: keys.usdcMint.publicKey, tokenMint: keys.tokenMint.publicKey, usdcDecimals: 6, tokenDecimals, venuePool, keys };
 }
 
 export const memoIx = (text: string, signer: PublicKey): TransactionInstruction =>
@@ -77,7 +78,7 @@ export async function ensureProgramConfig(chain: Chain, source: { data: Buffer; 
 export async function localSquadsChain(log: (s: string) => void = () => {}): Promise<{ chain: Chain; program: { sha256: string; pinned: boolean; source: string } }> {
   const so = await squadsProgramBytes("data/cache/squads_v4_mainnet.so", "https://api.mainnet-beta.solana.com");
   if (!so.pinned) log(`warning: Squads program bytes sha256 ${so.sha256} differ from the pinned mainnet build ${SQUADS_MAINNET_SHA256} (upgraded since 11 Dec 2026?)`);
-  const chain = await localChain(so.bytes);
+  const chain = await localChain(so.bytes, [{ programId: VENUE_PROGRAM_ID, bytes: venueBytes() }]);
   const PC = "data/cache/squads_program_config.json";
   let src: { data: Buffer; lamports: number } | null = null;
   if (existsSync(PC)) {
@@ -122,19 +123,29 @@ export interface SetupResult {
 }
 
 /**
- * Creates mock USDC and a mock buyback token, the multisig, funds the vault, gives the venue
- * inventory, and adds the spending limit through a config transaction with the mandate memo.
+ * Creates mock USDC and a mock buyback token, the multisig, funds the vault, creates the venue pool
+ * (fixed starting reserves, token inventory), and adds the spending limit through a config transaction
+ * with the mandate memo.
  */
 export async function setupTreasury(
   chain: Chain,
   payer: Keypair,
   keys: TreasuryKeys,
-  p: { hardCapUsd: number; vaultFundingUsd: number; venueInventoryTokens: number; tokenDecimals: number; mandateHash: string },
+  p: {
+    hardCapUsd: number;
+    vaultFundingUsd: number;
+    venueInventoryTokens: number;
+    /** The pool's starting reserves: in USDC and in tokens (e.g. the live pool's, from CoinGecko). */
+    venueReserves: { usdc: number; tokens: number };
+    feeBps: number;
+    tokenDecimals: number;
+    mandateHash: string;
+  },
 ): Promise<SetupResult> {
   const t = deriveTreasury(keys, p.tokenDecimals);
   const sigs: { label: string; signature: string }[] = [];
   const [m1, m2] = keys.members;
-  for (const k of [m1, m2, keys.executor, keys.venue]) await chain.fund(k.publicKey, 50_000_000);
+  for (const k of [m1, m2, keys.executor]) await chain.fund(k.publicKey, 50_000_000);
 
   await createMint(chain, payer, keys.usdcMint, 6, payer.publicKey);
   await createMint(chain, payer, keys.tokenMint, p.tokenDecimals, payer.publicKey);
@@ -166,18 +177,27 @@ export async function setupTreasury(
   );
   sigs.push({ label: "multisig created", signature: must(create, "multisigCreateV2").signature });
 
-  // Fund the vault with mock USDC, and the venue with token inventory and a USDC account.
+  // Fund the vault with mock USDC.
   const fund = await chain.send(
     [
       createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, ata(t.usdcMint, t.vaultPda), t.vaultPda, t.usdcMint),
       createMintToCheckedInstruction(t.usdcMint, ata(t.usdcMint, t.vaultPda), payer.publicKey, BigInt(Math.round(p.vaultFundingUsd * 1e6)), 6),
-      createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, ata(t.tokenMint, keys.venue.publicKey), keys.venue.publicKey, t.tokenMint),
-      createMintToCheckedInstruction(t.tokenMint, ata(t.tokenMint, keys.venue.publicKey), payer.publicKey, BigInt(Math.round(p.venueInventoryTokens * 10 ** p.tokenDecimals)), p.tokenDecimals),
-      createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, ata(t.usdcMint, keys.venue.publicKey), keys.venue.publicKey, t.usdcMint),
     ],
     [payer],
   );
   sigs.push({ label: "vault funded", signature: must(fund, "fund vault").signature });
+
+  // The venue pool: fixed reserves, its two token accounts, and token inventory. It has no withdraw and no admin.
+  const pool = await chain.send(
+    [
+      initializeIx(payer.publicKey, t.usdcMint, t.tokenMint, BigInt(Math.round(p.venueReserves.usdc * 1e6)), BigInt(Math.round(p.venueReserves.tokens * 10 ** p.tokenDecimals)), p.feeBps),
+      createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, poolAta(t.usdcMint, t.venuePool), t.venuePool, t.usdcMint),
+      createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, poolAta(t.tokenMint, t.venuePool), t.venuePool, t.tokenMint),
+      createMintToCheckedInstruction(t.tokenMint, poolAta(t.tokenMint, t.venuePool), payer.publicKey, BigInt(Math.round(p.venueInventoryTokens * 10 ** p.tokenDecimals)), p.tokenDecimals),
+    ],
+    [payer],
+  );
+  sigs.push({ label: "venue pool created", signature: must(pool, "venue pool").signature });
 
   const add = await configChange(
     chain,
@@ -191,8 +211,9 @@ export async function setupTreasury(
         amount: Math.round(p.hardCapUsd * 1e6),
         period: multisig.types.Period.Day,
         members: [keys.executor.publicKey],
-        // The venue, not the executor: a stolen executor key cannot pay itself or anyone else.
-        destinations: [keys.venue.publicKey],
+        // The venue pool, not the executor: a stolen executor key cannot pay itself or anyone else, and the
+        // pool can only burn tokens for what it receives.
+        destinations: [t.venuePool],
       },
     ],
     `harbor:mandate:${p.mandateHash}`,
@@ -214,6 +235,8 @@ export async function configChange(chain: Chain, t: Treasury, actions: multisig.
       multisig.instructions.proposalCreate({ multisigPda: t.multisigPda, transactionIndex, creator: m1.publicKey }),
       multisig.instructions.proposalApprove({ multisigPda: t.multisigPda, transactionIndex, member: m1.publicKey }),
       multisig.instructions.proposalApprove({ multisigPda: t.multisigPda, transactionIndex, member: m2.publicKey }),
+      // Squads keeps its memo in the instruction data; a Memo-program copy makes it readable on the explorer.
+      memoIx(memo, m1.publicKey),
     ],
     [m1, m2],
   );
@@ -264,7 +287,7 @@ export function spendIx(t: Treasury, amountUsd: number, memo?: string): Transact
     vaultIndex: 0,
     amount: Math.round(amountUsd * 1e6),
     decimals: 6,
-    destination: t.keys.venue.publicKey,
+    destination: t.venuePool,
     memo,
   });
 }
@@ -272,45 +295,35 @@ export function spendIx(t: Treasury, amountUsd: number, memo?: string): Transact
 export interface SliceExecution {
   result: SendResult;
   usdcSpent: number;
-  tokensReceived: number;
   tokensBurned: number;
   fillPrice: number;
   memo: string;
 }
 
+/** What the venue pool will burn for `sizeUsd` right now, read from its onchain reserves. */
+export async function venueQuote(chain: Chain, t: Treasury, sizeUsd: number): Promise<number> {
+  const d = await chain.accountData(t.venuePool);
+  if (!d) throw new Error("venue pool not found");
+  return Number(quoteBurn(decodePool(d), BigInt(Math.round(sizeUsd * 1e6)))) / 10 ** t.tokenDecimals;
+}
+
 /**
- * One atomic slice: spend from the cap -> pay the venue -> receive tokens -> burn them -> memo.
- * If any step fails, nothing moves. Spent and received amounts are read back from token balances.
+ * One atomic slice: spend from the cap into the venue pool -> the pool burns tokens at its CPMM price -> memo.
+ * Only the executor signs. It never holds USDC or tokens, and if any step fails nothing moves.
+ * `minTokensBurned` is the slippage floor; spent and burned amounts are read back from token balances.
  */
-export async function executeSlice(chain: Chain, t: Treasury, sizeUsd: number, tokensOut: number, memo: string): Promise<SliceExecution> {
+export async function executeSlice(chain: Chain, t: Treasury, sizeUsd: number, minTokensBurned: number, memo: string): Promise<SliceExecution> {
   const ex = t.keys.executor;
-  const venue = t.keys.venue;
-  const exTok = ata(t.tokenMint, ex.publicKey);
-  const vUsdc = ata(t.usdcMint, venue.publicKey);
-  const vTok = ata(t.tokenMint, venue.publicKey);
-  const tokAtomic = BigInt(Math.floor(tokensOut * 10 ** t.tokenDecimals));
-  const before = { exTok: await tokenBalance(chain, exTok), vault: await tokenBalance(chain, ata(t.usdcMint, t.vaultPda)) };
-  // Burn the residual too, so nothing bought ever rests in the hot wallet.
-  const burnAmount = before.exTok + tokAtomic;
-  const result = await chain.send(
-    [
-      createAssociatedTokenAccountIdempotentInstruction(ex.publicKey, exTok, ex.publicKey, t.tokenMint),
-      createAssociatedTokenAccountIdempotentInstruction(ex.publicKey, vUsdc, venue.publicKey, t.usdcMint),
-      // USDC goes from the vault straight to the venue; the executor never holds it.
-      spendIx(t, sizeUsd, memo.slice(0, 64)),
-      createTransferCheckedInstruction(vTok, t.tokenMint, exTok, venue.publicKey, tokAtomic, t.tokenDecimals),
-      createBurnCheckedInstruction(exTok, t.tokenMint, ex.publicKey, burnAmount, t.tokenDecimals),
-      memoIx(memo, ex.publicKey),
-    ],
-    [ex, venue],
-  );
-  if (!result.ok) return { result, usdcSpent: 0, tokensReceived: 0, tokensBurned: 0, fillPrice: NaN, memo };
-  const after = { exTok: await tokenBalance(chain, exTok), vault: await tokenBalance(chain, ata(t.usdcMint, t.vaultPda)) };
+  const poolTok = poolAta(t.tokenMint, t.venuePool);
+  const vaultUsdc = ata(t.usdcMint, t.vaultPda);
+  const before = { pool: await tokenBalance(chain, poolTok), vault: await tokenBalance(chain, vaultUsdc) };
+  const minOut = BigInt(Math.max(0, Math.floor(minTokensBurned * 10 ** t.tokenDecimals)));
+  const result = await chain.send([spendIx(t, sizeUsd, memo.slice(0, 64)), swapAndBurnIx(t.usdcMint, t.tokenMint, minOut), memoIx(memo, ex.publicKey)], [ex]);
+  if (!result.ok) return { result, usdcSpent: 0, tokensBurned: 0, fillPrice: NaN, memo };
+  const after = { pool: await tokenBalance(chain, poolTok), vault: await tokenBalance(chain, vaultUsdc) };
   const usdcSpent = Number(before.vault - after.vault) / 1e6;
-  const tokensBurned = Number(burnAmount) / 10 ** t.tokenDecimals;
-  const tokensReceived = Number(tokAtomic) / 10 ** t.tokenDecimals;
-  if (after.exTok !== 0n) throw new Error("executor still holds tokens after the burn");
-  return { result, usdcSpent, tokensReceived, tokensBurned, fillPrice: usdcSpent / tokensReceived, memo };
+  const tokensBurned = Number(before.pool - after.pool) / 10 ** t.tokenDecimals;
+  return { result, usdcSpent, tokensBurned, fillPrice: usdcSpent / tokensBurned, memo };
 }
 
 /** A compromised desk tries to move more than the cap. The Squads program must reject it. */
@@ -339,6 +352,20 @@ export async function wrongDestinationProbe(chain: Chain, t: Treasury, attacker:
   return chain.send([createAssociatedTokenAccountIdempotentInstruction(ex.publicKey, ata(t.usdcMint, attacker), attacker, t.usdcMint), ix], [ex], { skipPreflight: true });
 }
 
+/** A stolen executor key tries to take the USDC the pool received. Only the pool PDA could sign that; the token program refuses. */
+export async function venueDrainProbe(chain: Chain, t: Treasury): Promise<SendResult> {
+  const ex = t.keys.executor;
+  const mine = ata(t.usdcMint, ex.publicKey);
+  return chain.send(
+    [
+      createAssociatedTokenAccountIdempotentInstruction(ex.publicKey, mine, ex.publicKey, t.usdcMint),
+      createTransferCheckedInstruction(poolAta(t.usdcMint, t.venuePool), t.usdcMint, mine, ex.publicKey, 1_000_000n, 6),
+    ],
+    [ex],
+    { skipPreflight: true },
+  );
+}
+
 export async function killSwitch(chain: Chain, t: Treasury): Promise<{ label: string; signature: string }[]> {
   return configChange(chain, t, [{ __kind: "RemoveSpendingLimit", spendingLimit: t.spendingLimitPda }], "harbor:kill");
 }
@@ -350,5 +377,7 @@ export async function memoTx(chain: Chain, signer: Keypair, text: string): Promi
 export function errorName(r: SendResult): string {
   const line = r.logs.find((l) => /Error Code: \w+/.test(l));
   if (line) return line.match(/Error Code: (\w+)/)![1];
+  const tok = r.logs.find((l) => /Program log: Error: /.test(l));
+  if (tok) return tok.replace(/.*Program log: Error: /, "").trim();
   return r.error ?? "unknown";
 }

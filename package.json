@@ -24,12 +24,13 @@
     "web": "tsx src/cli/web.ts"
   },
   "dependencies": {
+    "@solana/kit": "^8.6.0",
     "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.99.0",
     "@sqds/multisig": "^2.1.4",
     "bs58": "^6.0.0",
     "dotenv": "^18.0.10",
-    "litesvm": "^0.8.0"
+    "litesvm": "^1.6.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

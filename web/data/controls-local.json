@@ -1,33 +1,45 @@
 {
  "chain": "local",
- "mandateHash": "0467fba111f0896fc78dadc14dd1d3c86157b0f5533ee3e50141f9b4261fac43",
+ "mandateHash": "bd84a306758f15af80f65b07987e87d9d0b8b47e47324aec7dda897087180fc7",
  "squadsProgram": {
   "sha256": "dec8d3e0fae58c7c8f2416e5f67c25e673f047afd6dd2bba4a47e0b29a01d34c",
   "pinned": true,
   "source": "cache data/cache/squads_v4_mainnet.so"
  },
+ "venueProgram": {
+  "id": "2LMJr8o1emaPfXJXXPRAAJ4bNre79MHThFrUaZ5jySff",
+  "sha256": "5e84ec1d240e052fe51dd0ac8264b667a838de37fd985f1e14353737001ca3a4",
+  "matchesCommittedBuild": true,
+  "immutable": null
+ },
  "steps": [
   {
    "step": "setup",
-   "multisig": "49cBBuA2Mw7oBQwXem2eyAL38JBMV2nRs7vse6vRSd1F",
-   "vault": "GenWc6cWUtdQzfZtmGPS2SZvEXgfEsjTrTmWof6oSXep",
-   "spendingLimit": "8BtGq5uU8KtXSY1C9HKfmnf2pjmYQbgWFvTZCxJHztgn",
+   "multisig": "27uBnUMSnfhPRTizqoVVtBfJAX3Vc6M3k5k7oNBxinHq",
+   "vault": "DPdSa4vdC9gft86NRc6hnpgUD1nEeJuC2NzYMM125Hpj",
+   "spendingLimit": "FdVAH8B38MqDkemwFF6PewvXsxCRaAEMKUXZA1zQQRT5",
+   "venueProgram": "2LMJr8o1emaPfXJXXPRAAJ4bNre79MHThFrUaZ5jySff",
+   "venuePool": "CDb7pf4zWfwm1rAESSpppev3WcSuVLa94ZuHSKu6C9Qk",
    "signatures": [
     {
      "label": "multisig created",
-     "signature": "local:3PJfBVTfJuJtzq8CYDYZt3qhpY9uNUNGZ2WWAnmNtmx86LZ4SF8k7PmW3gYkQ67W3tC136V3N3C5z9Rc1YBCHaKd"
+     "signature": "local:5JRmsUJzZrrPCNRgTkxMQSWpGfRWJNSzgCysX5bujLcNHGrNkdgWWFx2wJ98bHY3zU2ckBvDpSyQ7zkuGDR992xk"
     },
     {
      "label": "vault funded",
-     "signature": "local:61chSQpTSmE3FudhL2JmpTN4M62raS75F8yZRP16Yowp3165gAY4XK6Qk5nbAeKVjr78c18Vu2xeZn2Tn6C5pEEF"
+     "signature": "local:2ZNRm1YXpM2N4Skb5eKdrC49N1824qTRa4TckWh7XGJL2wEZD4PNf3WB9MMUgPp38eQX2hqCNqu8TNAyEwJF73iD"
     },
     {
-     "label": "config #1 proposed and approved 2/2 (harbor:mandate:0467fba111f0896fc78dadc14dd1d3c86157b0f5533ee3e50141f9b4261fac43)",
-     "signature": "local:4EgVJwKLzvPwJefgY6w2URyULzohhJBKEer5sBBeqRcKBD22sZz87Cd8Dar9ewz6k66U27JHLWQZGXGu6hHrezMc"
+     "label": "venue pool created",
+     "signature": "local:5xrCvCKFjwtxSaM9ZtUnVTptNeEGrjRRGKNrp2tVGWGBRFmAMwhiywH9A3atZN8VBxvu7jSCHnNh6jfmYbPpvgaY"
+    },
+    {
+     "label": "config #1 proposed and approved 2/2 (harbor:mandate:bd84a306758f15af80f65b07987e87d9d0b8b47e47324aec7dda897087180fc7)",
+     "signature": "local:2nRz65yCDwDqjrohYQoNNxrbWjJEV28AvbPEkRDp7ccknQvWzd2rcEyiSE9uZpKoQSBGVbX5QQ5DhzWaDqtqhBsi"
     },
     {
      "label": "config #1 executed",
-     "signature": "local:2hPbEyhKnjWrc176vTBEjimNRphcMoVrYwkuFLcqpUVHRuWniMvKPMYTyuUciv8ziAp6iY3T4v4hjutbDiugAYh5"
+     "signature": "local:5Dn9J1Gzr355EaoBMda1DmCyM1SjfZHqVJMUNJNGuVEtzJYh3YtDYHohr6AxaYKP8Auiyau3nzuZRVeuqNZWY397"
     }
    ]
   },
@@ -36,29 +48,30 @@
    "exists": true,
    "amount": 30,
    "remaining": 30,
-   "lastReset": 1796933399,
+   "lastReset": 1796969909,
    "members": [
-    "Cz6EZRMhvWNf7mZi73Hr4hEcdk8HevDNJKcNAqLXd7ir"
+    "CFu4HiZYPrZNef147rSwizMEv3pX14MSDQWaTJxjND88"
    ],
    "destinations": [
-    "3rWwA6DGdzjCWBUAp4Qis2G6qBBfjvVtcaGC63DwJv97"
+    "CDb7pf4zWfwm1rAESSpppev3WcSuVLa94ZuHSKu6C9Qk"
    ],
-   "mint": "C8goCNx9HQFr3SStncf61nMyA1J1RtvXWaGxWGVFAxQA"
+   "mint": "5cFQPJsxSFfFgj5maWqrbG5wDoqq4YFHWPxHtdEhWVZW"
   },
   {
    "step": "slice",
-   "signature": "local:4jiZ9oM61kXSBGMaGo8PEaZY5Hz1cq6oGFN1K7i3kki2fjFyw76wjbkSsQ5hRPUDzV8mnXyxaqNvNVFxRTkzzEZP",
+   "signature": "local:5FhddUMh8HLV2pPDuc4D5GJcKcnLXwdBRmqLwmsStZdg8mWGN9Jo8rLNr1kPPmZt4HpM2eMUKz82tHN38qW3yvYM",
    "usdcSpent": 3,
    "tokensBurned": 1233.290604,
+   "quotedTokens": 1233.290604,
    "fillPrice": 0.002432516707959935,
-   "memo": "harbor:v1|m=0467fba1|s=controls-001|a=BUY|usd=3.00",
+   "memo": "harbor:v1|m=bd84a306|s=controls-001|a=BUY|usd=3.00",
    "remainingAfter": 27
   },
   {
    "step": "rogue",
    "rejected": true,
    "error": "SpendingLimitExceeded",
-   "signature": "local:3wPVYzPV5wo6yTMYqCRpfhTT4Yrq1wnaoDdA7TmrdLiZGDMdKnfMRHTUMUmcuG39p8ETvCihsfuW2vMPz4b4Jpcb",
+   "signature": "local:5sVzfDPyBZiJxMC5uw1eSYj2MBHXY4UrvXqdjwdJXhAgbz3Fk1kFJ5AAkgrP14wQozvFkW7LUHMh3bwotkvfb4RW",
    "logs": [
     "Program log: AnchorError occurred. Error Code: SpendingLimitExceeded. Error Number: 6026. Error Message: Spending limit exceeded.",
     "Program SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf failed: custom program error: 0x178a"
@@ -67,14 +80,40 @@
   {
    "step": "wrongDestination",
    "rejected": true,
-   "error": "InvalidDestination"
+   "error": "InvalidDestination",
+   "signature": "local:2sMqmZf9XqkuCzXVDR2dQT4kw7REnzKf8Xrw16FZa9CghFCnGXWNTRwMSpSMdAuuLm1FM8ki4oNiMBEjLt6crspY",
+   "logs": [
+    "Program log: AnchorError thrown in programs/squads_multisig_program/src/instructions/spending_limit_use.rs:125. Error Code: InvalidDestination. Error Number: 6025. Error Message: Invalid destination.",
+    "Program SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf failed: custom program error: 0x1789"
+   ]
+  },
+  {
+   "step": "venueDrain",
+   "rejected": true,
+   "error": "owner does not match",
+   "signature": "local:3XbnGsoemoiPW9WhRu9Az6poMfTxQqYfSZq62N6FfmYRmGPx1CAZEtyZg1zUnJSpNVypYE7zqPTL6RBR6VpYMJfK",
+   "logs": [
+    "Program log: Error: owner does not match",
+    "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x4"
+   ]
   },
   {
    "step": "kill",
+   "signatures": [
+    {
+     "label": "config #2 proposed and approved 2/2 (harbor:kill)",
+     "signature": "local:3DDpeBdikjVZC9dnAGPfQFydyUrnJVt8yRbGrXtEjrHQe1vftwDhmYsR2uVDSLycP4H3Fta2JJX4ToytMK94h5xF"
+    },
+    {
+     "label": "config #2 executed",
+     "signature": "local:GS9nKZ1hApsD3LyaQDTHQPQojgoLWV9ZJPhn3QgGmvQ6YThoBFCb7JTkPJpbxJjZtQciDsbbA5sBZhPBXejKMU9"
+    }
+   ],
    "limitExists": false,
    "deskAction": "HALT",
-   "spendAfterKill": "AccountNotInitialized"
+   "spendAfterKill": "AccountNotInitialized",
+   "spendAfterKillSignature": "local:27UqHmJhYNP5zYH2W3xQ7BxYuwjdadmo4igq7mH1FGP1uwh2SyKYDq8BGMepkjfxDhssjmSti3BZVP7vqTYqmzAw"
   }
  ],
- "at": "2026-12-10T20:09:59.143Z"
+ "at": "2026-12-11T06:18:29.633Z"
 }
