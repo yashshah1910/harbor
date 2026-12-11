@@ -16,7 +16,12 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 // Display names. The stored rule names are part of each decision's hashed evidence, so they stay as recorded.
 const RULE_LABEL = { R0: "data freshness", R1: "LP pull", R2: "concentrated volume", R3: "price spike", R4: "quote gap", R5: "token safety", R6: "slippage ceiling", PX: "premium over 7d VWAP" };
 // "38272s old" → "10.6 h old" for reading; the stored reason is unchanged.
-const ages = (s) => String(s).replace(/(\d+)s old/g, (_, n) => (n >= 3600 ? `${(n / 3600).toFixed(1)} h old` : n >= 120 ? `${Math.round(n / 60)} min old` : `${n}s old`));
+// A failed slice stores the RPC's whole simulation log; show the program's own error instead.
+const failed = (s) => {
+  const m = /^execution failed:[\s\S]*?Error Code: (\w+)\. Error Number: (\d+)\. Error Message: ([^."]+)/.exec(s);
+  return m ? `execution failed in simulation, nothing sent: ${m[1]} (${m[2]}), ${m[3]}` : s;
+};
+const ages = (s) => failed(String(s)).replace(/(\d+)s old/g, (_, n) => (n >= 3600 ? `${(n / 3600).toFixed(1)} h old` : n >= 120 ? `${Math.round(n / 60)} min old` : `${n}s old`));
 
 const addrLink = (t, a) => (t?.chain === "devnet" ? `<a class="mono" href="https://explorer.solana.com/address/${esc(a)}?cluster=devnet" target="_blank" rel="noopener">${short(a, 12)}</a>` : `<span class="mono">${short(a, 12)}</span>`);
 
@@ -125,7 +130,7 @@ function renderDesk(d) {
   ${(d.roots ?? []).length ? `<div class="card"><div class="row"><b>Hourly Merkle roots</b><span class="reason">Each commits every decision of its hour, refusals included. ${t?.chain === "devnet" ? "Re-check them against the chain with <code>npm run verify -- --onchain</code>." : ""}</span></div>${d.roots.map((r) => `<div class="reason mono">${esc(r.hour)}:00 · ${plural(r.decisions, "decision")} · root ${short(r.root, 16)} ${r.signature ? txLink({ signature: r.signature, cluster: t?.chain ?? "local" }) : ""}</div>`).join("")}</div>` : ""}
   ${last ? `<h2>Latest decision · ${time(last.t)}</h2>
   <div class="card">
-    <div class="row">${pill(last.action)} <b>${esc(last.reason)}</b></div>
+    <div class="row">${pill(last.action)} <b>${esc(ages(last.reason))}</b></div>
     <div class="row muted mono" style="margin-top:6px">price ${last.market.price?.toPrecision(5) ?? "n/a"} · 7d VWAP ${last.market.vwap7d?.toPrecision(5) ?? "n/a"} · premium ${pct(last.market.premium, 2)} · reserve ${usd(last.market.reserveUsd)} · ADTV28 ${usd(last.market.adtv28)}</div>
     ${rulesGrid(last.decision.rules)}
     ${sizingChain(last.decision.sizing)}

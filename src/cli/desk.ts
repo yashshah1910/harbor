@@ -274,7 +274,15 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
             if (!ex.result.ok) {
               console.log(red(`  slice transaction failed: ${ex.result.error}`));
               r.action = "SKIP";
-              r.reason = `execution failed: ${ex.result.error}`;
+              // Keep the program's own error, not the RPC's whole simulation log.
+              const anchor = /Error Code: (\w+)\. Error Number: (\d+)\. Error Message: ([^."]+)/.exec(String(ex.result.error));
+              r.reason = `execution failed: ${anchor ? `${anchor[1]} (${anchor[2]}), ${anchor[3]}` : String(ex.result.error).split("\n")[0]}`;
+              // A slice refused in preflight never reaches the chain, so its memo didn't either: memo the SKIP on its own.
+              if (!fork && signer) {
+                const text = `harbor:v1|m=${mHash.slice(0, 8)}|s=${r.sliceId}|a=SKIP|e=${r.evidenceHash}`;
+                const mr = await memoTx(chain, signer, text);
+                if (mr.ok) r.memo = { signature: mr.signature, cluster: chain.name, text };
+              }
             } else {
               fill = {
                 ...fill,

@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "name": "watch-codec",
+  "token": {
+    "mint": "69LjZUUzxj3Cb3Fxeo1X4QpYEQTboApkhXTysPpbpump",
+    "symbol": "CODEC",
+    "decimals": 6
+  },
+  "quote": {
+    "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "symbol": "USDC",
+    "decimals": 6
+  },
+  "pool": "HH4D2z7SkBtoS2DAwzs1XCwSRWYbk14KNueU1KhmZcEV",
+  "poolFeeBps": 30,
+  "dailyBudgetUsd": 20,
+  "carryCap": 0.5,
+  "hardCapUsd": 30,
+  "slotMinutes": 15,
+  "participation": 0.05,
+  "participationDay": 0.1,
+  "premiumMax": 0.04,
+  "impactMaxBps": 50,
+  "catchupKappa": 4,
+  "minSliceUsd": 1,
+  "fixedCostUsd": 0.0006,
+  "allowlist": [],
+  "guards": {
+    "staleMaxSec": 300,
+    "staleMaxSecQuiet": 3600,
+    "busyTradesPerHour": 50,
+    "lpNetRemovalSkip": 0.1,
+    "lpSingleRemovePause": 0.25,
+    "lpCooldownHours": 6,
+    "lpPauseHours": 24,
+    "roundTripMax": 0.4,
+    "topBuyerMax": 0.35,
+    "topBuyerMinUsd": 1000,
+    "nEffMin": 5,
+    "nEffMinUsd": 1000,
+    "volNoPeopleVolX": 3,
+    "volNoPeopleTradersX": 1.2,
+    "washMinCoverageMin": 10,
+    "spikeReturn1h": 0.08,
+    "spikePremium": 0.03,
+    "spikeCooldownHours": 2,
+    "twapDevMax": 0.03,
+    "quoteGapMaxBps": 50,
+    "quoteGapMinBps": -100,
+    "slippageMaxBps": 100,
+    "slippageMinBps": 10,
+    "slippagePadBps": 25
+  },
+  "tokenSafety": {
+    "mintAuthority": "no",
+    "freezeAuthority": "no"
+  },
+  "disposal": "burn"
+}

@@ -20,8 +20,9 @@ About 400 words of narration: read at a normal pace, it leaves time to click. Be
 **0:50–1:10 · A refusal.** **Ledger** tab.
 - Open the 07:16 SKIP row: R2 refused because one wallet was 47.3% of the buys. Its memo is on devnet, and its
   evidence hash is in that hour's Merkle root.
-- Switch the desk picker to `devnet-codec` and open the failed BUY: the devnet venue would have given fewer
-  tokens than the live market price allows, so the whole slice failed onchain and nothing moved.
+- Switch the desk picker to `devnet-codec` and open the 08:30 SKIP: a BUY whose floor came from the live market.
+  The devnet venue would have burned fewer tokens than that, so the transaction failed in simulation and was
+  never sent. Nothing moved.
 > It refuses on bad data, and the floor comes from the market, not from the venue.
 
 **1:10–1:50 · What a stolen key can do.** **Onchain controls** tab.

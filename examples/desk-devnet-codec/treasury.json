@@ -1,0 +1,25 @@
+{
+ "chain": "devnet",
+ "multisig": "HYKDWdER75VJvLotzqpw6RJxqF8WVJsccLW9e27YnhtX",
+ "vault": "AKpTn1HXEKbgdX7XrrCZaQEUJXeaBMAHVmj4CzdK5Qme",
+ "spendingLimit": "GpyE9Xu8WESnvZeJiSrEw1Pd7qv8e1ZzSTNKbbYxriyn",
+ "executor": "5a8yTtVvMVegDRPtNSJSQhqQF1LehgKi5CAC1t4d3ckp",
+ "venueProgram": "2LMJr8o1emaPfXJXXPRAAJ4bNre79MHThFrUaZ5jySff",
+ "venuePool": "2TVRcN4FdHjj4Bk9BpfVrZpULixemrWrHqbTXX5QZdU3",
+ "mockUsdcMint": "APAGP7AbaRoowWTzzXaGezWhcfP9Si7TqTN3gLXjVPYC",
+ "mockTokenMint": "BQ7ckcNCZB29kHiHkumxzuMCm4DZjJs54guHfEZ6onVw",
+ "limit": {
+  "exists": true,
+  "amount": 30,
+  "remaining": 30,
+  "lastReset": 1796971677,
+  "members": [
+   "5a8yTtVvMVegDRPtNSJSQhqQF1LehgKi5CAC1t4d3ckp"
+  ],
+  "destinations": [
+   "2TVRcN4FdHjj4Bk9BpfVrZpULixemrWrHqbTXX5QZdU3"
+  ],
+  "mint": "APAGP7AbaRoowWTzzXaGezWhcfP9Si7TqTN3gLXjVPYC"
+ },
+ "note": "Solana devnet"
+}
