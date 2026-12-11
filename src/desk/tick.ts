@@ -166,6 +166,15 @@ export async function runTick(m: Mandate, mem: DeskMemory, t: number, deps: Tick
   return { record, raw, input, memory };
 }
 
+/**
+ * The fewest tokens a slice may return: this size at the live pool's mid, after the pool's fee (CPMM convention,
+ * price / (1 − f)), less the slippage R6 approved for it (model impact + pad, which excludes the fee). Anything
+ * worse fails the whole slice onchain.
+ */
+export function marketFloorTokens(sizeUsd: number, midUsd: number, feeBps: number, slippageBps: number): number {
+  return sizeUsd / ((midUsd / (1 - feeBps / 1e4)) * (1 + slippageBps / 1e4));
+}
+
 /** Paper fill: the CPMM on the live reserves at decision time. Used when not executing onchain. */
 export function paperFill(raw: RawInputs, sizeUsd: number, feeBps: number, slotMinutes = 15, jupiterOutTokens: number | null = null): FillRecord {
   const qUsd = Number.isFinite(raw.pool.quotePriceUsd) ? raw.pool.quotePriceUsd : 1;

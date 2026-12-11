@@ -13,7 +13,7 @@ import * as multisig from "@sqds/multisig";
 import { mandateHash } from "../core/mandate.js";
 import { sliceIdFor } from "../core/decide.js";
 import { merkleRoot } from "../core/hash.js";
-import { freshMemory, paperFill, bookFill, runTick, type FillRecord } from "../desk/tick.js";
+import { freshMemory, marketFloorTokens, paperFill, bookFill, runTick, type FillRecord } from "../desk/tick.js";
 import { DeskStore } from "../desk/store.js";
 import { devnetChain, explorerTx, loadOrCreateKeypair, type Chain } from "../chain/chain.js";
 import { localSquadsChain, executeSlice, memoTx, readSpendingLimit, setupTreasury, venueQuote, type Treasury } from "../chain/squads.js";
@@ -248,10 +248,9 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
           let fill: FillRecord = paperFill(res.raw, size, m.poolFeeBps, m.slotMinutes, r.quote ? Number(r.quote.outAmount) / 10 ** m.token.decimals : null);
           if (chain && treasury) {
             // Settlement on the venue pool. The floor comes from the market, not the venue: at least what this size
-            // buys at the live pool's mid less the slippage R6 approved for it. A venue worse than that fails the
+            // buys at the live pool's mid after its fee, less the slippage R6 approved for it. A venue worse than that fails the
             // whole slice (nothing moves) and the decision is booked as a skip.
-            const slip = (r.decision.slippageBps ?? m.guards.slippageMaxBps) / 1e4;
-            const tokens = size / (fill.arrivalPrice * (1 + slip));
+            const tokens = marketFloorTokens(size, fill.arrivalPrice, m.poolFeeBps, r.decision.slippageBps ?? m.guards.slippageMaxBps);
             if (!fork) {
               const venueTokens = await venueQuote(chain, treasury, size);
               if (venueTokens < tokens) console.log(dim(`  the venue quotes ${venueTokens.toFixed(2)} tokens, under the market floor ${tokens.toFixed(2)}: the slice will fail`));

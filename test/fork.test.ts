@@ -5,6 +5,9 @@ import { Keypair } from "@solana/web3.js";
 import { DAMM_V2_MAINNET_SHA256, forkQuote, forkSlice, loadFork, mintSupply, setupForkTreasury, type Fork } from "../src/chain/fork.js";
 import { burnerAtas, dammSpotUsdc } from "../src/chain/burner.js";
 import { errorName, rogueProbe, tokenBalance, wrongDestinationProbe, type Treasury } from "../src/chain/squads.js";
+import { marketFloorTokens } from "../src/desk/tick.js";
+import { r6Slippage } from "../src/core/guards.js";
+import { DEFAULT_GUARDS } from "../src/core/mandate.js";
 
 let f: Fork;
 let t: Treasury;
@@ -50,6 +53,19 @@ describe("mainnet fork: the burner buys through a real DAMM v2 pool and burns", 
     expect(s.result.ok).toBe(false);
     expect(errorName(s.result)).toBe("ExceededSlippage");
     expect(await mintSupply(f.chain, f.cfg.tokenMint)).toBe(supply0);
+  });
+
+  it("the desk's market floor (mid, after the pool's fee, less R6's slippage) clears the real pool; without the fee it can't", async () => {
+    const spot = dammSpotUsdc(f.pool, f.cfg.usdcMint, 6, f.tokenDecimals);
+    const feeBps = Number(f.pool.baseFeeNumerator) / 1e5; // 100 bps on this pool
+    const yEff = f.snap.gecko!.y * f.snap.gecko!.quotePriceUsd;
+    const slip = r6Slippage(5, yEff, feeBps, DEFAULT_GUARDS).slippageBps;
+    const atomic = (x: number) => BigInt(Math.floor(x * 10 ** f.tokenDecimals));
+    // The floor as first written, without the fee: the real pool can't meet it.
+    const noFee = await forkSlice(f, t, 5, atomic(5 / (spot * (1 + slip / 1e4))), "harbor:v1|test|floor-no-fee");
+    expect(errorName(noFee.result)).toBe("ExceededSlippage");
+    const ok = await forkSlice(f, t, 5, atomic(marketFloorTokens(5, spot, feeBps, slip)), "harbor:v1|test|floor");
+    expect(ok.result.ok).toBe(true);
   });
 
   it("refuses any pool but the pinned one, and a wrong vault or event authority", async () => {

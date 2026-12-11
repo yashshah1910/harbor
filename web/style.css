@@ -47,7 +47,7 @@ a { color: var(--brass); }
 .sub { margin: 0; color: var(--muted); font-size: 13.5px; }
 .meta { font: 12px var(--mono); color: var(--muted); text-align: right; }
 .meta b { color: var(--ink); font-weight: 500; }
-.tabs { display: flex; gap: 4px; padding: 0 clamp(16px, 4vw, 40px); border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 clamp(16px, 4vw, 40px); border-bottom: 1px solid var(--line); }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: 500 14px var(--sans); padding: 10px 12px; cursor: pointer; white-space: nowrap; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brass); }
 main { padding: 20px clamp(16px, 4vw, 40px) 40px; max-width: 1280px; }

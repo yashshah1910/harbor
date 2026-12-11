@@ -10,8 +10,13 @@ const pill = (s) => `<span class="pill ${esc(s)}">${esc(s === "CANT_CHECK" ? "CA
 const txLink = (memo) => {
   if (!memo) return "";
   if (memo.cluster === "devnet") return `<a class="mono" href="https://explorer.solana.com/tx/${esc(memo.signature)}?cluster=devnet" target="_blank" rel="noopener">${short(memo.signature, 12)}</a>`;
-  return `<span class="mono" title="LiteSVM running the mainnet Squads v4 build, local">${short(memo.signature, 12)} · local</span>`;
+  return `<span class="mono" title="Recorded on the desk's local chain (LiteSVM running the mainnet Squads v4 build); not on a public cluster">${short(String(memo.signature).replace(/^local:/, ""), 12)} <span class="muted">local</span></span>`;
 };
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+// Display names. The stored rule names are part of each decision's hashed evidence, so they stay as recorded.
+const RULE_LABEL = { R0: "data freshness", R1: "LP pull", R2: "concentrated volume", R3: "price spike", R4: "quote gap", R5: "token safety", R6: "slippage ceiling", PX: "premium over 7d VWAP" };
+// "38272s old" → "10.6 h old" for reading; the stored reason is unchanged.
+const ages = (s) => String(s).replace(/(\d+)s old/g, (_, n) => (n >= 3600 ? `${(n / 3600).toFixed(1)} h old` : n >= 120 ? `${Math.round(n / 60)} min old` : `${n}s old`));
 
 const addrLink = (t, a) => (t?.chain === "devnet" ? `<a class="mono" href="https://explorer.solana.com/address/${esc(a)}?cluster=devnet" target="_blank" rel="noopener">${short(a, 12)}</a>` : `<span class="mono">${short(a, 12)}</span>`);
 
@@ -77,7 +82,7 @@ function sizingChain(sz) {
 }
 
 function rulesGrid(rules) {
-  return `<div class="rules">${rules.map((r) => `<span class="id">${esc(r.rule)}</span>${pill(r.status)}<span><b>${esc(r.name)}</b> <span class="reason">${esc(r.reason)}</span></span>`).join("")}</div>`;
+  return `<div class="rules">${rules.map((r) => `<span class="id">${esc(r.rule)}</span>${pill(r.status)}<span><b>${esc(RULE_LABEL[r.rule] ?? r.name)}</b> <span class="reason">${esc(r.reason)}</span></span>`).join("")}</div>`;
 }
 
 function renderDesk(d) {
@@ -100,11 +105,11 @@ function renderDesk(d) {
     <div class="kpi"><div class="v">${usd(left)}</div><div class="l">left under the onchain cap after the latest decision${t ? ` (of ${usd(t.limit?.amount)})` : ""}</div></div>
     <div class="kpi"><div class="v">${usd(tot.spentUsd)}</div><div class="l">spent since start</div></div>
     <div class="kpi"><div class="v">${(tot.tokensBurned ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</div><div class="l">tokens bought and burned</div></div>
-    <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${recs.length} decisions)</div></div>
+    <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${plural(recs.length, "decision")})</div></div>
     <div class="kpi"><div class="v">${(d.roots ?? []).length}</div><div class="l">hourly Merkle roots committed</div></div>
   </div>
   ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to ${t.venuePool ? "the venue pool, which can only buy and burn" : "the venue (in this run, the stand-in from before the venue program)"}: at most the ${usd(left)} left this period plus a fresh ${usd(t.limit?.amount)} once Squads resets the limit (worst case 2 × the cap, a few minutes apart across the reset), and never to itself. Nothing else in the vault is reachable. Squads multisig ${addrLink(t, t.multisig)}, spending limit ${addrLink(t, t.spendingLimit)} on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
-  ${(d.roots ?? []).length ? `<div class="card"><div class="row"><b>Hourly Merkle roots</b><span class="reason">Each commits every decision of its hour, refusals included. ${t?.chain === "devnet" ? "Re-check them against the chain with <code>npm run verify -- --onchain</code>." : ""}</span></div>${d.roots.map((r) => `<div class="reason mono">${esc(r.hour)}:00 · ${r.decisions} decisions · root ${short(r.root, 16)} ${r.signature ? txLink({ signature: r.signature, cluster: t?.chain ?? "local" }) : ""}</div>`).join("")}</div>` : ""}
+  ${(d.roots ?? []).length ? `<div class="card"><div class="row"><b>Hourly Merkle roots</b><span class="reason">Each commits every decision of its hour, refusals included. ${t?.chain === "devnet" ? "Re-check them against the chain with <code>npm run verify -- --onchain</code>." : ""}</span></div>${d.roots.map((r) => `<div class="reason mono">${esc(r.hour)}:00 · ${plural(r.decisions, "decision")} · root ${short(r.root, 16)} ${r.signature ? txLink({ signature: r.signature, cluster: t?.chain ?? "local" }) : ""}</div>`).join("")}</div>` : ""}
   ${last ? `<h2>Latest decision · ${time(last.t)}</h2>
   <div class="card">
     <div class="row">${pill(last.action)} <b>${esc(last.reason)}</b></div>
@@ -125,10 +130,10 @@ function renderLedger(d) {
   const rows = [...d.records].reverse();
   el.innerHTML = `<p class="note">Every decision, newest first: buys, refusals and waits. Each carries the hash of its full evidence (the parsed CoinGecko responses it used, each with its raw sha256), memo'd onchain and rolled into an hourly Merkle root. <code>npm run verify</code> re-derives each one. Click a row for the rule evidence.</p>
   <div class="table-wrap"><table>
-  <thead><tr><th>Time (UTC)</th><th>Action</th><th class="num">Slice</th><th>Binding</th><th>Reason</th><th class="num">Premium</th><th class="num">IS bps</th><th>Onchain</th></tr></thead>
+  <thead><tr><th>Time (UTC)</th><th>Action</th><th class="num">Slice</th><th>Binding</th><th>Reason</th><th class="num">Premium</th><th class="num">vs mid (bps)</th><th>Onchain</th></tr></thead>
   <tbody>${rows
     .map(
-      (r, i) => `<tr class="click" data-i="${i}"><td class="mono">${time(r.t)}</td><td>${pill(r.action)}</td><td class="num">${r.fill ? usd(r.fill.spentUsd) : r.decision.sizing ? `<span class="muted">${usd(r.decision.sizing.raw)}</span>` : ""}</td><td>${esc(r.decision.sizing?.binding ?? "")}</td><td class="reason">${esc(r.reason)}</td><td class="num">${pct(r.market.premium, 2)}</td><td class="num">${r.fill ? bps(r.fill.isBps) : ""}</td><td>${txLink(r.memo)}</td></tr>`,
+      (r, i) => `<tr class="click" data-i="${i}"><td class="mono">${time(r.t)}</td><td>${pill(r.action)}</td><td class="num">${r.fill ? usd(r.fill.spentUsd) : r.decision.sizing ? `<span class="muted">${usd(r.decision.sizing.raw)}</span>` : ""}</td><td>${esc(r.decision.sizing?.binding ?? "")}</td><td class="reason">${r.fill ? esc(r.fill.priceSource === "jupiter" ? "receipt: Jupiter quote" : r.fill.priceSource === "cpmm" ? "receipt: CPMM on live reserves" : "bought") + (r.fill.settlement ? esc(", settled on the venue") : "") : esc(ages(r.reason))}</td><td class="num">${pct(r.market.premium, 2)}</td><td class="num">${r.fill ? bps(r.fill.isBps) : ""}</td><td>${txLink(r.memo)}</td></tr>`,
     )
     .join("")}</tbody></table></div>`;
   el.querySelectorAll("tr.click").forEach((tr) =>
@@ -172,7 +177,7 @@ function renderWatch() {
       return `<tr>
         <td><b>${esc(sym)}</b><div class="muted mono">${short(p.pool, 10)}</div></td>
         <td>${last ? pill(last.action) : ""}</td>
-        <td>${last ? `<div>${esc(last.reason)}</div>${blocking.map((r) => `<div class="reason">${esc(r.rule)} ${pill(r.status)} ${esc(r.reason)}</div>`).join("")}` : ""}</td>
+        <td>${last ? (blocking.length ? blocking.map((r) => `<div class="reason">${esc(r.rule)} ${pill(r.status)} ${esc(ages(r.reason))}</div>`).join("") : `<div>${esc(ages(last.reason))}</div>`) : ""}</td>
         <td class="mono">${usd(last?.market?.reserveUsd)}</td>
         <td class="mono">${pct(last?.market?.premium, 2)}</td>
         <td class="mono">${n.BUY ?? 0} / ${n.SKIP ?? 0} / ${(n.WAIT ?? 0) + (n.PAUSE ?? 0)}</td>

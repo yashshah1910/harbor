@@ -4,6 +4,9 @@ import { demoMandate, validateMandate, type Mandate } from "../core/mandate.js";
 import type { Decision } from "../core/decide.js";
 import { GeckoClient } from "../data/gecko.js";
 
+/** Display names (the stored rule names are part of each decision's hashed evidence, so they stay as recorded). */
+const RULE_LABEL: Record<string, string> = { R0: "data freshness", R1: "LP pull", R2: "concentrated volume", R3: "price spike", R4: "quote gap", R5: "token safety", R6: "slippage ceiling", PX: "premium over 7d VWAP" };
+
 export function arg(name: string, def?: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   if (i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith("--")) return process.argv[i + 1];
@@ -51,7 +54,7 @@ export function printDecision(d: Decision) {
   console.log(`${bold(d.sliceId)}  ${col(bold(d.action))}  ${d.reason}`);
   for (const r of d.rules) {
     const s = r.status === "PASS" ? green("PASS ") : r.status === "SKIP" ? red("SKIP ") : r.status === "PAUSE" ? red("PAUSE") : yellow(r.status.padEnd(5));
-    console.log(`  ${s} ${r.rule.padEnd(2)} ${r.name.padEnd(26)} ${dim(r.reason)}`);
+    console.log(`  ${s} ${r.rule.padEnd(2)} ${(RULE_LABEL[r.rule] ?? r.name).padEnd(26)} ${dim(r.reason)}`);
   }
   if (d.sizing) {
     const s = d.sizing;
