@@ -15,12 +15,13 @@ CoinGecko data makes every decision. Each 15-minute slot the desk reads the pool
 hourly OHLCV, recent trades and token info from the CoinGecko onchain API. From those it:
 
 - **sizes the slice**: a volume-profile schedule tilted by the premium over the 7-day VWAP, capped by
-  participation in clean volume (wash removed), by impact computed from the pool's reserves, and by the day's
+  participation in volume with round trips removed, by impact computed from the pool's reserves, and by the day's
   budget;
 - **refuses** when liquidity was just pulled (`liquidity_events` with the Analyst key, reserve history
-  without), when volume looks washed (round-trips, one dominant buyer, few effective traders, volume without
-  people), into price spikes, when the token's mint or freeze authority changes, or when the data is stale.
-  These refusals are a risk control, not a price edge: the backtest can't replay the LP-pull and wash checks,
+  without), when volume is concentrated in few wallets (round trips, one dominant buyer, few effective traders,
+  volume without new traders; on busy pools that is often arbitrage bots, so it is conservative, and the dashboard
+  shows how often it refuses per pool), into price spikes, when the token's mint or freeze authority changes, or when the data is stale.
+  These refusals are a risk control, not a price edge: the backtest can't replay the LP-pull and concentrated-volume checks,
   and the ones it can replay add about nothing to the average price;
 - **records the evidence**: the raw responses each decision was made from are hashed into its onchain memo, so
   `npm run verify` can re-derive every decision, including the refusals.
@@ -30,7 +31,7 @@ included. Its headline (Harbor cheaper than TWAP in 14 of 20) is mostly a fallin
 never let Harbor buy at all; the results say both. It finds no timing skill either: a same-dollars comparison
 that looked favourable wins just as much on randomized price paths, and we publish that null next to it. At
 $10k/day the caps cost money, which is what the pre-trade check is for. With each pool's trend removed, Harbor is
-cheaper than TWAP in only 4 of 14 tested pools (median +152 bps). What the backtest supports is narrow: the
+cheaper than TWAP in only 4 of 14 tested pools (median +152 bps), which we read as inconclusive, not a win. What the backtest supports is narrow: the
 premium rule halves the spend in reverted spikes, by design and at about 57 bps on detrended paths. The case
 for the other guards is the refusals the live desk records. The same data also drives a pre-trade check (`npm run mandate`) that tells a treasury whether its budget can be spent in
 its pool at all.
@@ -38,21 +39,29 @@ its pool at all.
 ## How does your project use Solana?
 
 - **Squads v4.** The budget sits in a multisig vault. A spending limit, added by a config transaction both
-  members approve, lets one executor key move at most H USDC per day, and only to the venue. The memo of
+  members approve, lets one executor key move at most H USDC per day, and only to the venue pool. The memo of
   that config transaction carries the mandate's hash.
-- **One atomic transaction per slice:** `spendingLimitUse` → swap → `burnChecked` of everything bought → memo
-  with the evidence hash. If any step fails, nothing moves.
-- **Memos for refusals,** and hourly Merkle roots of all decisions.
+- **A venue program of our own** (Anchor, [`programs/harbor-venue`](../programs/harbor-venue)): a PDA-owned
+  constant-product pool whose permissionless `swap_and_burn` burns tokens for whatever USDC it received. No
+  withdraw, no admin, and on devnet [deployed immutable](https://explorer.solana.com/address/2LMJr8o1emaPfXJXXPRAAJ4bNre79MHThFrUaZ5jySff?cluster=devnet), byte-for-byte the committed build. So
+  the spending limit's only destination can do one thing with the treasury's USDC: buy and burn.
+- **One atomic transaction per slice, signed by the executor alone:** `spendingLimitUse` into the pool →
+  `swap_and_burn` with a slippage floor → memo with the evidence hash. If any step fails, nothing moves.
+- **Memos for refusals,** hourly Merkle roots of all decisions, and `npm run verify -- --onchain` re-reads them
+  from devnet, checks each BUY's amounts to the atomic unit, and flags any spend through the limit the ledger left out.
 - **Run on Solana devnet**, against the Squads v4 program deployed there
-  ([spending limit](https://explorer.solana.com/address/23frLWyHrXv6UA3b4eJeaMh1kM59s6UAsxxHkn9tC1Mx?cluster=devnet); all transactions in
+  ([spending limit](https://explorer.solana.com/address/DBcsCocH4fMCGGfVJkBt1didjWZwnhFFGToyZYsyv5H9?cluster=devnet), [venue pool](https://explorer.solana.com/address/62hqxnqegA6wJat1X8upjyyX1jrZiVC5JTZi7U2R2bVz?cluster=devnet); all transactions in
   [`web/data/controls-devnet.json`](../web/data/controls-devnet.json)):
-  - [one atomic slice](https://explorer.solana.com/tx/65heCib4Ra5SSriubDQ5Fs1W8qwai6rjjhio6ajzGS3GgC1UJgB1RE7wV2DZmh9TwDsVnWtTWSoeDkub74ecHgur?cluster=devnet): $3 through the limit, tokens bought and burned, memo;
-  - [overspend](https://explorer.solana.com/tx/17SCvaLvxDcndLB4UXPWaG9cojMGGfjE14JwHEEWyzHukzbS92hzqNrPDHZqeESVXQhKZK15khp1yN8HTpncfaG?cluster=devnet) → `SpendingLimitExceeded`, a failed transaction kept onchain;
-  - [paying the executor itself](https://explorer.solana.com/tx/4ypLxtJNCZHxsQWkGuLPRzzLi1UJhc2pxKMjcSg1J6VNu7siTbqoRigoyjVrsBjE11r39nD6KTfiXZZFZUy6WumZ?cluster=devnet) → `InvalidDestination`;
-  - [`RemoveSpendingLimit`](https://explorer.solana.com/tx/5LmeWfMQpyupB7JfnURY8ZfoknZJSvogQzYGjBM5EqijEnf13w626jv6vtR438kERBVT1obAaEa1VrGVJje5b8LC?cluster=devnet) → the desk decides `HALT`, and
-    [a spend afterwards](https://explorer.solana.com/tx/5A2BLmcPgFxdLSC9QyaXiYboZ2ETfoivYJeT5Bpp14RgpGsCDQcATLZe7EYffTXD22rA9WA6MnaWLQeq7rXUF919?cluster=devnet) fails.
+  - [one atomic slice](https://explorer.solana.com/tx/3Lv3f4ceLHP6SvfBe5F8RoUvwENv2Pzy8EeTxZ7X3vo7saTsShrzMUpnW5Kv5E7VPrFoDvHNJ1dpUe9Q12YqWTKg?cluster=devnet): $3 through the limit, 1,233 test tokens burned by the pool, memo;
+  - [overspend](https://explorer.solana.com/tx/5VMq55db7nCbXcrdHL8sY2JXLJhcPsCnZi3cnzgtqsoynZuM77srh96PRg6Sz1uNZSe1ynJfdscDZj5k7kdatGCg?cluster=devnet) → `SpendingLimitExceeded`, a failed transaction kept onchain;
+  - [paying the executor itself](https://explorer.solana.com/tx/1wYt1mB9fWKZnHRc8dKaKk1FN96kJzJdLaWFmDXyC8BNfobyXUFoGT46cfucDSNof7E56mkJBFgx2WDiWR5eydq?cluster=devnet) → `InvalidDestination`;
+  - [taking the pool's USDC](https://explorer.solana.com/tx/4iAh3jfFg1xhBJoT5JDVPvPfRDbeCxmAfe6KUDaJ63y2BetRhJGxCezJ1B4KB58TeTHAfQm3uDi5QxqzkKmDB4fk?cluster=devnet) → refused by the token program;
+  - [`RemoveSpendingLimit`](https://explorer.solana.com/tx/2ZiNk8Mbnm2Rbav4rxypTq1mG7Crfm41Da6WfaGSEBcduEiLmB6U9oUccq5agnzDcMmXhib6o3rt1SvAckn7YdQf?cluster=devnet) → the desk decides `HALT`, and
+    [a spend afterwards](https://explorer.solana.com/tx/5iMrWENs6GHLPSaFLZxK5ndy1Dc4Rm7ETScny6SUZHwzaJpCfyYdHCZ7BHZAerkM15WYRdRVaFb6qqRZbiEp7yq5?cluster=devnet) fails.
 - **And against the mainnet Squads v4 build** (pinned sha256) in LiteSVM, keyless, in the test suite. Devnet runs a
-  different build, so the controls are shown on both. All tokens are test tokens; nothing touches mainnet.
+  different build, so the controls are shown on both. All tokens are test tokens; nothing touches mainnet. The
+  venue pool trades test tokens from the live pool's starting reserves; the mainnet version (the same shape
+  wrapping a CPI into the real pool) is not built.
 
 ## Feedback on building with the CoinGecko API (optional)
 
@@ -61,7 +70,7 @@ its pool at all.
   research (and dead-pool studies) possible without megafilter.
 - `liquidity_events` is excellent for LP-pull detection. Mint and burn events for CPMM pools would let a
   desk reconstruct historical depth exactly instead of modelling it.
-- The trades endpoint returns the last 300 trades. On a busy pool that's under an hour, so wash statistics
+- The trades endpoint returns the last 300 trades. On a busy pool that's under an hour, so the concentration statistics
   over a fixed window need `trades/range` (Analyst).
 
 ## Demo video (≤ 3 minutes)

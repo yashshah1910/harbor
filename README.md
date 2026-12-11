@@ -1,6 +1,6 @@
 # Harbor
 
-**A buyback desk for Solana project treasuries that runs on fixed rules.** A Squads spending limit caps its daily USDC onchain. CoinGecko volume and VWAP set the size of every slice. It won't buy right after liquidity is pulled, into wash-traded volume, or into a price spike. It burns what it buys and records every buy and every refusal onchain.
+**A buyback desk for Solana project treasuries that runs on fixed rules.** A Squads spending limit caps its daily USDC onchain. CoinGecko volume and VWAP set the size of every slice. It won't buy right after liquidity is pulled, into volume concentrated in a few wallets, or into a price spike. The cap pays only an immutable program that burns what it buys, and every buy and every refusal is recorded onchain.
 
 Entry for the CoinGecko × Superteam *Long Tail* hackathon, Trading & Financial Markets track.
 
@@ -24,9 +24,9 @@ npm run devnet:controls
 npm run web
 ```
 
-- `npm test` runs the guard, sizing, chain, backtest and verify tests (90 of them).
-- `verify` re-derives a real 10-decision run on PUMP from its stored CoinGecko data: 2 buys, two refusals for wash-traded volume, and every hourly root.
-- `devnet:controls` runs the Squads v4 controls against the pinned mainnet program in LiteSVM (its report goes to `state/`; the repo stays clean): the cap, the destination lock and the kill switch, with a rogue transfer refused. The same controls already ran on Solana devnet; [the transactions are linked below](#how-solana-is-used).
+- `npm test` runs the guard, sizing, chain, venue-program, backtest and verify tests (95 of them).
+- `verify` re-derives a real 10-decision run on PUMP from its stored CoinGecko data: 2 buys, two R2 refusals for round-trip volume (55.9% and 45.1%), every hourly root, and each cap reading chained to the one before.
+- `devnet:controls` runs the onchain controls in LiteSVM against the pinned mainnet Squads v4 program and Harbor's venue program (its report goes to `state/`; the repo stays clean): the cap, the destination lock, a drain attempt on the venue and the kill switch. The same controls already ran on Solana devnet; [the transactions are linked below](#how-solana-is-used).
 - `web` opens the dashboard at http://localhost:4173. Start with **Ledger**, then **Onchain controls**, then **Backtest**.
 
 ---
@@ -41,7 +41,7 @@ This is for the treasury or ops lead at a small-to-mid Solana project that has p
 
 Harbor gives them three things in place of that:
 
-1. **A hard cap the bot cannot exceed.** The executor key is not a multisig member. It can only call `spendingLimitUse` on a Squads v4 spending limit: one USDC mint, a daily period, and one destination, the venue, never the executor itself. A fully compromised desk can only push the remaining cap to the venue. The worst case is 2 × H: the rest of one period and all of the next, a few minutes apart across the boundary (see [the blast radius](#blast-radius)).
+1. **A hard cap the bot cannot exceed, paid only into a buy-and-burn program.** The executor key is not a multisig member. It can only call `spendingLimitUse` on a Squads v4 spending limit: one USDC mint, a daily period, and one destination, Harbor's venue program, an immutable pool that burns tokens for whatever USDC it receives and has no withdraw. A fully compromised desk can only make the treasury buy and burn at the pool's price, at most 2 × H across a period boundary (see [the blast radius](#blast-radius)). It can never pay itself.
 2. **Rules that decide when and how much.**
    - Eight rules (R0–R6 and PX) check every slice and fail closed.
    - Each slice is sized as the smallest of seven caps: schedule, participation, day participation, impact, catch-up, day budget, and the onchain remaining.
@@ -84,45 +84,51 @@ The chain layer is [`src/chain`](src/chain). It uses Squads v4 (`@sqds/multisig`
    - period = Day
    - mint = USDC
    - members = [executor]
-   - destinations = [the venue] (not the executor)
-3. **One slice is one atomic transaction:**
-   - `spendingLimitUse` (vault → venue USDC; the executor never holds the USDC)
-   - the venue's token transfer to the executor
-   - `burnChecked` of everything bought
+   - destinations = [the venue pool] (not the executor)
+
+   The config transaction also carries a Memo-program copy of that memo, so it reads on the explorer.
+3. **The venue program** ([`programs/harbor-venue`](programs/harbor-venue), Anchor). A constant-product pool owned by a PDA, with fixed starting reserves and fee, a permissionless `swap_and_burn` that prices the USDC that arrived since its last call and burns that many tokens from its own inventory, and no withdraw instruction and no admin. On devnet it is deployed **immutable**, and `devnet:controls` checks the deployed bytes equal the committed build before it runs.
+4. **One slice is one atomic transaction, signed by the executor alone:**
+   - `spendingLimitUse` (vault → the pool's USDC account; the executor never holds USDC)
+   - `swap_and_burn` (the pool burns what the USDC buys, with a 0.5% slippage floor under its own onchain quote)
    - `memo` with `harbor:v1|m=<mandate>|s=<sliceId>|a=BUY|usd=<size>|e=<evidenceHash>`
 
    If any step fails, nothing moves.
-4. **Refusals are onchain too.** SKIP, WAIT and PAUSE get a memo of their own. Each hour, a memo commits the Merkle root of every decision in that hour.
-5. **Proven guarantees,** run against the mainnet Squads v4 program bytes:
+5. **Refusals are onchain too.** SKIP, WAIT and PAUSE get a memo of their own. Each hour, a memo commits the Merkle root of every decision in that hour.
+6. **Proven guarantees,** run against the mainnet Squads v4 program bytes and the venue program:
    - an overspend by the executor fails with `SpendingLimitExceeded`;
    - a transfer to any other destination, including the executor itself, fails with `InvalidDestination`;
+   - the executor trying to take the pool's USDC fails in the token program (owner does not match);
+   - a slippage floor the pool can't meet fails the whole slice, and nothing moves;
+   - a burn shrinks the token supply by exactly what the pool quoted;
    - `RemoveSpendingLimit` stops the desk on its next tick (`HALT`);
    - the limit resets after a day.
 
    See [`test/controls.test.ts`](test/controls.test.ts), [`web/data/controls-local.json`](web/data/controls-local.json) and, on devnet, [`web/data/controls-devnet.json`](web/data/controls-devnet.json).
 
 **On Solana devnet** (2026-12-11; report in [`web/data/controls-devnet.json`](web/data/controls-devnet.json)). Every link opens the transaction or account on the explorer:
-- the treasury: [multisig](https://explorer.solana.com/address/AV8fuHsBYE7od4mUK1PuRhRZTpxezZkcrF9oqqSqWii2?cluster=devnet), [spending limit](https://explorer.solana.com/address/23frLWyHrXv6UA3b4eJeaMh1kM59s6UAsxxHkn9tC1Mx?cluster=devnet) ($30/day, member = executor, destination = venue), created by a config transaction [approved 2/2](https://explorer.solana.com/tx/FigjrkEba1HzdULGih3euEiPogA84Fhy4c2tArvZqs52X4VajDioiE9EViFxeYQjzV7UtBkHgYMQWgzaNpK9eQT?cluster=devnet) whose memo carries the mandate hash, then [executed](https://explorer.solana.com/tx/2YGNBDjt16FcdgxmAxSxDDZuD4CYEM8Ao1W3Br7MvuYjdqNQKx6BwbZZafipW49VQTzP9ZfNENXg6Cw9KzazEB1h?cluster=devnet);
-- [one atomic slice](https://explorer.solana.com/tx/65heCib4Ra5SSriubDQ5Fs1W8qwai6rjjhio6ajzGS3GgC1UJgB1RE7wV2DZmh9TwDsVnWtTWSoeDkub74ecHgur?cluster=devnet): $3.00 of mock USDC through `spendingLimitUse`, 1,233 mock tokens bought and burned, and the memo, in one transaction;
-- [a rogue overspend](https://explorer.solana.com/tx/17SCvaLvxDcndLB4UXPWaG9cojMGGfjE14JwHEEWyzHukzbS92hzqNrPDHZqeESVXQhKZK15khp1yN8HTpncfaG?cluster=devnet) of $28 with $27 left, which failed onchain with `SpendingLimitExceeded` (Squads error 6026);
-- [a payment to the executor itself](https://explorer.solana.com/tx/4ypLxtJNCZHxsQWkGuLPRzzLi1UJhc2pxKMjcSg1J6VNu7siTbqoRigoyjVrsBjE11r39nD6KTfiXZZFZUy6WumZ?cluster=devnet), which failed with `InvalidDestination` (6025);
-- the kill switch, `RemoveSpendingLimit` [approved 2/2](https://explorer.solana.com/tx/58ehhScxGeBRcD5XtJQstD1H7Z2HNpUQMGrRgmuGAofuEyBigX2oG4CoiAmyrN4jZYysqYWxLaU6AzSdfpqMKvkB?cluster=devnet) and [executed](https://explorer.solana.com/tx/5LmeWfMQpyupB7JfnURY8ZfoknZJSvogQzYGjBM5EqijEnf13w626jv6vtR438kERBVT1obAaEa1VrGVJje5b8LC?cluster=devnet), after which the desk decides `HALT` and [a $1 spend](https://explorer.solana.com/tx/5A2BLmcPgFxdLSC9QyaXiYboZ2ETfoivYJeT5Bpp14RgpGsCDQcATLZe7EYffTXD22rA9WA6MnaWLQeq7rXUF919?cluster=devnet) fails with `AccountNotInitialized`.
+- the venue program [`2LMJr8o1…`](https://explorer.solana.com/address/2LMJr8o1emaPfXJXXPRAAJ4bNre79MHThFrUaZ5jySff?cluster=devnet), **immutable** (no upgrade authority), byte-for-byte the committed [`harbor_venue.so`](programs/harbor-venue) (sha256 `5e84ec1d240e052f…`), and this run's [pool](https://explorer.solana.com/address/62hqxnqegA6wJat1X8upjyyX1jrZiVC5JTZi7U2R2bVz?cluster=devnet), [created](https://explorer.solana.com/tx/4a4igyxBbVVtjLA5tZxVaD534Zpo19QJNioP8221VxjZmp7Mh3ghcMHr6uY6cv49HPFZ7Nczyy6imM42HYugSEW3?cluster=devnet) at PUMP/USDC's live reserves;
+- the treasury: [multisig](https://explorer.solana.com/address/DCydNd7SKtGeeMgyYhnJtqr6dQ2KYcKFHsAEQk96nTvt?cluster=devnet), [spending limit](https://explorer.solana.com/address/DBcsCocH4fMCGGfVJkBt1didjWZwnhFFGToyZYsyv5H9?cluster=devnet) ($30/day, member = executor, destination = the pool), added by a config transaction [approved 2/2](https://explorer.solana.com/tx/2vLSA6ks33xjCL8pZF99vkWaLEKTLrsnRkDiAS39AjLnVLmPLrq4ypDU9YMXdjWYPAVUBa6f5XaPbmUJQoKHQT7d?cluster=devnet) whose memo carries the mandate hash, then [executed](https://explorer.solana.com/tx/4SiBvaJCyoaUK49T76KVvdH3p3DdCNgdzWX5xdp5hJnD4CaqPo5zba1woL31z6SSgjy9YedB7iYHp5y1p53wnLra?cluster=devnet);
+- [one atomic slice](https://explorer.solana.com/tx/3Lv3f4ceLHP6SvfBe5F8RoUvwENv2Pzy8EeTxZ7X3vo7saTsShrzMUpnW5Kv5E7VPrFoDvHNJ1dpUe9Q12YqWTKg?cluster=devnet), signed by the executor alone: $3.00 of test USDC through `spendingLimitUse` into the pool, `swap_and_burn` burning 1,233 test tokens, and the memo;
+- [a rogue overspend](https://explorer.solana.com/tx/5VMq55db7nCbXcrdHL8sY2JXLJhcPsCnZi3cnzgtqsoynZuM77srh96PRg6Sz1uNZSe1ynJfdscDZj5k7kdatGCg?cluster=devnet) of $28 with $27 left: `SpendingLimitExceeded` (Squads error 6026);
+- [a payment to the executor itself](https://explorer.solana.com/tx/1wYt1mB9fWKZnHRc8dKaKk1FN96kJzJdLaWFmDXyC8BNfobyXUFoGT46cfucDSNof7E56mkJBFgx2WDiWR5eydq?cluster=devnet): `InvalidDestination` (6025);
+- [the executor taking the pool's USDC](https://explorer.solana.com/tx/4iAh3jfFg1xhBJoT5JDVPvPfRDbeCxmAfe6KUDaJ63y2BetRhJGxCezJ1B4KB58TeTHAfQm3uDi5QxqzkKmDB4fk?cluster=devnet): refused by the token program (owner does not match);
+- the kill switch, `RemoveSpendingLimit` [approved 2/2](https://explorer.solana.com/tx/3xGwjHmRo1ChVEUu82bEsN44eFBGjLkpoVREgpJobQX2VLUGDN3ZBa1a59NeWc9gu4pyyWzEvviVNc3pVjNCCXpd?cluster=devnet) and [executed](https://explorer.solana.com/tx/2ZiNk8Mbnm2Rbav4rxypTq1mG7Crfm41Da6WfaGSEBcduEiLmB6U9oUccq5agnzDcMmXhib6o3rt1SvAckn7YdQf?cluster=devnet), after which the desk decides `HALT` and [a $1 spend](https://explorer.solana.com/tx/5iMrWENs6GHLPSaFLZxK5ndy1Dc4Rm7ETScny6SUZHwzaJpCfyYdHCZ7BHZAerkM15WYRdRVaFb6qqRZbiEp7yq5?cluster=devnet) fails with `AccountNotInitialized`.
 
-The three refused transactions were sent without preflight, so the program's refusal is onchain and public, not just a client-side error. Devnet's Squads v4 deployment is a different build from mainnet's (sha256 `97fb2a5c08e5df5e…` against the pinned `dec8d3e0…`), so between this run and the LiteSVM tests the same controls held on two builds. Everything here is devnet SOL and tokens Harbor minted for the test: no real funds.
+The four refused transactions were sent without preflight, so each refusal is onchain and public, not just a client-side error. Devnet's Squads v4 deployment is a different build from mainnet's (sha256 `97fb2a5c08e5df5e…` against the pinned `dec8d3e0…`), so between this run and the LiteSVM tests the same controls held on two builds. Everything here is devnet SOL and tokens Harbor minted for the test: no real funds.
 
 **Where it runs.**
 - With a funded payer (`--devnet`), on devnet, as above.
 - Without one, in **LiteSVM** on the Squads v4 program bytes read from **mainnet**, the build real treasuries use. They are read once from the public RPC, cached, and checked against a sha256 pinned in [`src/chain/chain.ts`](src/chain/chain.ts). Real signatures, real program errors, no network after the first run.
 - **Nothing here signs a mainnet transaction or touches real funds.**
 
-The swap leg on local and devnet is a stand-in venue priced by the constant-product formula on live mainnet reserves.
-
 ### Blast radius
 
 What a stolen executor key can do:
 
 - Squads resets a daily limit on its own clock: one day after `lastReset`, not at midnight UTC. A thief who drains the remaining cap just before a reset and the fresh H just after can therefore move **2 × H within a few minutes**. The destination rule only bounds where it goes.
-- In this build the destination is the venue, which pays out tokens that are burned in the same transaction. The venue here is a stand-in: a keypair holding mock tokens, which the desk process also signs for, because there is no real pool for mock USDC on LiteSVM or devnet. So a compromised desk *server* in this build could also take what reaches the venue; the Squads limit still caps that at 2 × H. On mainnet the destination must likewise be an account the executor cannot drain: an RFQ counterparty, or a small swap-and-burn program that takes the USDC and returns nothing to the executor.
+- The destination is the venue program's pool. What reaches it can only be priced on its curve and burned: it has no withdraw, no admin, and on devnet no upgrade authority. So even a fully compromised desk *server* can only make the treasury buy and burn up to 2 × H at the pool's price. It can't pay itself, and it can't take what the pool received (shown onchain: owner does not match).
+- What is still a stand-in: the pool trades test tokens, its reserves start at the live pool's (from CoinGecko) and then move only with Harbor's own buys, so it can't be manipulated by anyone else, but it isn't the real market either. On mainnet the same shape (USDC in, swap, burn, nothing back to the caller) would wrap a CPI into the real pool; that program is the remaining step before mainnet, and it is not built.
 - Routing through Jupiter from the executor's own wallet would mean naming the executor as the destination. That is simpler, but then a thief can keep up to 2 × H. Harbor does not do that.
 
 ## The rules
@@ -133,7 +139,7 @@ All rules fail closed: if the data to check a rule is missing or stale, the rule
 |---|---|---|
 | R0 freshness | the newest 1-min candle or pool snapshot is too old | 5 min (1 h in quiet pools) |
 | R1 LP pull | net liquidity removed over the last 60 min is a large share of L; one big removal pauses | skip at 10%, pause 24h at a single 25% removal |
-| R2 wash | round-trip share of volume, one wallet's share of buys, too few effective traders, or volume up 3x with no new traders. Can't check (so blocks) when the trades on hand are too few for what the pool reports, or there is no 7-day baseline | 40% / 35% / 5 |
+| R2 concentrated volume | round-trip share of volume, one wallet's share of buys, too few effective traders, or volume up 3x with no new traders. Can't check (so blocks) when the trades on hand are too few for what the pool reports, or there is no 7-day baseline | 40% / 35% / 5 |
 | R3 spike | the 1h return and the premium over VWAP are both high, or price is far from its 30-min TWAP | 8% and 3%; 3% from TWAP; 2h cooldown |
 | PX premium | price is above the 7-day VWAP by more than π_max (below that, the premium shrinks the slice) | 4% |
 | R5 safety | the mint or freeze authority is set when the mandate says it must not be | both must be revoked |
@@ -148,7 +154,7 @@ Sizing is in [`src/core/sizing.ts`](src/core/sizing.ts). With daily budget B_d, 
 
 ```
 s = min( schedule (below),                        tilted down when price is above the 7-day VWAP
-         ρ · min(ADTV·h(k), trailing slot volume),   participation, wash volume removed
+         ρ · min(ADTV·h(k), trailing slot volume),   participation, round-trip volume removed
          ρ_day · ADTV − spent today,
          I · y / (1 − f),                         impact cap (I = 50 bps) from constant-product math
          max(κ · B_d / n, s_min),                 catch-up limit (n = 96 slots a day, κ = 4)
@@ -182,8 +188,8 @@ Full tables in [`results/RESULTS.md`](results/RESULTS.md) and the Backtest tab.
 - **The market fell.** The median pool fell 48%, and Harbor's caps and premium rule defer spending, so spending later won. On the 14 tested pools the gap (mean −371, median −341 bps) splits into caps and deferral −266 (median −12), premium rule −101 (median −170) and guards −4 (median −1). The premium rule's step is itself largely drift: it spends less when the price is above its 7-day VWAP.
 - **No evidence of timing skill.** An exploratory comparison with a TWAP spending the same dollars on the same days looked good (Harbor cheaper in 14 of 14, median −62 bps). But it gives Harbor the same edge or more on price paths with every return's sign flipped at random (medians −64 to −105 bps), so the benchmark favours Harbor by construction. We report it and the null side by side, and claim nothing from it.
 - **At treasury scale the caps cost money.** At a fixed $10k/day Harbor is cheaper than TWAP in only 8 of 20 (median +1,274 bps, 4 significantly worse). The caps push most of the budget past the window, and the preregistered one-day forced completion then moves thin pools hard. A live desk doesn't force completion, and `npm run mandate` flags such a budget as not feasible before anyone signs.
-- **With the trend removed, Harbor loses.** On the 14 tested pools with each pool's in-window trend taken out (exploratory), Harbor is cheaper than TWAP in only 4 of 14, median +152 bps, largely because the budget it defers is bought after the window. We call that inconclusive, not a win.
-- **What the backtest does support is narrower: the premium rule keeps spend out of spikes, at a price.** Harbor spent 2.3% of its tested-pool dollars in reverted spikes vs 4.6% for TWAP. That comes from the premium rule (5.0% with sizing alone, 2.4% with it), which is the rule doing what it says, since a spike is a buy well above VWAP. It holds with the trend removed (2.6% vs 5.4%), and there the rule costs about 57 bps on average. The R3 spike guard and the other guards add about nothing, and R1 (LP pulls) and R2 (wash) can't be replayed from candles. Their case is the refusals the live desk records, not a backtest number.
+- **With the trend removed, Harbor is not cheaper.** On the 14 tested pools with each pool's in-window trend taken out (exploratory), Harbor is cheaper than TWAP in only 4 of 14, median +152 bps, largely because the budget it defers is bought after the window. Removing a fitted trend from a crash leaves a residual that the forced completion absorbs, so we read this as inconclusive: no evidence Harbor is cheaper, and no clean evidence it is worse.
+- **What the backtest does support is narrower: the premium rule keeps spend out of spikes, at a price.** Harbor spent 2.3% of its tested-pool dollars in reverted spikes vs 4.6% for TWAP. That comes from the premium rule (5.0% with sizing alone, 2.4% with it), which is the rule doing what it says, since a spike is a buy well above VWAP. It holds with the trend removed (2.6% vs 5.4%), and there the rule costs about 57 bps on average. The R3 spike guard and the other guards add about nothing, and R1 (LP pulls) and R2 (concentrated volume) can't be replayed from candles. Their case is the refusals the live desk records, not a backtest number.
 - **Planned is not realized.** Harbor never *planned* a slice above its participation, impact or premium caps, but it plans from expected and trailing volume. Realized 5-minute volume in thin pools is lumpy. On the tested pools, the median pool's 95th-percentile slice was 135% of its slot's volume, 43.5% of Harbor's in-window fills were above 5% of realized slot volume (TWAP 52.0%), and 9.8% landed in slots with no other trades (TWAP 26.8%). The $1 minimum slice overrides the participation cap there.
 - **Harbor's fills cost more against arrival than TWAP's.** Median cost against each fill's own arrival price on tested pools, including Harbor's own displacement: Harbor 40.9 bps, TWAP 34.5, one-shot 57.1. Harbor's slices are larger and fewer than TWAP's, so each one moves the pool more; the per-fill cost is reported with every live buy too.
 - **Disclosed in Deviations:** the live bands are survivors (picked by today's volume and reserves). The plan was committed after the window closed but before this repo fetched its data. The analyses above were added after the first run, following an independent review, without changing any preregistered number.
@@ -234,7 +240,7 @@ npm run devnet:controls
 npm run desk -- --exec local --ticks 8
 ```
 
-One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` (raw evidence in `examples/desk-pump/`) holds a 10-decision run on PUMP (about 2.5 hours on 10–11 Dec 2026, local execution: 2 buys of $1, 3 refusals: two live R2 wash refusals at 45.1% and 55.9% round-trip volume and one R2 "can't check", 5 waits; `verify` re-derives all 10 and the 3 hourly roots) plus the paper watchlist.
+One decision per 15-minute slot is the design, so 8 ticks take about two hours (`--interval 60` makes them a minute apart, but each one is then a new slot of the same mandate, so it shows decisions, not a realistic day). The checked-in `web/data/snapshot.json` (raw evidence in `examples/desk-pump/`) holds a 10-decision run on PUMP (about 2.5 hours on 10–11 Dec 2026, local execution: 2 buys of $1, 3 refusals: two live R2 refusals at 45.1% and 55.9% round-trip volume and one R2 "can't check", 5 waits; `verify` re-derives all 10 and the 3 hourly roots) plus the paper watchlist.
 
 **Re-derive every decision** from the stored inputs and check hashes, memos, roots and the context carried between decisions. Tampering tests are in [`test/verify.test.ts`](test/verify.test.ts):
 
@@ -288,7 +294,8 @@ Copy `.env.example` to `.env`. The file is gitignored.
 src/core      mandate, guards, sizing, decide, impact math, stats, hashing      (pure, unit-tested)
 src/data      CoinGecko / GeckoTerminal client and parsers, Jupiter quotes (read-only)
 src/desk      view assembly from raw responses, tick, local store
-src/chain     LiteSVM / devnet chain, Squads treasury, atomic slice, probes, kill switch
+src/chain     LiteSVM / devnet chain, Squads treasury, venue-program client, atomic slice, probes, kill switch
+programs/     harbor-venue: the buy-and-burn pool the spending limit pays (Anchor; committed build)
 src/backtest  universe selection, replay engine, report
 src/cli       mandate, tick, desk, watchlist, calibrate, doctor, devnet-controls, verify, backtest-fetch, backtest-run, web
 prereg/       preregistration (committed before the window data was fetched; amendments dated)
@@ -311,11 +318,11 @@ web/          dashboard (static; served by src/cli/web.ts)
 **0:50–1:25 · A live slice.** Run `npm run tick`, or show the **Desk** tab.
 - The sizing chain shows each cap and which one binds.
 - The guards show green or red, each with its evidence.
-- The local-exec ledger row shows the atomic transaction: spend, swap, burn, memo. Read out the burned amount and the premium vs arrival.
+- A BUY row shows the receipt: the price against the pool's mid (Jupiter quote, or the CPMM on live reserves, both shown), and the atomic transaction that settled it on the venue pool: spend, swap-and-burn, memo.
 
 **1:25–1:55 · Refusals.**
 1. **Data refusal.** In the **Ledger** tab, open a SKIP or WAIT row and read its reason (in the checked-in run, R2 "round-trip 55.9% of volume" on PUMP; watchlist pools show R0 "data is stale" refusals). Its evidence hash is in that hour's Merkle root, onchain.
-2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. Click through to both failed transactions on the devnet explorer: the program logs show the Squads error. "Even with the executor key stolen, it can only push at most the cap to the venue, never to itself." (In this build the venue is a stand-in the desk also signs for; see the blast radius.)
+2. **Onchain refusal.** In the controls run, the executor tries to spend more than the cap that's left. Squads rejects it with `SpendingLimitExceeded`. The executor then tries to pay itself, and that fails with `InvalidDestination`. Then it tries to take the USDC the venue pool received, and the token program refuses. Click through to the failed transactions on the devnet explorer: the logs show each error. "Even with the executor key stolen, the treasury can only buy and burn, at most the cap, and the key gets nothing."
 
 **1:55–2:35 · Are the numbers right?** Open the **Backtest** tab.
 - Read the warning card first. The headline (cheaper than TWAP in 14/20) is mostly a 48% falling market, and 6 pools never let Harbor buy at all (the Forced column at 100%).
@@ -329,12 +336,12 @@ web/          dashboard (static; served by src/cli/web.ts)
 
 ## Limits (read before trusting it)
 
-- **Simulated swap leg.** The local and devnet swap uses a stand-in venue priced from live mainnet reserves, not a real AMM. Fill prices in the desk ledger are modeled.
+- **The venue is a test pool.** On local and devnet the spending limit pays Harbor's venue program, which burns test tokens on its own constant-product curve. Its reserves start at the live pool's and then move only with Harbor's buys, so its fills are recorded as *settlement*, not as market prices. The receipt's price claims come from the live market at decision time: the Jupiter quote when one was recorded, else the CPMM on live reserves, each against the mid of the same snapshot. The mainnet version (the same program shape wrapping a CPI into the real pool) is not built.
 - **Backtest fills are modeled too.** Fills are at the next candle open, plus the CPMM premium, plus decaying displacement from our own buys. Pool depth is reconstructed from the current snapshot under a constant-L assumption, with a turnover floor for collapsed pools. Results are only as good as that model; the sensitivity grid in RESULTS.md shows how much they move.
 - **Keyless R1 is weaker.** Without the Analyst key, LP pulls are inferred from reserve snapshots rather than read from liquidity events.
 - **R2 sees at most the last 300 trades.** On a busy pool that can be well under an hour. The pass reason says how many minutes it judged on, and under 10 minutes R2 can't check (so the slice is skipped).
-- **Local memos are not checkable later.** In local mode the chain lives inside the desk process, so `verify` can check that each memo text carries its evidence hash but not that it landed. On devnet every memo has an explorer link.
-- **The onchain cap reading is taken as recorded.** `verify` re-derives every decision from the cap reading stored with it and checks the reading never exceeds H, but in local mode it cannot re-read the spending limit afterwards. On devnet the limit account is public and can be checked against the explorer.
+- **Local memos are not checkable later.** In local mode the chain lives inside the desk process, so `verify` can check that each memo text carries its evidence hash but not that it landed. On devnet, `verify --onchain` re-reads every memo and hourly root from the chain.
+- **Cap readings are checked against each other, not re-read.** `verify` chains every recorded cap reading to the one before within a Squads period (the previous reading less the previous fill), so a doctored reading or an unrecorded spend breaks the chain. It can't re-read a local chain afterwards; on devnet, `verify --onchain` also lists every transaction that touched the spending limit and requires each spend to be a BUY in the ledger.
 - **R0's snapshot age is our own fetch time.** The pool endpoint carries no update time, so R0's freshness test really rests on the newest candle's age.
 - **An R5 pause doesn't lift itself.** If the mint or freeze authority changes, the desk pauses. It resumes only when the multisig approves a new mandate with the new authorities (a new mandate hash, so a new state and ledger).
 - **The backtest shows no price edge.** Its favourable headline is mostly drift, it finds no timing skill, and at large budgets the caps cost money. What Harbor offers is control and an audit trail: limits it can't exceed, refusals with evidence, and every decision re-derivable. See "What it found" above.

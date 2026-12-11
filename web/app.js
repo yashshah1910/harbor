@@ -271,7 +271,7 @@ s_catchup = max(κ·B_d/96, s_min),  H = (1 + C)·B_d enforced by the Squads spe
   <h2>Guards (fail closed: missing data blocks the buy)</h2>
   <div class="formula">R0 freshness     newest candle / snapshot older than 5 min in a busy pool → can't check
 R1 LP pull       net LP removal ≥ 10% of L = sqrt(xy) in 60 min → skip + 6 h cooldown; one removal ≥ 25% → pause 24 h
-R2 wash          round-trip ≥ 40% of volume, one wallet ≥ 35% of buys, < 5 effective traders,
+R2 concentrated  round-trip ≥ 40% of volume, one wallet ≥ 35% of buys, < 5 effective traders,
                  or volume ≥ 3× normal while traders ≤ 1.2× → skip
 R3 spike         +8% in 1 h and ≥ 3% over VWAP → skip + 2 h cooldown; |P/TWAP_30m − 1| ≥ 3% → skip
 PX premium       P ≥ (1 + π_max)·VWAP_7d → skip
@@ -282,7 +282,7 @@ R6 slippage      impact + 25 bps, clamped to [10, 100]; needing more → skip</d
   <div class="formula">tokens_out = x·q′/(y + q′),  q′ = q(1 − f)     avg premium = (1 + q′/y)/(1 − f) − 1     post-trade mid = P(1 + q′/y)²</div>
   <p class="note">Exact for constant-product pools (PumpSwap, Meteora DAMM v2). Concentrated-liquidity and prop-AMM depth is not modeled; R4 checks the real route instead. No LLM sits in the money path: every reason string is a template filled from evidence fields.</p>
   <h2>Data</h2>
-  <p class="note">CoinGecko onchain API: pool reserves with <code>include_composition</code> (x, y, L), 1-minute, 15-minute and hourly OHLCV (price, TWAP, VWAP_7d, ADTV_28d, intraday profile), the last 300 trades (wash statistics, unique traders), token info (mint/freeze authority, honeypot), and with an Analyst key <code>liquidity_events</code> and <code>megafilter</code>. Every value is stored with its endpoint, parameters, fetch time and body hash.</p>`;
+  <p class="note">CoinGecko onchain API: pool reserves with <code>include_composition</code> (x, y, L), 1-minute, 15-minute and hourly OHLCV (price, TWAP, VWAP_7d, ADTV_28d, intraday profile), the last 300 trades (round-trip and concentration statistics, unique traders), token info (mint/freeze authority, honeypot), and with an Analyst key <code>liquidity_events</code> and <code>megafilter</code>. Every value is stored with its endpoint, parameters, fetch time and body hash.</p>`;
 }
 
 document.querySelectorAll(".tabs button").forEach((b) =>
