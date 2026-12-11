@@ -4,7 +4,10 @@
 //   --exec local  runs the atomic slice through the real Squads v4 program in LiteSVM
 //   --exec fork   settles each BUY on a mainnet fork: the pool's accounts re-read from mainnet at that moment, the
 //                 real DAMM v2 program, Harbor's burner and the Squads v4 build in LiteSVM (DAMM v2 USDC pools only)
-//   --exec devnet runs it on Solana devnet (funded payer needed)
+//   --exec devnet runs it on Solana devnet (funded payer needed). With --settle burner each BUY is the mainnet
+//                 slice on devnet: the spending limit pays Harbor's burner (deployed immutable there), which buys
+//                 through a Meteora DAMM v2 pool of test mints priced like the live pool and burns what it bought.
+//                 Without it, BUYs settle on the test venue program.
 // In local/devnet mode every decision (BUY, SKIP, WAIT, PAUSE) gets an onchain memo with its evidence
 // hash, and every hour a memo commits the Merkle root of that hour's decisions, refusals included.
 //   npm run desk -- --exec local --ticks 8 --interval 900
@@ -26,6 +29,11 @@ import { BURNER_PROGRAM_ID } from "../chain/burner.js";
 import { forkSlice, loadFork, refreshFork, setupForkTreasury, snapshotFork, type Fork } from "../chain/fork.js";
 import { PublicKey } from "@solana/web3.js";
 import { sleep } from "../data/gecko.js";
+import { ensureDevnetDammPool } from "../chain/devnet-pool.js";
+import { burnerPda, burnerSwapIx, dammSpotUsdc, decodeDammPool } from "../chain/burner.js";
+import { setupBurnerTreasury, forkQuote, type BurnerVenue } from "../chain/fork.js";
+import { spendIx, memoIx } from "../chain/squads.js";
+import { createAssociatedTokenAccountIdempotentInstruction, createMintToCheckedInstruction } from "@solana/spl-token";
 
 const m = loadMandate();
 const mHash = mandateHash(m);
@@ -33,6 +41,9 @@ const exec = (arg("exec", "paper") as "paper" | "local" | "devnet" | "fork")!;
 const ticks = Number(arg("ticks", "0")); // 0 = run forever
 const interval = Number(arg("interval", String(m.slotMinutes * 60)));
 const jitter = Number(arg("jitter", "180"));
+const settle = arg("settle", "venue") as "venue" | "burner";
+if (settle !== "venue" && settle !== "burner") throw new Error("--settle is venue or burner");
+if (settle === "burner" && exec !== "devnet") throw new Error("--settle burner is for --exec devnet (the fork always settles through the burner)");
 const g = gecko();
 const store = new DeskStore(arg("state", `state/desk-${exec}`)!);
 // Keep the mandate with its state so `verify --state` re-derives against exactly this mandate.
@@ -45,6 +56,8 @@ let chain: Chain | null = null;
 let treasury: Treasury | null = null;
 let signer: Keypair | null = null;
 let fork: Fork | null = null;
+/** --settle burner: the devnet DAMM v2 pool the burner buys from. */
+let burnerVenue: BurnerVenue | null = null;
 if (exec === "fork") {
   const snapPath = `${store.dir}/fork-snapshot.json`;
   await snapshotFork(process.env.SOLANA_MAINNET_RPC || "https://api.mainnet-beta.solana.com", new PublicKey(m.pool), snapPath);
@@ -102,7 +115,39 @@ if (exec !== "paper" && exec !== "fork") {
       limitCreateKey: k("limit"),
     };
     const [msPda] = multisig.getMultisigPda({ createKey: keys.createKey.publicKey });
-    if (!(await chain.accountData(msPda))) {
+    if (settle === "burner") {
+      const rpc = process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com";
+      // The pool starts at the live pool's price, with the live pool's fee and its USDC depth (capped at $250k),
+      // so the burner's fills sit near today's market. It then moves only with this desk's own buys.
+      const price = live.y * qUsd / live.x;
+      const poolUsdc = Math.min(250_000, Math.max(5_000, live.y * qUsd));
+      if (!(await chain.accountData(msPda)) && (await chain.lamports(payer.publicKey)) < 4e8)
+        throw new Error(`fund the devnet payer ${payer.publicKey.toBase58()} (~0.5 SOL) at https://faucet.solana.com`);
+      const made = await ensureDevnetDammPool(chain, rpc, payer, keys.usdcMint, keys.tokenMint, { poolUsdc, priceUsdc: price, feeBps: m.poolFeeBps, tokenDecimals: m.token.decimals });
+      for (const c of made.created) console.log(dim(`  ${c.label} ${explorerTx(chain, c.signature)}`));
+      burnerVenue = { chain, cfg: { usdcMint: made.tokenB, tokenMint: made.tokenA, pool: made.pool }, pool: decodeDammPool((await chain.accountData(made.pool))!), tokenDecimals: m.token.decimals };
+      if (!(await chain.accountData(msPda))) {
+        const setup = await setupBurnerTreasury(burnerVenue, payer, keys, m.hardCapUsd, mHash, async (vaultUsdc, vaultPda) => {
+          const r = await chain!.send(
+            [createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, vaultUsdc, vaultPda, made.tokenB), createMintToCheckedInstruction(made.tokenB, vaultUsdc, payer.publicKey, 1000_000_000n, 6)],
+            [payer],
+          );
+          if (!r.ok) throw new Error(`funding the vault failed: ${r.error}`);
+        });
+        for (const sg of setup.signatures) console.log(dim(`  ${sg.label} ${explorerTx(chain, sg.signature)}`));
+        treasury = setup.treasury;
+      } else {
+        const { deriveTreasury } = await import("../chain/squads.js");
+        treasury = { ...deriveTreasury(keys, m.token.decimals), venuePool: burnerPda(made.tokenB, made.tokenA, made.pool) };
+      }
+      // Before the first decision, the whole slice (limit → burner → DAMM v2 → burn → a full-length memo) is
+      // simulated at $1: it fits in one transaction and the path works.
+      const probe = `harbor:v1|m=${mHash.slice(0, 8)}|s=${sliceIdFor(mHash, Math.floor(Date.now() / 1000), m.slotMinutes)}|a=BUY|usd=100.00|e=${"0".repeat(64)}`;
+      const sim = await chain.simulate([spendIx(treasury!, 1, probe.slice(0, 64)), burnerSwapIx(burnerVenue.cfg, burnerVenue.pool, 1n), memoIx(probe, treasury!.keys.executor.publicKey)], [treasury!.keys.executor]);
+      if (!sim.ok) throw new Error(`the burner slice does not simulate: ${sim.error}\n${sim.logs.slice(-8).join("\n")}`);
+      const spot = dammSpotUsdc(burnerVenue.pool, made.tokenB, m.token.decimals, 6);
+      console.log(dim(`settling through the burner ${BURNER_PROGRAM_ID.toBase58()} on devnet: DAMM v2 pool ${made.pool.toBase58()} (test mints, spot $${spot.toPrecision(5)} vs live $${price.toPrecision(5)}, ${m.poolFeeBps} bps); a $1 slice simulates`));
+    } else if (!(await chain.accountData(msPda))) {
       if ((await chain.lamports(payer.publicKey)) < 3e8)
         throw new Error(`fund the devnet payer ${payer.publicKey.toBase58()} (~0.5 SOL) at https://faucet.solana.com`);
       treasury = (
@@ -132,8 +177,9 @@ if (chain && treasury) {
         vault: treasury!.vaultPda.toBase58(),
         spendingLimit: treasury!.spendingLimitPda.toBase58(),
         executor: treasury!.keys.executor.publicKey.toBase58(),
-        venueProgram: (exec === "fork" ? BURNER_PROGRAM_ID : VENUE_PROGRAM_ID).toBase58(),
+        venueProgram: (exec === "fork" || burnerVenue ? BURNER_PROGRAM_ID : VENUE_PROGRAM_ID).toBase58(),
         venuePool: treasury!.venuePool.toBase58(),
+        ...(burnerVenue ? { settlement: "burner", dammPool: burnerVenue.cfg.pool.toBase58() } : {}),
         mockUsdcMint: treasury!.usdcMint.toBase58(),
         mockTokenMint: treasury!.tokenMint.toBase58(),
         limit: lim,
@@ -143,7 +189,9 @@ if (chain && treasury) {
             ? "mainnet fork in LiteSVM: Squads v4 mainnet build, real DAMM v2 bytes, the pool's accounts re-read from mainnet before each BUY; state lives in this process"
             : chain.name === "local"
               ? "LiteSVM running the mainnet Squads v4 build (pinned sha256); state lives in this process"
-              : "Solana devnet",
+              : burnerVenue
+                ? "Solana devnet: the spending limit pays Harbor's burner, which buys through a DAMM v2 pool of test mints and burns"
+                : "Solana devnet",
       },
       null,
       1,
@@ -252,17 +300,21 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
             // buys at the live pool's mid after its fee, less the slippage R6 approved for it. A venue worse than that fails the
             // whole slice (nothing moves) and the decision is booked as a skip.
             const tokens = marketFloorTokens(size, fill.arrivalPrice, m.poolFeeBps, r.decision.slippageBps ?? m.guards.slippageMaxBps);
-            if (!fork) {
+            if (burnerVenue) {
+              burnerVenue.pool = decodeDammPool((await chain.accountData(burnerVenue.cfg.pool))!);
+              const q = Number(await forkQuote(burnerVenue, treasury, size)) / 10 ** m.token.decimals;
+              if (q < tokens) console.log(dim(`  the pool quotes ${q.toFixed(2)} tokens, under the market floor ${tokens.toFixed(2)}: the slice will fail`));
+            } else if (!fork) {
               const venueTokens = await venueQuote(chain, treasury, size);
               if (venueTokens < tokens) console.log(dim(`  the venue quotes ${venueTokens.toFixed(2)} tokens, under the market floor ${tokens.toFixed(2)}: the slice will fail`));
             }
             const memo = `harbor:v1|m=${mHash.slice(0, 8)}|s=${r.sliceId}|a=BUY|usd=${size.toFixed(2)}|e=${r.evidenceHash}`;
             writeFileSync(pendingPath, JSON.stringify({ sliceId: r.sliceId, at: new Date().toISOString(), usd: size }));
             let forkSlot = 0;
-            const ex = fork
+            const ex = fork || burnerVenue
               ? await (async () => {
-                  forkSlot = await refreshFork(fork!);
-                  const s = await forkSlice(fork!, treasury!, size, BigInt(Math.floor(tokens * 10 ** m.token.decimals)), memo);
+                  if (fork) forkSlot = await refreshFork(fork!);
+                  const s = await forkSlice(fork ?? burnerVenue!, treasury!, size, BigInt(Math.floor(tokens * 10 ** m.token.decimals)), memo);
                   return { result: s.result, usdcSpent: s.usdcSpent, tokensBurned: s.supplyBurned, fillPrice: s.fillPrice, memo };
                 })()
               : await executeSlice(chain, treasury, size, tokens, memo);
@@ -291,7 +343,11 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
                 spentUsd: ex.usdcSpent,
                 burned: ex.tokensBurned,
                 settlement: {
-                  venue: fork ? `mainnet fork at slot ${forkSlot}: DAMM v2 pool ${m.pool} via the burner` : `${chain.name} venue pool ${treasury.venuePool.toBase58()}`,
+                  venue: fork
+                    ? `mainnet fork at slot ${forkSlot}: DAMM v2 pool ${m.pool} via the burner`
+                    : burnerVenue
+                      ? `devnet DAMM v2 pool ${burnerVenue.cfg.pool.toBase58()} via the burner`
+                      : `${chain.name} venue pool ${treasury.venuePool.toBase58()}`,
                   price: ex.fillPrice,
                   tokensBurned: ex.tokensBurned,
                 },
@@ -313,7 +369,7 @@ for (let n = 0; ticks === 0 || n < ticks; n++) {
         if (r.fill)
           console.log(
             green(
-              `  ${r.fill.mode} fill ${usd(r.fill.spentUsd)}: on the live market ${r.fill.tokensOut.toFixed(2)} ${m.token.symbol} @ $${r.fill.fillPrice.toPrecision(5)} (${r.fill.priceSource}, IS ${r.fill.isBps.toFixed(1)} bps vs mid)${r.fill.settlement ? `; settled on the venue pool: ${r.fill.settlement.tokensBurned.toFixed(2)} burned` : ""}`,
+              `  ${r.fill.mode} fill ${usd(r.fill.spentUsd)}: on the live market ${r.fill.tokensOut.toFixed(2)} ${m.token.symbol} @ $${r.fill.fillPrice.toPrecision(5)} (${r.fill.priceSource}, IS ${r.fill.isBps.toFixed(1)} bps vs mid)${r.fill.settlement ? `; settled ${fork || burnerVenue ? "through the burner" : "on the venue pool"}: ${r.fill.settlement.tokensBurned.toFixed(2)} burned` : ""}`,
             ),
           );
         if (r.memo) console.log(dim(`  memo ${explorerTx(chain!, r.memo.signature)}`));

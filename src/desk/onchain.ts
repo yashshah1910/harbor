@@ -3,7 +3,9 @@
 //     the treasury's executor, carrying exactly the ledger's text, landed close to the decision it records (so
 //     the ledger was not written after the fact);
 //   - a BUY must have gone through the Squads spending limit, moved exactly the ledger's USDC out of the vault
-//     and burned exactly the ledger's tokens from the venue pool, with `usd=` in its memo matching;
+//     and burned exactly the ledger's tokens from the venue pool, with `usd=` in its memo matching. A desk that
+//     settles through the burner must have invoked it, the DAMM v2 pool must have paid out exactly the ledger's
+//     tokens, the burner must have kept none of them, and its log must show it burned all it bought;
 //   - and the other way round: every transaction that touched the spending limit and took USDC out of the vault
 //     must be a BUY in the ledger, so a spend the desk left out of its ledger is caught.
 // The chain reads are injected so tests run offline; `npm run verify -- --onchain` wires them to the devnet RPC.
@@ -28,6 +30,8 @@ export interface TxSummary {
   accounts: string[];
   programs: string[];
   tokenDeltas: TokenDelta[];
+  /** The transaction's log lines (the burner logs `harbor-burner: in=… bought=… burned=…`). */
+  logs?: string[];
 }
 
 export interface Treasury {
@@ -40,7 +44,14 @@ export interface Treasury {
   venuePool?: string;
   mockUsdcMint?: string;
   mockTokenMint?: string;
+  /** "burner": BUYs pay Harbor's burner, which swaps through `dammPool` and burns; otherwise the venue program. */
+  settlement?: string;
+  venueProgram?: string;
+  dammPool?: string;
 }
+
+/** The DAMM v2 pool authority, owner of every DAMM v2 pool's token vaults. */
+export const DAMM_POOL_AUTHORITY = "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC";
 
 export interface OnchainReport {
   memosChecked: number;
@@ -128,7 +139,16 @@ export async function checkOnchain(
       if (vaultOut == null) return bad("the vault's USDC balance did not change in this BUY");
       {
         if (Math.abs(-vaultOut - fill.spentUsd) > 1e-6) return bad(`vault paid ${-vaultOut} USDC onchain, the ledger says ${fill.spentUsd}`);
-        if (poolBurn != null && Math.abs(-poolBurn - fill.burned) > 1e-6 * Math.max(1, fill.burned)) return bad(`pool burned ${-poolBurn} onchain, the ledger says ${fill.burned}`);
+        if (treasury.settlement === "burner") {
+          if (!treasury.venueProgram || !tx.programs.includes(treasury.venueProgram)) return bad("a BUY that did not invoke the burner");
+          // Tokens left the DAMM v2 pool's vault, none stayed with the burner, and the burner burned all it bought.
+          const poolOut = sumDelta(tx, DAMM_POOL_AUTHORITY, treasury.mockTokenMint) ?? 0;
+          if (Math.abs(-poolOut - fill.burned) > 1e-6 * Math.max(1, fill.burned)) return bad(`the pool paid out ${-poolOut} tokens onchain, the ledger says ${fill.burned} burned`);
+          if (Math.abs(poolBurn ?? 0) > 0) return bad(`the burner kept ${poolBurn} tokens`);
+          const log = (tx.logs ?? []).join("\n").match(/harbor-burner: in=(\d+) bought=(\d+) burned=(\d+)/);
+          if (!log) return bad("no burner log in the transaction");
+          if (log[2] !== log[3]) return bad(`the burner bought ${log[2]} and burned ${log[3]}`);
+        } else if (poolBurn != null && Math.abs(-poolBurn - fill.burned) > 1e-6 * Math.max(1, fill.burned)) return bad(`pool burned ${-poolBurn} onchain, the ledger says ${fill.burned}`);
         out.amountsChecked++;
       }
     }

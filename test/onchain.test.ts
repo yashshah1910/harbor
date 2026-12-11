@@ -97,6 +97,32 @@ describe("verify --onchain", () => {
   });
 });
 
+describe("verify --onchain, a desk that settles through the burner", () => {
+  const BURNER_ID = "HkgMWJrWGePRBj5Jb4NJHSVDYErpMeinA6ubwsdYstNs";
+  const AUTH = "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC";
+  // The burner's slice: the vault pays the burner, the DAMM v2 pool pays out tokens, the burner burns them all.
+  const burnerTx = (t: Record<string, TxSummary>) => {
+    t.s2.programs = [SQUADS, BURNER_ID, "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG", "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"];
+    t.s2.tokenDeltas = [{ owner: "VAULT", mint: "USDC", delta: -1 }, { owner: AUTH, mint: "USDC", delta: 1 }, { owner: AUTH, mint: "TOK", delta: -400 }];
+    t.s2.logs = ["Program log: harbor-burner: in=1000000 bought=400000000 burned=400000000"];
+  };
+  const asBurner = { settlement: "burner", venueProgram: BURNER_ID };
+  it("passes a BUY the burner bought from the pool and burned in full", async () => {
+    const o = await setup({ treasury: asBurner, chain: burnerTx });
+    expect(o.problems).toEqual([]);
+    expect(o.amountsChecked).toBe(1);
+  });
+  it("catches a BUY that skipped the burner, a pool payout unlike the ledger, tokens kept, or a partial burn", async () => {
+    const run = (f: (t: Record<string, TxSummary>) => void, ledger?: (r: any[]) => void) =>
+      setup({ treasury: asBurner, chain: (t) => (burnerTx(t), f(t)), ledger }).then((o) => o.problems.join());
+    expect(await run((t) => (t.s2.programs = [SQUADS]))).toMatch(/b: a BUY that did not invoke the burner/);
+    expect(await run(() => {}, (r) => (r[1].fill.burned = 500))).toMatch(/b: the pool paid out 400 tokens onchain, the ledger says 500 burned/);
+    expect(await run((t) => t.s2.tokenDeltas.push({ owner: "POOL", mint: "TOK", delta: 3 }))).toMatch(/b: the burner kept 3 tokens/);
+    expect(await run((t) => (t.s2.logs = ["Program log: harbor-burner: in=1000000 bought=400000000 burned=399000000"]))).toMatch(/b: the burner bought 400000000 and burned 399000000/);
+    expect(await run((t) => (t.s2.logs = []))).toMatch(/b: no burner log/);
+  });
+});
+
 describe("the spending limit as the chain holds it", () => {
   const t = { chain: "devnet", executor: "EXEC", spendingLimit: "SL", venuePool: "POOL", mockUsdcMint: "USDC", multisig: "MS" };
   const good = { multisig: "MS", mint: "USDC", amountAtomic: 30_000_000n, periodDay: true, members: ["EXEC"], destinations: ["POOL"] };

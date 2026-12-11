@@ -86,6 +86,7 @@ if (flag("onchain")) {
         accounts: tx.transaction.message.accountKeys.map((k) => k.pubkey.toBase58()),
         programs: ixs.map((i) => i.programId.toBase58()),
         tokenDeltas: tokenDeltas(tx.meta?.preTokenBalances ?? [], tx.meta?.postTokenBalances ?? []),
+        logs: tx.meta?.logMessages ?? [],
       };
     };
     // Every signature that touched an address, paged (the RPC returns at most 1,000 at a time).
@@ -126,10 +127,12 @@ if (flag("onchain")) {
       for (const p of limitProblems) console.log(red(`  ✗ ${p}`));
       process.exit(1);
     }
-    console.log(green(`  ✓ $${m.hardCapUsd} a day of the ledger's USDC, usable by the executor alone, payable to the venue alone`));
+    console.log(green(`  ✓ $${m.hardCapUsd} a day of the ledger's USDC, usable by the executor alone, payable to the ${treasury.settlement === "burner" ? "burner" : "venue"} alone`));
     const o = await checkOnchain(new DeskStore(dir), treasury, roots, mandateHash(m).slice(0, 8), SQUADS_PROGRAM_ID.toBase58(), fetchTx, listSignatures);
     console.log(bold(`onchain (devnet): ${o.memosOk}/${o.memosChecked} decision memos and ${o.rootsOk}/${o.rootsChecked} hourly roots found as recorded`));
-    console.log(dim(`  ${o.amountsChecked} buy(s): USDC out of the vault and tokens burned by the pool match the ledger to the atomic unit`));
+    console.log(dim(treasury.settlement === "burner"
+      ? `  ${o.amountsChecked} buy(s): USDC out of the vault and tokens out of the DAMM v2 pool match the ledger to the atomic unit, and the burner burned every token it bought`
+      : `  ${o.amountsChecked} buy(s): USDC out of the vault and tokens burned by the pool match the ledger to the atomic unit`));
     console.log(dim(`  ${o.limitTxs} transactions touched the spending limit or the vault's USDC account; ${o.limitSpends} took USDC from the vault, and each is a BUY in the ledger`));
     console.log(dim(`  executor ${treasury.executor} · spending limit ${treasury.spendingLimit}`));
     if (o.unmemoed.length) console.log(dim(`  ${o.unmemoed.length} decision(s) have no memo (the memo transaction failed): ${o.unmemoed.join(", ")}`));

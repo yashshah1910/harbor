@@ -4,16 +4,15 @@
 // Devnet has no MET, so the pool is a full-range DAMM v2 pool of two test mints created here, priced like
 // MET/USDC with its 100 bps fee. Everything else is the code that would run on mainnet. Report: web/data/burner-devnet.json.
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
-import { TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createMintToCheckedInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { ActivationType, BaseFeeMode, CollectFeeMode, CpAmm, MAX_SQRT_PRICE, MIN_SQRT_PRICE, deriveCustomizablePoolAddress, getBaseFeeParams } from "@meteora-ag/cp-amm-sdk";
-import BN from "bn.js";
+import { createAssociatedTokenAccountIdempotentInstruction, createMintToCheckedInstruction } from "@solana/spl-token";
+import { ensureDevnetDammPool } from "../chain/devnet-pool.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { devnetChain, explorerTx, loadOrCreateKeypair, programBytes, rateLimited } from "../chain/chain.js";
 import { BURNER_PROGRAM_ID, DAMM_V2, burnerAtas, burnerBytes, dammSpotUsdc, decodeDammPool } from "../chain/burner.js";
 import { forkQuote, forkSlice, mintSupply, setupBurnerTreasury, type BurnerVenue } from "../chain/fork.js";
-import { createMint, errorName, must, rogueProbe, tokenBalance, wrongDestinationProbe } from "../chain/squads.js";
+import { errorName, must, rogueProbe, tokenBalance, wrongDestinationProbe } from "../chain/squads.js";
 import { sha256Hex } from "../core/hash.js";
 import { bold, dim, green, red } from "./common.js";
 
@@ -53,56 +52,9 @@ const note = (label: string, signature: string, ok = true, error?: string) => {
   steps.push({ label, signature, ok, ...(error ? { error } : {}) });
   console.log((ok ? green : red)(`  ${ok ? "✓" : "✗"} ${label}${error ? `: ${error}` : ""}`) + dim(` ${link(signature)}`));
 };
-for (const kp of [usdcKp, tokenKp])
-  if (!(await chain.accountData(kp.publicKey))) {
-    await createMint(chain, payer, kp, 6, payer.publicKey);
-    console.log(dim(`  created test mint ${kp.publicKey.toBase58()}`));
-  }
-const tokenA = tokenKp.publicKey; // the token is A and USDC is B, as in MET/USDC
-const tokenB = usdcKp.publicKey;
-const poolAddr = deriveCustomizablePoolAddress(tokenA, tokenB);
-if (!(await chain.accountData(poolAddr))) {
-  const amtA = new BN(Math.round((POOL_USDC / SPOT) * 1e6));
-  const amtB = new BN(POOL_USDC * 1e6);
-  const atas = [tokenA, tokenB].map((m) => getAssociatedTokenAddressSync(m, payer.publicKey));
-  must(
-    await chain.send(
-      [
-        ...atas.map((a, i) => createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, a, payer.publicKey, [tokenA, tokenB][i])),
-        createMintToCheckedInstruction(tokenA, atas[0], payer.publicKey, BigInt(amtA.toString()), 6),
-        createMintToCheckedInstruction(tokenB, atas[1], payer.publicKey, BigInt(amtB.toString()), 6),
-      ],
-      [payer],
-    ),
-    "mint pool liquidity",
-  );
-  const cp = new CpAmm(new Connection(RPC, "confirmed"));
-  const { initSqrtPrice, liquidityDelta } = cp.preparePoolCreationParams({ tokenAAmount: amtA, tokenBAmount: amtB, minSqrtPrice: MIN_SQRT_PRICE, maxSqrtPrice: MAX_SQRT_PRICE, collectFeeMode: CollectFeeMode.BothToken });
-  const baseFee = getBaseFeeParams({ baseFeeMode: BaseFeeMode.FeeTimeSchedulerLinear, feeTimeSchedulerParam: { startingFeeBps: FEE_BPS, endingFeeBps: FEE_BPS, numberOfPeriod: 0, totalDuration: 0 } });
-  const positionNft = Keypair.generate();
-  const { tx } = await cp.createCustomPool({
-    payer: payer.publicKey,
-    creator: payer.publicKey,
-    positionNft: positionNft.publicKey,
-    tokenAMint: tokenA,
-    tokenBMint: tokenB,
-    tokenAAmount: amtA,
-    tokenBAmount: amtB,
-    sqrtMinPrice: MIN_SQRT_PRICE,
-    sqrtMaxPrice: MAX_SQRT_PRICE,
-    liquidityDelta,
-    initSqrtPrice,
-    poolFees: { baseFee, compoundingFeeBps: 0, padding: 0, dynamicFee: null },
-    hasAlphaVault: false,
-    activationType: ActivationType.Timestamp,
-    collectFeeMode: CollectFeeMode.BothToken,
-    activationPoint: null,
-    tokenAProgram: TOKEN_PROGRAM_ID,
-    tokenBProgram: TOKEN_PROGRAM_ID,
-  });
-  const r = await chain.send(tx.instructions, [payer, positionNft]);
-  note("DAMM v2 pool created (full range, 100 bps)", must(r, "create pool").signature);
-}
+const made = await ensureDevnetDammPool(chain, RPC, payer, usdcKp, tokenKp, { poolUsdc: POOL_USDC, priceUsdc: SPOT, feeBps: FEE_BPS, tokenDecimals: 6 });
+for (const c of made.created) note(c.label, c.signature);
+const { pool: poolAddr, tokenA, tokenB } = made;
 const pool = decodeDammPool((await chain.accountData(poolAddr))!);
 const v: BurnerVenue = { chain, cfg: { usdcMint: tokenB, tokenMint: tokenA, pool: poolAddr }, pool, tokenDecimals: 6 };
 const spot = dammSpotUsdc(pool, tokenB, 6, 6);
