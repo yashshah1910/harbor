@@ -13,6 +13,8 @@ const txLink = (memo) => {
   return `<span class="mono" title="LiteSVM running the mainnet Squads v4 build, local">${short(memo.signature, 12)} · local</span>`;
 };
 
+const addrLink = (t, a) => (t?.chain === "devnet" ? `<a class="mono" href="https://explorer.solana.com/address/${esc(a)}?cluster=devnet" target="_blank" rel="noopener">${short(a, 12)}</a>` : `<span class="mono">${short(a, 12)}</span>`);
+
 let S = null;
 
 async function load() {
@@ -90,7 +92,8 @@ function renderDesk(d) {
     <div class="kpi"><div class="v">${counts.BUY ?? 0} / ${counts.SKIP ?? 0} / ${counts.WAIT ?? 0}</div><div class="l">buys / refusals / waits (${recs.length} decisions)</div></div>
     <div class="kpi"><div class="v">${(d.roots ?? []).length}</div><div class="l">hourly Merkle roots committed</div></div>
   </div>
-  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to the venue: at most ${usd(left)} more this period, never to itself. Nothing else in the vault is reachable. Squads multisig <span class="mono">${short(t.multisig, 12)}</span>, spending limit <span class="mono">${short(t.spendingLimit, 12)}</span> on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
+  ${t ? `<div class="card"><div class="row"><b>Blast radius</b><span class="reason">A leaked executor key can only send USDC to the venue: at most ${usd(left)} more this period, never to itself. Nothing else in the vault is reachable. Squads multisig ${addrLink(t, t.multisig)}, spending limit ${addrLink(t, t.spendingLimit)} on ${esc(t.chain)}${t.chain === "local" ? " (LiteSVM running the mainnet Squads v4 build)" : ""}.</span></div></div>` : ""}
+  ${(d.roots ?? []).length ? `<div class="card"><div class="row"><b>Hourly Merkle roots</b><span class="reason">Each commits every decision of its hour, refusals included. ${t?.chain === "devnet" ? "Re-check them against the chain with <code>npm run verify -- --onchain</code>." : ""}</span></div>${d.roots.map((r) => `<div class="reason mono">${esc(r.hour)}:00 · ${r.decisions} decisions · root ${short(r.root, 16)} ${r.signature ? txLink({ signature: r.signature, cluster: t?.chain ?? "local" }) : ""}</div>`).join("")}</div>` : ""}
   ${last ? `<h2>Latest decision · ${time(last.t)}</h2>
   <div class="card">
     <div class="row">${pill(last.action)} <b>${esc(last.reason)}</b></div>
