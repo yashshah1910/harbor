@@ -24,6 +24,15 @@ every hour     Merkle root of every decision, refusals included ──► memo o
 anyone         npm run verify  ──► re-derives every decision from the stored CoinGecko data; --onchain re-reads the chain
 ```
 
+### Screenshots
+
+| | |
+|---|---|
+| ![The Desk tab: onchain cap left, spend, tokens burned, refusals, hourly Merkle roots and the latest decision](docs/img/desk.png) | ![One BUY decision: every rule's evidence and the seven caps, the smallest of which sized the slice](docs/img/decision.png) |
+| **Desk** (`npm run web`): what's left under the onchain cap, buys / refusals / waits, hourly roots, and the latest decision with every rule's reading. | **One decision** (Ledger tab): the eight rules on CoinGecko data, then the seven caps; the smallest one ($2.36) is the slice. |
+| ![Onchain controls on devnet: overspend, wrong destination, venue drain and kill switch, each a failed transaction kept onchain](docs/img/controls.png) | ![Solana Explorer logs of one devnet buy: Squads spending limit, then the burner swapping through Meteora DAMM v2 and logging bought = burned](docs/img/buy-and-burn.png) |
+| **Onchain controls**: the cap, the destination lock, a drain attempt and the kill switch, each refused on devnet in a public transaction. | **One buy on Solana Explorer** (devnet): spending limit → burner → DAMM v2 swap → burn, with `bought=460424367 burned=460424367` in the burner's log. |
+
 ### Judge quickstart
 
 Node 20+, no keys or wallet. The first run fetches two program builds from mainnet; about two minutes in all.
@@ -321,7 +330,7 @@ results/      backtest output
 web/          dashboard (static; served by src/cli/web.ts)
 examples/     checked-in desk runs with their raw evidence (verify works on a fresh clone)
 test/         vitest suite: rules, sizing, chain controls, programs, fork, backtest, verify tampering
-docs/         submission answers
+docs/         submission answers, README screenshots
 ```
 
 ## Demo video
