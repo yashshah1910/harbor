@@ -4,9 +4,29 @@
 
 Entry for the CoinGecko × Superteam *Long Tail* hackathon, Trading & Financial Markets track.
 
+[![Harbor demo video (2 min)](https://img.youtube.com/vi/h6My5eeZe-s/maxresdefault.jpg)](https://youtu.be/h6My5eeZe-s)
+
+**[Demo video (2 min)](https://youtu.be/h6My5eeZe-s)** · [Submission answers](docs/SUBMISSION.md) · [Backtest results](results/RESULTS.md) · [Live devnet run](#a-live-desk-run-through-the-burner) · [Limits](#limits-read-before-trusting-it)
+
 > Harbor promises **execution quality you can check**, not price support. Each slice comes with what you paid against the market, how much supply you removed, and what the desk refused to buy and why.
 
-**Judge quickstart** (Node 20+, no keys or wallet; the first run fetches two program builds from mainnet, about two minutes in all):
+### How it works
+
+```
+every 15 min   CoinGecko onchain API ──► 8 rules (fail closed) ──► 7 caps, smallest wins ──► BUY / SKIP / WAIT
+                pool · candles · trades · token info
+
+one BUY        Squads spendingLimitUse ──► Harbor burner ──► Meteora DAMM v2 swap ──► burn all ──► memo(evidence hash)
+               (executor signs alone; capped per day; pays only the burner)           one atomic transaction
+
+every hour     Merkle root of every decision, refusals included ──► memo onchain
+
+anyone         npm run verify  ──► re-derives every decision from the stored CoinGecko data; --onchain re-reads the chain
+```
+
+### Judge quickstart
+
+Node 20+, no keys or wallet. The first run fetches two program builds from mainnet; about two minutes in all.
 
 ```bash
 npm install && npm test && npm run verify -- --state examples/desk-devnet-burner && npm run devnet:controls && npm run fork && npm run web
@@ -16,7 +36,7 @@ npm install && npm test && npm run verify -- --state examples/desk-devnet-burner
 - `verify` re-derives a live desk run on Solana devnet that settled through the burner, the program a mainnet treasury would pay (`examples/desk-devnet-burner`: a PUMP mandate, 11 decisions over about 2¼ hours on 11 Dec 2026). It made 4 buys, each one transaction in which the Squads spending limit paid Harbor's burner, which bought test tokens from a Meteora DAMM v2 pool on devnet and burned all of them. It also made 7 refusals: 3 stopped by the onchain floor, 2 for stale data, 2 for concentrated volume. `verify` checks each decision against the CoinGecko data stored with it, every hourly root, and each cap reading against the one before. Add `--onchain` to re-read the run from devnet (the spending limit, every memo, every buy and burn to the atomic unit), or `--market` to re-fetch its inputs from CoinGecko and Solana mainnet (on this run: 32,901 candles equal both ways, 764/764 trades found). Both read public endpoints, which rate-limit: expect a minute or two of retries.
 - `devnet:controls` runs locally, no wallet needed (add `-- --devnet` with a funded payer for the real chain): the onchain controls in LiteSVM against the mainnet Squads v4 build and Harbor's venue program: the cap, the destination lock, a drain attempt and the kill switch. The same controls ran on devnet; [the transactions are linked below](#how-solana-is-used).
 - `fork` runs the mainnet path: Harbor's burner buying from a real Meteora DAMM v2 pool (its program and accounts copied from mainnet) and burning what it bought, paid by a Squads spending limit. See [below](#the-mainnet-path-on-a-fork).
-- `web` opens the dashboard at http://localhost:4173. Start with **Desk**, then **Ledger**, **Onchain controls** and **Backtest**. The [three-minute demo](docs/DEMO.md) walks through it.
+- `web` opens the dashboard at http://localhost:4173. Start with **Desk**, then **Ledger**, **Onchain controls** and **Backtest**. The [demo video](https://youtu.be/h6My5eeZe-s) walks through it.
 
 ---
 
@@ -299,11 +319,14 @@ src/cli       mandate, tick, desk, watchlist, calibrate, doctor, devnet-controls
 prereg/       preregistration (committed before the window data was fetched; amendments dated)
 results/      backtest output
 web/          dashboard (static; served by src/cli/web.ts)
+examples/     checked-in desk runs with their raw evidence (verify works on a fresh clone)
+test/         vitest suite: rules, sizing, chain controls, programs, fork, backtest, verify tampering
+docs/         submission answers
 ```
 
-## Three-minute demo
+## Demo video
 
-The script, timed to the dashboard's tabs, is in [`docs/DEMO.md`](docs/DEMO.md).
+[Two minutes on YouTube](https://youtu.be/h6My5eeZe-s): one real decision, one buy inside its devnet transaction (bought = burned), the refusals, the onchain controls, the backtest's honest result, and `verify --onchain`. Every screen in it is the dashboard or Solana Explorer on devnet.
 
 ## Limits (read before trusting it)
 
@@ -332,4 +355,4 @@ Market data from [CoinGecko](https://www.coingecko.com/) and [GeckoTerminal](htt
 
 ## License
 
-MIT
+[MIT](LICENSE)

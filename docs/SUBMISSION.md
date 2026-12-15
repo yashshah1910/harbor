@@ -97,7 +97,7 @@ and the known limits are listed in [`results/RESULTS.md`](../results/RESULTS.md)
 
 - Code: this repository. Quickstart (no keys or wallet): `npm install && npm test`, then `npm run verify -- --state examples/desk-devnet-burner`, `npm run devnet:controls`, `npm run fork`, `npm run web`.
 - Dashboard: `npm run web` (http://localhost:4173), from the checked-in runs.
-- Demo video: _link to add_. Script: [`docs/DEMO.md`](DEMO.md).
+- Demo video (2 min): https://youtu.be/h6My5eeZe-s
 
 ## What's next
 
